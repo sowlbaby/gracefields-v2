@@ -15,7 +15,6 @@ import { ASSIM_BRANCHES } from '../data/assimilationData';
 import { HOW_HEARD_OPTIONS, KUMASI_LOCALITIES, SERVICE_QR_OPTIONS } from '../data/akwaabaData';
 import { OUTREACH_TEAM } from '../data/followUpData';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
-import { VisitorsSubNav } from '../components/visitors/VisitorsSubNav';
 import { toTelHref, toWhatsAppHref } from '../components/people/personVisuals';
 import { EmptyState, StatusPill, inputBaseClasses } from '../components/ui';
 
@@ -85,13 +84,11 @@ export function VisitorsPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <VisitorsHeroCard />
+      <VisitorsHeroCard overlapBelow />
 
-      <VisitorsSubNav />
-
-      {/* 4 KPI cards */}
-      <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <div className="gf-card flex items-center gap-3.5 p-5">
+      {/* 4 KPI cards, overlapping the hero band */}
+      <section className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+        <div className="gf-card gf-card-float flex items-center gap-3.5 p-5">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#E8ECF5] text-[#1B2A4E]">
             <Users className="h-5 w-5" />
           </span>
@@ -103,7 +100,7 @@ export function VisitorsPage() {
           </div>
         </div>
 
-        <div className="gf-card flex items-center gap-3.5 p-5">
+        <div className="gf-card gf-card-float flex items-center gap-3.5 p-5">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#F0A23B]/15 text-[#945B12]">
             <Repeat className="h-5 w-5" />
           </span>
@@ -115,7 +112,7 @@ export function VisitorsPage() {
           </div>
         </div>
 
-        <div className="gf-card flex items-center gap-3.5 p-5">
+        <div className="gf-card gf-card-float flex items-center gap-3.5 p-5">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#F1F8E0] text-[#3F5D0A]">
             <UserCheck className="h-5 w-5" />
           </span>
@@ -127,7 +124,7 @@ export function VisitorsPage() {
           </div>
         </div>
 
-        <div className="gf-card flex items-center gap-3.5 p-5">
+        <div className="gf-card gf-card-float flex items-center gap-3.5 p-5">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#E5534B]/12 text-[#A42E27]">
             <AlertCircle className="h-5 w-5" />
           </span>

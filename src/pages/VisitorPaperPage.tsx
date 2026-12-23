@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { AkwaabaBulkEntry } from '../components/assimilation/AkwaabaBulkEntry';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
-import { VisitorsSubNav } from '../components/visitors/VisitorsSubNav';
 import { usePeople } from '../context/PeopleContext';
 import { useVisitors } from '../context/VisitorsContext';
 import { useAuthRole } from '../context/AuthRoleContext';
@@ -109,8 +108,6 @@ export function VisitorPaperPage() {
         subtitle="Batch capture for Sunday visitor slips"
         tooltip="Use Tab to jump between cells. Phone numbers matching existing records automatically log a returning visit."
       />
-
-      <VisitorsSubNav />
 
       {/* Service & Date bar */}
       <section className="gf-card grid grid-cols-1 gap-3 p-5 sm:grid-cols-3">

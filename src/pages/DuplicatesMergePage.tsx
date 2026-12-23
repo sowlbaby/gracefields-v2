@@ -5,9 +5,9 @@ import { usePeople } from '../context/PeopleContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { getPersonPermissions } from '../config/personPermissions';
 import { PersonRecord } from '../data/peopleData';
-import { PeopleSubNav } from '../components/people/PeopleSubNav';
+import { PeopleHeroCard } from '../components/people/PeopleHeroCard';
 import { DuplicatePair, detectDuplicatePairs } from '../components/people/duplicateUtils';
-import { EmptyState, SampleDataBadge, StatusPill } from '../components/ui';
+import { EmptyState, StatusPill } from '../components/ui';
 import { AVATAR_TONES } from '../components/people/personVisuals';
 
 type MergeFieldKey =
@@ -54,8 +54,8 @@ export function DuplicatesMergePage() {
 
   if (!perms.canMerge) {
     return (
-      <div className="space-y-6 pb-8">
-        <PeopleSubNav />
+      <div className="space-y-6 pb-10">
+        <PeopleHeroCard title="Duplicates & merge" subtitle="Keep one record per human." />
         <EmptyState
           icon={<Lock className="h-6 w-6" />}
           title="Restricted"
@@ -98,20 +98,11 @@ export function DuplicatesMergePage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <section className="gf-hero-gradient rounded-[24px] px-6 py-6 text-white sm:px-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-[24px] font-bold text-white">Duplicates &amp; merge</h2>
-          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-[#A6CE39]">
-            {pairs.length} pairs
-          </span>
-          <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
-        </div>
-        <p className="mt-1 text-[13px] text-white/75">
-          Keep one record per human. Losing records automatically redirect and all history is preserved.
-        </p>
-      </section>
-
-      <PeopleSubNav />
+      <PeopleHeroCard
+        title="Duplicates & merge"
+        badge={`${pairs.length} pairs`}
+        subtitle="Keep one record per human. Losing records automatically redirect and all history is preserved."
+      />
 
       {pairs.length === 0 ? (
         <EmptyState

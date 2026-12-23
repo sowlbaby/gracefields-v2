@@ -5,6 +5,8 @@ interface ProgressRingProps {
   trackColor?: string;
   progressColor?: string;
   label?: string;
+  /** Size/weight of the centre percentage; defaults to small. */
+  valueClassName?: string;
 }
 
 export function ProgressRing({
@@ -14,6 +16,7 @@ export function ProgressRing({
   trackColor = '#E8ECF5',
   progressColor = '#1B2A4E',
   label,
+  valueClassName = 'text-xs font-bold',
 }: ProgressRingProps) {
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
   const radius = (size - strokeWidth) / 2;
@@ -51,9 +54,10 @@ export function ProgressRing({
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
+          style={{ transition: 'stroke-dashoffset 700ms cubic-bezier(0.16, 1, 0.3, 1)' }}
         />
       </svg>
-      <span className="absolute text-xs font-bold tabular-nums text-[#1B2A4E]">
+      <span className={`absolute tabular-nums text-[#1B2A4E] ${valueClassName}`}>
         {clamped}%
       </span>
     </div>

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { CheckCircle2, QrCode, Smartphone } from 'lucide-react';
 import { AkwaabaQrPanel } from '../components/assimilation/AkwaabaQrPanel';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
-import { VisitorsSubNav } from '../components/visitors/VisitorsSubNav';
 import { MobilePreviewFrame } from '../components/mobile/MobilePreviewFrame';
 import { InfoTooltip } from '../components/settings/SettingsPrimitives';
 import { useVisitors } from '../context/VisitorsContext';
@@ -75,8 +74,6 @@ export function VisitorQrPage() {
           </div>
         }
       />
-
-      <VisitorsSubNav />
 
       {mode === 'admin' ? (
         <AkwaabaQrPanel defaultBranch="Ahodwo (Main)" />

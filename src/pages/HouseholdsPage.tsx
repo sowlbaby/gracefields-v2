@@ -12,11 +12,10 @@ import {
 import { usePeople } from '../context/PeopleContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { getPersonPermissions } from '../config/personPermissions';
-import { PeopleSubNav } from '../components/people/PeopleSubNav';
+import { PeopleHeroCard, heroGhostButtonClass } from '../components/people/PeopleHeroCard';
 import {
   FormField,
   Modal,
-  SampleDataBadge,
   StatusPill,
   inputBaseClasses,
 } from '../components/ui';
@@ -86,34 +85,19 @@ export function HouseholdsPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <section className="gf-hero-gradient rounded-[24px] px-6 py-6 text-white sm:px-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white">Households</h2>
-              <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-white">
-                {households.length} households
-              </span>
-              <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
-            </div>
-            <p className="mt-1 text-[13px] text-white/75">
-              Group adults, children, and visiting relatives under one household.
-            </p>
-          </div>
-          {perms.canEdit && (
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-full bg-[#A6CE39] px-5 text-[13px] font-bold text-[#1B2A4E] sm:self-auto"
-            >
+      <PeopleHeroCard
+        title="Households"
+        badge={`${households.length} households`}
+        subtitle="Group adults, children, and visiting relatives under one household."
+        extraActions={
+          perms.canEdit && (
+            <button type="button" onClick={() => setCreateOpen(true)} className={heroGhostButtonClass}>
               <Plus className="h-4 w-4" />
               New household
             </button>
-          )}
-        </div>
-      </section>
-
-      <PeopleSubNav />
+          )
+        }
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Household Cards */}

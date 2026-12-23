@@ -200,7 +200,7 @@ export function AkwaabaBulkEntry({
       <div className="overflow-x-auto pb-1 gf-scroll">
         <table className="w-full min-w-[920px] border-collapse text-left text-[13px]">
           <thead>
-            <tr className="text-[11.5px] font-bold uppercase tracking-[0.05em] text-[#8A919A]">
+            <tr className="border-b border-[#D6DCE8] text-[11.5px] font-bold uppercase tracking-[0.05em] text-[#8A919A]">
               <th className="pb-3 pr-2">#</th>
               <th className="pb-3 pr-2">Full name</th>
               <th className="pb-3 pr-2">Phone</th>
@@ -212,7 +212,7 @@ export function AkwaabaBulkEntry({
               <th className="pb-3 text-right">Del</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F2F4F8]">
+          <tbody className="divide-y divide-[#D6DCE8]">
             {rows.map((row, idx) => {
               const existing = matchByRow[row.id];
               const ready =

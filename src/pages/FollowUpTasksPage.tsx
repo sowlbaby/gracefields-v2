@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { FollowUpHub } from '../components/assimilation/FollowUpHub';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
-import { VisitorsSubNav } from '../components/visitors/VisitorsSubNav';
 import { useVisitors } from '../context/VisitorsContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 
@@ -17,8 +16,6 @@ export function FollowUpTasksPage() {
         subtitle="My queue · Fish Model 3-attempt SLA"
         tooltip="Call or WhatsApp auto-logs an attempt. Tasks require an approved outcome or 3 unreachable attempts before closing."
       />
-
-      <VisitorsSubNav />
 
       <FollowUpHub
         tasks={tasks}

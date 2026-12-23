@@ -1225,13 +1225,13 @@ export function MembershipSettingsSection({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[460px] text-left text-[13px]">
                   <thead>
-                    <tr className="text-[#8A919A]">
+                    <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                       <th className="pb-3 font-semibold">Relationship</th>
                       <th className="pb-3 font-semibold">Reciprocal</th>
                       <th className="pb-3 text-right font-semibold">Active</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2F4F8]">
+                  <tbody className="divide-y divide-[#D6DCE8]">
                     {draft.households.relationships.map((rel) => (
                       <tr key={rel.id}>
                         <td className="py-3 font-bold text-[#1B2A4E]">

@@ -406,7 +406,7 @@ export function AssimilationPipelineBoard({
         <section className="gf-card overflow-x-auto p-6">
           <table className="w-full min-w-[760px] text-left text-[13px]">
             <thead>
-              <tr className="text-[#8A919A]">
+              <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                 <th className="pb-3 font-semibold">Person</th>
                 <th className="pb-3 font-semibold">Stage</th>
                 <th className="pb-3 font-semibold">Progress</th>
@@ -415,7 +415,7 @@ export function AssimilationPipelineBoard({
                 <th className="pb-3 text-right font-semibold">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F2F4F8]">
+            <tbody className="divide-y divide-[#D6DCE8]">
               {filteredPeople.map((person) => {
                 const idx = ASSIM_STAGES.findIndex((s) => s.id === person.stage);
                 const stageCfg = ASSIM_STAGE_MAP[person.stage];

@@ -12,12 +12,11 @@ import { TransferReason, TransferStatus } from '../data/peopleData';
 import { usePeople } from '../context/PeopleContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { getPersonPermissions } from '../config/personPermissions';
-import { PeopleSubNav } from '../components/people/PeopleSubNav';
+import { PeopleHeroCard, heroGhostButtonClass } from '../components/people/PeopleHeroCard';
 import {
   EmptyState,
   FormField,
   Modal,
-  SampleDataBadge,
   StatusPill,
   inputBaseClasses,
 } from '../components/ui';
@@ -99,34 +98,19 @@ export function TransfersPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <section className="gf-hero-gradient rounded-[24px] px-6 py-6 text-white sm:px-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white">Branch transfers</h2>
-              <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-[#A6CE39]">
-                {transfers.filter((t) => t.status === 'Requested').length} pending
-              </span>
-              <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
-            </div>
-            <p className="mt-1 text-[13px] text-white/75">
-              Old branches remain in history and old branch groups end automatically on approval.
-            </p>
-          </div>
-          {perms.canRequestTransfer && (
-            <button
-              type="button"
-              onClick={() => setReqOpen(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 self-start rounded-full bg-[#A6CE39] px-5 text-[13px] font-bold text-[#1B2A4E] sm:self-auto"
-            >
+      <PeopleHeroCard
+        title="Branch transfers"
+        badge={`${transfers.filter((t) => t.status === 'Requested').length} pending`}
+        subtitle="Old branches remain in history and old branch groups end automatically on approval."
+        extraActions={
+          perms.canRequestTransfer && (
+            <button type="button" onClick={() => setReqOpen(true)} className={heroGhostButtonClass}>
               <Plus className="h-4 w-4" />
               Request transfer
             </button>
-          )}
-        </div>
-      </section>
-
-      <PeopleSubNav />
+          )
+        }
+      />
 
       {/* Tabs */}
       <div className="inline-flex rounded-full bg-white p-1 gf-soft-shadow">

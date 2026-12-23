@@ -51,7 +51,7 @@ export const ALL_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'groups',
-    label: 'Groups & Depts',
+    label: 'Groups',
     path: '/groups',
     icon: 'Layers',
     section: 'core',

@@ -202,7 +202,7 @@ export function PrayerCarePage() {
           { label: 'Active care cases', value: activeCasesCount, pill: 'Encrypted' },
           { label: 'Testimonies', value: testimonies.length, pill: 'Consented' },
         ].map((kpi) => (
-          <div key={kpi.label} className="gf-card flex items-center justify-between gap-2 p-5">
+          <div key={kpi.label} className="gf-card gf-card-float flex items-center justify-between gap-2 p-5">
             <div>
               <p className="text-[26px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
                 {kpi.value}
@@ -341,7 +341,7 @@ export function PrayerCarePage() {
             <StatusPill label={`${requests.length} queued`} variant="info" />
           </div>
 
-          <ul className="divide-y divide-[#F2F4F8]">
+          <ul className="divide-y divide-[#D6DCE8]">
             {requests.map((req) => (
               <li
                 key={req.id}

@@ -186,7 +186,7 @@ export function PastorDashboardPage() {
             return (
               <div
                 key={card.id}
-                className="gf-card flex items-center gap-5 p-6"
+                className="gf-card gf-card-float flex items-center gap-5 p-6"
               >
                 <span
                   className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] ${card.tileBg} ${card.tileColor}`}
@@ -233,7 +233,7 @@ export function PastorDashboardPage() {
           <div className="hidden overflow-x-auto md:block gf-scroll">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="text-[13px] font-semibold text-[#8A919A]">
+                <tr className="border-b border-[#D6DCE8] text-[13px] font-semibold text-[#8A919A]">
                   <th className="w-10 pb-3 pl-2">#</th>
                   <th className="pb-3">Member</th>
                   <th className="pb-3">Homecell</th>
@@ -246,7 +246,7 @@ export function PastorDashboardPage() {
                 {absentees.map((row, idx) => (
                   <tr
                     key={row.id}
-                    className="h-14 border-t border-[#F2F4F8] transition-colors hover:bg-[#F4F6FA]"
+                    className="h-14 border-t border-[#D6DCE8] transition-colors hover:bg-[#F4F6FA]"
                   >
                     <td className="pl-2 text-[13px] font-bold tabular-nums text-[#8A919A]">
                       {String(idx + 1).padStart(2, '0')}

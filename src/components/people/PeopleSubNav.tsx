@@ -5,7 +5,12 @@ import { useAuthRole } from '../../context/AuthRoleContext';
 import { getPersonPermissions } from '../../config/personPermissions';
 import { detectDuplicatePairs } from './duplicateUtils';
 
-export function PeopleSubNav() {
+interface PeopleSubNavProps {
+  /** Renders as the pill tab bar used inside the navy hero band. */
+  variant?: 'default' | 'hero';
+}
+
+export function PeopleSubNav({ variant = 'default' }: PeopleSubNavProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { people, transfers } = usePeople();
@@ -27,6 +32,44 @@ export function PeopleSubNav() {
       ? [{ label: 'Import', path: '/people/import', icon: Upload, count: 0 }]
       : []),
   ];
+
+  if (variant === 'hero') {
+    return (
+      <nav
+        aria-label="People module sections"
+        className="max-w-full overflow-x-auto gf-no-scrollbar"
+      >
+        <div className="inline-flex rounded-full bg-white/10 p-1">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.path === '/people'
+                ? location.pathname === '/people'
+                : location.pathname.startsWith(item.path);
+
+            return (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => navigate(item.path)}
+                className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors ${
+                  active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+                {item.count > 0 && (
+                  <span className="rounded-full bg-[#F0A23B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#1B2A4E] tabular-nums">
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    );
+  }
 
   return (
     <nav

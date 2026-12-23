@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import { useVisitors } from '../../context/VisitorsContext';
 
-export function VisitorsSubNav() {
+interface VisitorsSubNavProps {
+  /** Renders as the pill tab bar used inside the navy hero band. */
+  variant?: 'default' | 'hero';
+}
+
+export function VisitorsSubNav({ variant = 'default' }: VisitorsSubNavProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { tasks, metaByTaskId } = useVisitors();
@@ -29,6 +34,50 @@ export function VisitorsSubNav() {
     { label: 'Lead board', path: '/visitors/board', icon: Kanban, count: 0 },
     { label: 'Homecell hand off', path: '/visitors/hand-off', icon: Home, count: readyForHandOffCount },
   ];
+
+  if (variant === 'hero') {
+    return (
+      <nav
+        aria-label="Visitors module sections"
+        className="max-w-full overflow-x-auto gf-no-scrollbar"
+      >
+        <div className="inline-flex rounded-full bg-white/10 p-1">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.path === '/visitors'
+                ? location.pathname === '/visitors'
+                : location.pathname.startsWith(item.path);
+
+            return (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => navigate(item.path)}
+                className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors ${
+                  active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+                {item.count > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none tabular-nums ${
+                      item.path === '/visitors/tasks'
+                        ? 'bg-[#E5534B] text-white'
+                        : 'bg-[#F0A23B] text-[#1B2A4E]'
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    );
+  }
 
   return (
     <nav

@@ -116,7 +116,7 @@ export function AssimilationOverview({
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
-            <article key={card.label} className="gf-card gf-card-hover p-5">
+            <article key={card.label} className="gf-card gf-card-float gf-card-hover p-5">
               <div className="flex items-start justify-between gap-3">
                 <span
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] ${card.tint}`}
@@ -329,7 +329,7 @@ export function AssimilationOverview({
 
         <table className="w-full min-w-[640px] text-left text-[13px]">
           <thead>
-            <tr className="text-[#8A919A]">
+            <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
               <th className="pb-3 font-semibold">Branch</th>
               <th className="pb-3 text-right font-semibold">Visitors</th>
               <th className="pb-3 text-right font-semibold">Conversion</th>
@@ -337,7 +337,7 @@ export function AssimilationOverview({
               <th className="pb-3 text-right font-semibold">Follow-up on time</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#F2F4F8]">
+          <tbody className="divide-y divide-[#D6DCE8]">
             {visibleBranches.map((row) => (
               <tr key={row.branch} className="hover:bg-[#F8F9FC]">
                 <td className="py-3.5 font-bold text-[#1B2A4E]">

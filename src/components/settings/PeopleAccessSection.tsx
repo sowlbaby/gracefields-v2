@@ -398,7 +398,7 @@ export function PeopleAccessSection({
               <section className="gf-card overflow-x-auto p-6">
                 <table className="w-full min-w-[760px] text-left text-[13px]">
                   <thead>
-                    <tr className="text-[#8A919A]">
+                    <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                       <th className="pb-3 font-semibold">User</th>
                       <th className="pb-3 font-semibold">Role</th>
                       <th className="pb-3 font-semibold">Branch</th>
@@ -408,7 +408,7 @@ export function PeopleAccessSection({
                       <th className="pb-3 text-right font-semibold">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2F4F8]">
+                  <tbody className="divide-y divide-[#D6DCE8]">
                     {filteredUsers.map((u) => (
                       <tr key={u.id} className="hover:bg-[#F8F9FC]">
                         <td className="py-3.5">
@@ -734,7 +734,7 @@ export function PeopleAccessSection({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[660px] text-left text-[13px]">
                   <thead>
-                    <tr className="text-[#8A919A]">
+                    <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                       <th className="pb-3 font-semibold">Module</th>
                       {PERMISSION_COLUMNS.map((col) => (
                         <th key={col.key} className="pb-3 text-center">
@@ -751,7 +751,7 @@ export function PeopleAccessSection({
                       <th className="pb-3 text-right font-semibold">All</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2F4F8]">
+                  <tbody className="divide-y divide-[#D6DCE8]">
                     {selectedRole.matrix.map((row) => {
                       const allOn = PERMISSION_COLUMNS.every((c) => row[c.key]);
                       return (

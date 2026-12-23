@@ -545,7 +545,7 @@ export function CommunicationSettingsSection({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-[12.5px]">
                 <thead>
-                  <tr className="text-[#8A919A]">
+                  <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                     <th className="pb-3 font-semibold">Role</th>
                     <th className="pb-3 text-center font-semibold">Overdue follow ups</th>
                     <th className="pb-3 text-center font-semibold">Pending approvals</th>
@@ -553,7 +553,7 @@ export function CommunicationSettingsSection({
                     <th className="pb-3 text-center font-semibold">Prayer requests</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2F4F8]">
+                <tbody className="divide-y divide-[#D6DCE8]">
                   {draft.notifications.map((row) => (
                     <tr key={row.id}>
                       <td className="py-3.5 font-bold text-[#1B2A4E]">

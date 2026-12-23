@@ -79,7 +79,7 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#DDE0E6]">
+        <tbody className="divide-y divide-[#D6DCE8]">
           {rows.map((row) => (
             <tr
               key={rowKey(row)}

@@ -25,7 +25,6 @@ import {
 import { BRANCHES } from '../data/mockData';
 import { formatGhanaPhone } from '../components/people/personVisuals';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
-import { VisitorsSubNav } from '../components/visitors/VisitorsSubNav';
 import { FormField, GfToggle, inputBaseClasses } from '../components/ui';
 
 export function VisitorRegisterPage() {
@@ -176,8 +175,6 @@ export function VisitorRegisterPage() {
           </>
         }
       />
-
-      <VisitorsSubNav />
 
       {offlineMode && (
         <div

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { TrendingUp } from 'lucide-react';
 import { FollowUpHub } from '../components/assimilation/FollowUpHub';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
-import { VisitorsSubNav } from '../components/visitors/VisitorsSubNav';
 import { useVisitors } from '../context/VisitorsContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { OUTREACH_TEAM } from '../data/followUpData';
@@ -32,8 +31,6 @@ export function OutreachBoardPage() {
         subtitle="Team board, escalations & SLA"
         tooltip="Drag tasks across stages or drop onto a team member pill to reassign. Overdue tasks escalate automatically."
       />
-
-      <VisitorsSubNav />
 
       {/* Team performance card */}
       <section className="gf-card p-5">

@@ -4,13 +4,11 @@ import {
   AlertTriangle,
   Ban,
   CheckCircle2,
+  Crown,
   Download,
   Lock,
-  MessageCircle,
   MessageSquare,
-  Phone,
-  Plus,
-  Upload,
+  UserCheck,
   UserPlus,
   Users,
   X,
@@ -32,11 +30,8 @@ import {
   FormField,
   GfFormSection,
   Modal,
-  SampleDataBadge,
-  StatusPill,
   inputBaseClasses,
 } from '../components/ui';
-import { InfoTooltip } from '../components/settings/SettingsPrimitives';
 import {
   EMPTY_FILTERS,
   PeopleFilterBar,
@@ -46,17 +41,13 @@ import {
   ViewMode,
 } from '../components/people/PeopleFilterBar';
 import { PeopleTable, RowActionType } from '../components/people/PeopleTable';
-import { PeopleSubNav } from '../components/people/PeopleSubNav';
+import { PeopleHeroCard, heroGhostButtonClass } from '../components/people/PeopleHeroCard';
+import { PersonCard } from '../components/people/PersonCard';
 import {
-  AVATAR_TONES,
-  activityStatusVariant,
   displayNameWithTitle,
   exportPeopleCsv,
   formatGhanaPhone,
   getInitials,
-  membershipStatusVariant,
-  toTelHref,
-  toWhatsAppHref,
 } from '../components/people/personVisuals';
 
 const PAGE_SIZE = 8;
@@ -438,68 +429,93 @@ export function PeoplePage() {
 
   const selectedRecords = people.filter((p) => selectedIds.includes(p.id));
 
+  // Members only see their own record, so directory KPIs don't apply.
+  const showKpis = perms.branchScopeId !== 'self';
+  const kpiCards: {
+    label: string;
+    value: number;
+    icon: typeof Users;
+    tint: string;
+    valueClass?: string;
+  }[] = [
+    {
+      label: 'Members',
+      value: summaryCounts.members,
+      icon: Users,
+      tint: 'bg-[#E8ECF5] text-[#1B2A4E]',
+    },
+    {
+      label: 'Visitors',
+      value: summaryCounts.visitors,
+      icon: UserCheck,
+      tint: 'bg-[#F0A23B]/15 text-[#945B12]',
+    },
+    {
+      label: 'Leaders',
+      value: summaryCounts.leaders,
+      icon: Crown,
+      tint: 'bg-[#F1F8E0] text-[#3F5D0A]',
+    },
+    {
+      label: 'At risk',
+      value: summaryCounts.at_risk,
+      icon: AlertTriangle,
+      tint: 'bg-[#E5534B]/12 text-[#A42E27]',
+      valueClass: 'text-[#A42E27]',
+    },
+  ];
+
   return (
     <div className="space-y-6 pb-8">
-      {/* === Hero Header Band === */}
-      <section className="gf-hero-gradient rounded-[24px] px-6 py-6 text-white sm:px-8 sm:py-7">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">
-                People
-              </h2>
-              <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-white">
-                {perms.branchScopeId === 'all'
-                  ? `${TOTAL_DIRECTORY_SAMPLE_COUNT.toLocaleString('en-GH')} total`
-                  : `${scopedPeople.length} in scope`}
-              </span>
-              <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
-              <InfoTooltip text={`Viewing as ${perms.label} · ${perms.scopeLabel}. Switch roles in the top bar to preview permissions.`} />
-            </div>
-            <p className="text-[13px] font-medium text-white/75">
-              {perms.scopeLabel}
-              {perms.branchScopeId === 'all' && ` · ${scopedPeople.length} detailed sample records loaded`}
-            </p>
-          </div>
+      <PeopleHeroCard
+        title="People"
+        badge={
+          perms.branchScopeId === 'all'
+            ? `${TOTAL_DIRECTORY_SAMPLE_COUNT.toLocaleString('en-GH')} total`
+            : `${scopedPeople.length} in scope`
+        }
+        subtitle={`${perms.scopeLabel}${
+          perms.branchScopeId === 'all' ? ` · ${scopedPeople.length} detailed sample records loaded` : ''
+        }`}
+        tooltip={`Viewing as ${perms.label} · ${perms.scopeLabel}. Switch roles in the top bar to preview permissions.`}
+        overlapBelow={showKpis}
+        extraActions={
+          perms.canExport && (
+            <button type="button" onClick={() => handleExport(filteredPeople)} className={heroGhostButtonClass}>
+              <Download className="h-4 w-4" />
+              Export
+            </button>
+          )
+        }
+      />
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {perms.canImport && (
-              <button
-                type="button"
-                onClick={() => navigate('/people/import')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/14 px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-white/22"
-              >
-                <Upload className="h-4 w-4" />
-                Import
-              </button>
-            )}
-
-            {perms.canExport && (
-              <button
-                type="button"
-                onClick={() => handleExport(filteredPeople)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/14 px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-white/22"
-              >
-                <Download className="h-4 w-4" />
-                Export
-              </button>
-            )}
-
-            {perms.canCreate && (
-              <button
-                type="button"
-                onClick={() => navigate('/people/new')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#A6CE39] px-5 py-2.5 text-[13px] font-bold text-[#1B2A4E] transition-transform hover:-translate-y-0.5 hover:bg-[#96BC2F]"
-              >
-                <Plus className="h-4 w-4" strokeWidth={2.5} />
-                Add person
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <PeopleSubNav />
+      {/* === KPI cards, overlapping the hero band === */}
+      {showKpis && (
+        <section className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+          {kpiCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <div key={card.label} className="gf-card gf-card-float flex items-center gap-3.5 p-5">
+                <span
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] ${card.tint}`}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div>
+                  <p
+                    className={`text-[28px] font-extrabold leading-none tabular-nums ${
+                      card.valueClass ?? 'text-[#1B2A4E]'
+                    }`}
+                  >
+                    {card.value.toLocaleString('en-GH')}
+                  </p>
+                  <p className="mt-1 text-[12px] font-semibold text-[#8A919A]">{card.label}</p>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {/* Member own-record banner */}
       {perms.branchScopeId === 'self' && (
@@ -631,112 +647,18 @@ export function PeoplePage() {
         />
       ) : viewMode === 'grid' ? (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {pagedRows.map((person) => {
-              const isDeceased = person.membershipStatus === 'Deceased';
-              return (
-                <article
-                  key={person.id}
-                  onClick={() => navigate(`/people/${person.id}`)}
-                  className="gf-card gf-card-hover flex cursor-pointer flex-col items-center p-6 text-center"
-                >
-                  <span
-                    className={`flex h-[68px] w-[68px] items-center justify-center rounded-full text-xl font-bold ${
-                      isDeceased
-                        ? 'bg-[#E6EAF2] text-[#5C636B]'
-                        : AVATAR_TONES[person.avatarTone]
-                    }`}
-                  >
-                    {person.initials}
-                  </span>
-
-                  <h3 className="mt-4 text-[16px] font-bold text-[#1B2A4E]">
-                    {displayNameWithTitle(person)}
-                  </h3>
-                  <p className="mt-0.5 text-[12.5px] font-medium text-[#8A919A]">
-                    {isDeceased ? 'Memorial record' : person.branchName}
-                  </p>
-
-                  {/* Category pills */}
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                    {person.categories.slice(0, 2).map((cat) => (
-                      <span
-                        key={cat}
-                        className="rounded-full bg-[#F2F4F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#2B4373]"
-                      >
-                        {cat}
-                      </span>
-                    ))}
-                    {person.categories.length > 2 && (
-                      <span className="rounded-full bg-[#E8ECF5] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#1B2A4E]">
-                        +{person.categories.length - 2}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Status pills: Lifecycle + Activity */}
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                    <StatusPill
-                      label={person.membershipStatus}
-                      variant={membershipStatusVariant(person.membershipStatus)}
-                    />
-                    <StatusPill
-                      label={person.status}
-                      variant={activityStatusVariant(person.status)}
-                    />
-                  </div>
-
-                  {/* Bottom quick contact actions (hidden for Treasurer) */}
-                  <div
-                    className="mt-5 flex w-full items-center justify-center gap-2 border-t border-[#F2F4F8] pt-4"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {perms.canViewContact && !isDeceased ? (
-                      <>
-                        <a
-                          href={toTelHref(person.phone)}
-                          aria-label={`Call ${person.fullName}`}
-                          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F4F8] text-[#1B2A4E] transition-colors hover:bg-[#A6CE39]"
-                        >
-                          <Phone className="h-4 w-4" />
-                        </a>
-                        <a
-                          href={toWhatsAppHref(person.whatsapp || person.phone)}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label={`WhatsApp ${person.fullName}`}
-                          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F4F8] text-[#246E4C] transition-colors hover:bg-[#3BA776]/20"
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                        </a>
-                        {perms.canSendSms && person.consentSms && (
-                          <button
-                            type="button"
-                            aria-label={`SMS ${person.fullName}`}
-                            onClick={() => {
-                              setSmsTarget([person]);
-                              setSmsMessage('');
-                            }}
-                            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F4F8] text-[#2B4373] transition-colors hover:bg-[#E8ECF5]"
-                          >
-                            <MessageSquare className="h-4 w-4" />
-                          </button>
-                        )}
-                      </>
-                    ) : !perms.canViewContact ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8A919A]">
-                        <Lock className="h-3.5 w-3.5" />
-                        Restricted
-                      </span>
-                    ) : (
-                      <span className="text-xs font-medium text-[#8A919A]">
-                        Messages stopped
-                      </span>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 wide:grid-cols-4">
+            {pagedRows.map((person) => (
+              <PersonCard
+                key={person.id}
+                person={person}
+                permissions={perms}
+                onView={(p) => handleRowAction('view', p)}
+                onFollowUp={(p) => handleRowAction('view', p)}
+                onSms={(p) => handleRowAction('sms', p)}
+                onMenuAction={handleRowAction}
+              />
+            ))}
           </div>
 
           {filteredPeople.length > PAGE_SIZE && (

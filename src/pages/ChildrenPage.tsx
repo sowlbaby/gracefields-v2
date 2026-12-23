@@ -12,10 +12,9 @@ import { usePeople } from '../context/PeopleContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { getPersonPermissions } from '../config/personPermissions';
 import { PersonRecord } from '../data/peopleData';
-import { PeopleSubNav } from '../components/people/PeopleSubNav';
+import { PeopleHeroCard } from '../components/people/PeopleHeroCard';
 import { AVATAR_TONES, toTelHref, toWhatsAppHref } from '../components/people/personVisuals';
-import { InfoTooltip } from '../components/settings/SettingsPrimitives';
-import { EmptyState, Modal, SampleDataBadge, StatusPill } from '../components/ui';
+import { EmptyState, Modal, StatusPill } from '../components/ui';
 
 export function ChildrenPage() {
   const { people } = usePeople();
@@ -32,11 +31,7 @@ export function ChildrenPage() {
   if (!perms.canViewChildren) {
     return (
       <div className="space-y-6 pb-10">
-        <div>
-          <h2 className="text-[22px] font-bold text-[#1B2A4E]">Children</h2>
-          <p className="text-[13px] text-[#8A919A]">Safeguarded ministry records</p>
-        </div>
-        <PeopleSubNav />
+        <PeopleHeroCard title="Children" subtitle="Safeguarded ministry records" />
         <EmptyState
           icon={<Lock className="h-6 w-6" />}
           title="Restricted"
@@ -48,25 +43,18 @@ export function ChildrenPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-[22px] font-bold text-[#1B2A4E]">Children</h2>
-            <span className="rounded-full bg-[#E8ECF5] px-2.5 py-0.5 text-[12px] font-bold tabular-nums text-[#1B2A4E]">
-              {children.length}
-            </span>
-            <SampleDataBadge />
-            <InfoTooltip text="Child records never have app login access. Guardians and pickup adults are verified before release." />
-          </div>
-          <p className="text-[13px] text-[#8A919A]">Protected directory · No child logins</p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#3BA776]/14 px-3.5 py-2 text-[12px] font-bold text-[#1F6B4A]">
-          <ShieldCheck className="h-4 w-4" />
-          Child safety active
-        </span>
-      </div>
-
-      <PeopleSubNav />
+      <PeopleHeroCard
+        title="Children"
+        badge={`${children.length} children`}
+        subtitle="Protected directory · No child logins"
+        tooltip="Child records never have app login access. Guardians and pickup adults are verified before release."
+        extraActions={
+          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#3BA776]/25 px-4 text-[13px] font-bold text-white">
+            <ShieldCheck className="h-4 w-4 text-[#A6CE39]" />
+            Child safety active
+          </span>
+        }
+      />
 
       {children.length === 0 ? (
         <EmptyState

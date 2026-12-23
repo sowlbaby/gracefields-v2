@@ -452,7 +452,7 @@ export function FinancePage() {
         </section>
 
         <div className="relative z-10 -mt-14 grid grid-cols-1 gap-5 px-2 sm:grid-cols-3 sm:px-4">
-          <div className="gf-card gf-card-hover flex items-center gap-4 p-6">
+          <div className="gf-card gf-card-float gf-card-hover flex items-center gap-4 p-6">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-[#F1F8E0] text-[#1B2A4E]">
               <ArrowDownRight className="h-6 w-6 text-[#3BA776]" />
             </span>
@@ -467,7 +467,7 @@ export function FinancePage() {
             </div>
           </div>
 
-          <div className="gf-card gf-card-hover flex items-center gap-4 p-6">
+          <div className="gf-card gf-card-float gf-card-hover flex items-center gap-4 p-6">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-[#E5534B]/12 text-[#E5534B]">
               <ArrowUpRight className="h-6 w-6" />
             </span>
@@ -482,7 +482,7 @@ export function FinancePage() {
             </div>
           </div>
 
-          <div className="gf-card gf-card-hover flex items-center gap-4 p-6">
+          <div className="gf-card gf-card-float gf-card-hover flex items-center gap-4 p-6">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-[#E8ECF5] text-[#1B2A4E]">
               <Wallet className="h-6 w-6" />
             </span>
@@ -656,7 +656,7 @@ export function FinancePage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-[13px]">
                 <thead>
-                  <tr className="text-[#8A919A]">
+                  <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                     <th className="pb-3 pr-3 font-semibold">#</th>
                     <th className="pb-3 pr-3 font-semibold">Category</th>
                     <th className="pb-3 pr-3 font-semibold">Branch</th>
@@ -665,7 +665,7 @@ export function FinancePage() {
                     <th className="pb-3 text-right font-semibold">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2F4F8]">
+                <tbody className="divide-y divide-[#D6DCE8]">
                   {incomeRows.map((row, idx) => (
                     <tr key={row.id} className="hover:bg-[#F8F9FC]">
                       <td className="py-3.5 pr-3 text-[#8A919A] tabular-nums">
@@ -846,7 +846,7 @@ export function FinancePage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-[13px]">
                 <thead>
-                  <tr className="text-[#8A919A]">
+                  <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                     <th className="pb-3 pr-3 font-semibold">#</th>
                     <th className="pb-3 pr-3 font-semibold">Category</th>
                     <th className="pb-3 pr-3 font-semibold">Payee</th>
@@ -855,7 +855,7 @@ export function FinancePage() {
                     <th className="pb-3 text-right font-semibold">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2F4F8]">
+                <tbody className="divide-y divide-[#D6DCE8]">
                   {expenseRows.map((row, idx) => (
                     <tr key={row.id} className="hover:bg-[#F8F9FC]">
                       <td className="py-3.5 pr-3 text-[#8A919A] tabular-nums">
@@ -1052,7 +1052,7 @@ export function FinancePage() {
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-[13px]">
               <thead>
-                <tr className="text-[#8A919A]">
+                <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                   <th className="pb-3 pr-3 font-semibold">#</th>
                   <th className="pb-3 pr-3 font-semibold">Statement line</th>
                   <th className="pb-3 pr-3 font-semibold">Channel</th>
@@ -1062,7 +1062,7 @@ export function FinancePage() {
                   <th className="pb-3 text-right font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F2F4F8]">
+              <tbody className="divide-y divide-[#D6DCE8]">
                 {reconRows.map((line, idx) => (
                   <tr key={line.id} className="hover:bg-[#F8F9FC]">
                     <td className="py-3.5 pr-3 text-[#8A919A] tabular-nums">

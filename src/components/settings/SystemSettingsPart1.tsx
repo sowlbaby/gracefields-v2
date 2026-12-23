@@ -195,7 +195,7 @@ export function ReportsSubTab({ draft, setDraft, showToast }: Part1Props) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[600px] text-left text-[13px]">
             <thead>
-              <tr className="text-[#8A919A]">
+              <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                 <th className="pb-3 font-semibold">Report</th>
                 <th className="pb-3 font-semibold">Recipients</th>
                 <th className="pb-3 font-semibold">Format</th>
@@ -203,7 +203,7 @@ export function ReportsSubTab({ draft, setDraft, showToast }: Part1Props) {
                 <th className="pb-3 text-right font-semibold">Active</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F2F4F8]">
+            <tbody className="divide-y divide-[#D6DCE8]">
               {draft.reports.map((r) => (
                 <tr key={r.id}>
                   <td className="py-3 font-bold text-[#1B2A4E]">{r.name}</td>

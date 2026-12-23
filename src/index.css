@@ -15,6 +15,8 @@
   --color-gf-warning: #F0A23B;
   --color-gf-danger: #E5534B;
   --color-gf-border: #E6EAF2;
+  /* 4-up card grids on wide desktops (sidebar takes ~300px) */
+  --breakpoint-wide: 85rem;
   --font-sans: "Plus Jakarta Sans", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -49,18 +51,36 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Soft premium card shadows — no harsh borders */
-.gf-card {
-  background-color: #FFFFFF;
-  border-radius: 20px;
-  box-shadow: 0 8px 24px rgba(27, 42, 78, 0.06);
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
+/* Cards — visible border (same as .gf-dash-card) so edges read clearly on #F4F6FA.
+   Layered so per-card utilities (border-*, rounded-*, bg-*) can still override. */
+@layer components {
+  .gf-card {
+    background-color: #FFFFFF;
+    border: 1.5px solid #C3CCD9;
+    border-radius: 20px;
+    box-shadow: 0 1px 3px rgba(27, 42, 78, 0.06);
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 150ms ease;
+  }
 
-.gf-card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgba(27, 42, 78, 0.1);
+  .gf-card-hover:hover {
+    transform: translateY(-2px);
+    border-color: #93A3BC;
+    box-shadow: 0 8px 20px rgba(27, 42, 78, 0.1);
+  }
+
+  /* KPI cards that overlap the navy hero band: shadow instead of a border,
+     so no outline shows against the band. */
+  .gf-card-float,
+  .gf-card-float.gf-card-hover:hover {
+    border-color: transparent;
+    box-shadow: 0 10px 28px rgba(27, 42, 78, 0.14), 0 2px 6px rgba(27, 42, 78, 0.06);
+  }
+
+  .gf-card-float.gf-card-hover:hover {
+    box-shadow: 0 16px 36px rgba(27, 42, 78, 0.18), 0 2px 6px rgba(27, 42, 78, 0.06);
+  }
 }
 
 .gf-soft-shadow {
@@ -551,10 +571,232 @@ input[type="number"].gf-input {
   scrollbar-width: none;
 }
 
+/* ============ Motion: page flow, scroll reveals, micro-interactions ============ */
+
+.gf-page-enter {
+  animation: gf-page-fade 260ms ease-out both;
+}
+
+@keyframes gf-page-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Blocks start hidden; useScrollReveal adds .gf-reveal-in as they enter the viewport.
+   Uses `translate` (not `transform`) so it never fights hover lifts, and ends at `none`. */
+.gf-reveal {
+  opacity: 0;
+}
+
+.gf-reveal.gf-reveal-in {
+  animation: gf-reveal-up 640ms cubic-bezier(0.16, 1, 0.3, 1) var(--gf-reveal-delay, 0ms) both;
+}
+
+@keyframes gf-reveal-up {
+  from { opacity: 0; translate: 0 18px; filter: blur(3px); }
+  60% { filter: blur(0); }
+  to { opacity: 1; translate: none; filter: none; }
+}
+
+.gf-scroll-progress {
+  background: linear-gradient(90deg, #A6CE39 0%, #C9E57A 60%, #F0A23B 100%);
+  box-shadow: 0 0 10px rgba(166, 206, 57, 0.55);
+  transition: transform 80ms linear;
+}
+
+/* Navy hero bands: slow drifting aurora painted as extra background layers.
+   No positioning, so overlapping cards (negative margins) still stack above the band. */
+.gf-hero-gradient {
+  background:
+    radial-gradient(38% 70% at 85% 10%, rgba(166, 206, 57, 0.22), transparent 70%),
+    radial-gradient(32% 60% at 10% 100%, rgba(91, 132, 214, 0.28), transparent 70%),
+    radial-gradient(24% 50% at 55% 0%, rgba(240, 162, 59, 0.12), transparent 70%),
+    linear-gradient(135deg, #1B2A4E 0%, #243866 100%);
+  background-size: 140% 140%, 140% 140%, 140% 140%, 100% 100%;
+  animation: gf-aurora 18s ease-in-out infinite alternate;
+}
+
+@keyframes gf-aurora {
+  0% { background-position: 0% 0%, 0% 0%, 0% 0%, 0 0; }
+  50% { background-position: 60% 40%, 40% 60%, 50% 30%, 0 0; }
+  100% { background-position: 100% 100%, 100% 0%, 100% 60%, 0 0; }
+}
+
+/* Tactile press on every button */
+button:not(:disabled):active {
+  scale: 0.97;
+}
+
+/* Lift interactive cards slightly more on hover, with a soft lime ring */
+.gf-card-hover:not(.gf-card-float):hover {
+  box-shadow: 0 12px 28px rgba(27, 42, 78, 0.12), 0 0 0 3px rgba(166, 206, 57, 0.12);
+}
+
+/* New rows in live lists (attendance feed, inline reveals) */
+.gf-feed-in {
+  animation: gf-feed-in 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes gf-feed-in {
+  0% { opacity: 0; translate: 0 -8px; background-color: rgba(166, 206, 57, 0.28); }
+  40% { opacity: 1; translate: none; }
+  100% { background-color: transparent; }
+}
+
+/* Usher desk card scanner */
+.gf-scan-line {
+  animation: gf-scan 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes gf-scan {
+  from { top: 18%; }
+  to { top: 82%; }
+}
+
+/* Projected QR: fade in each rotated code; pop the live count on change */
+.gf-qr-swap {
+  animation: gf-qr-swap 500ms ease-out;
+}
+
+@keyframes gf-qr-swap {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+
+.gf-count-pop {
+  animation: gf-count-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes gf-count-pop {
+  0% { scale: 1; color: #FFFFFF; }
+  35% { scale: 1.12; color: #A6CE39; }
+  100% { scale: 1; color: #FFFFFF; }
+}
+
+/* Self check in success tick */
+.gf-tick-circle {
+  transform-origin: center;
+  animation: gf-tick-circle 480ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.gf-tick-path {
+  stroke-dasharray: 64;
+  stroke-dashoffset: 64;
+  animation: gf-tick-draw 420ms ease-out 360ms forwards;
+}
+
+@keyframes gf-tick-circle {
+  from { transform: scale(0.3); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes gf-tick-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---- Sidebar ---- */
+.gf-nav-item {
+  animation: gf-nav-in 480ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 32ms + 80ms) both;
+}
+
+@keyframes gf-nav-in {
+  from { opacity: 0; translate: -14px 0; }
+  to { opacity: 1; translate: none; }
+}
+
+.gf-nav-scroll {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+.sidebar-cutin-active {
+  animation: gf-cutin-in 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes gf-cutin-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.gf-nav-icon-pop {
+  animation: gf-icon-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes gf-icon-pop {
+  0% { scale: 0.6; rotate: -20deg; }
+  100% { scale: 1; rotate: 0deg; }
+}
+
+.gf-logo-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.gf-logo-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  translate: -120% 0;
+  animation: gf-shine 6s ease-in-out 1.2s infinite;
+}
+
+@keyframes gf-shine {
+  0%, 70% { translate: -120% 0; }
+  85%, 100% { translate: 120% 0; }
+}
+
+.gf-drawer-in {
+  animation: gf-drawer-slide 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes gf-drawer-slide {
+  from { translate: -105% 0; }
+  to { translate: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  .gf-reveal {
+    opacity: 1;
+  }
+}
+
+/* ---------- Print (report PDF export) ---------- */
+@media print {
+  aside,
+  header,
+  nav,
+  .gf-no-print,
+  .fixed {
+    display: none !important;
+  }
+  body,
+  .min-h-screen {
+    background: #fff !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  .gf-shell-content {
+    padding-left: 0 !important;
+  }
+  .gf-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .gf-reveal {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+}
+
+/* Group pins (Homecells map, wizard location) */
+.gf-pin-cell {
+  background-color: #A6CE39;
+  color: #1B2A4E;
 }

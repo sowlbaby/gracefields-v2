@@ -5,7 +5,6 @@ import { HomecellHandOffStatus, useVisitors } from '../context/VisitorsContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { HOMECELL_BY_LOCALITY } from '../data/followUpData';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
-import { VisitorsSubNav } from '../components/visitors/VisitorsSubNav';
 import { StatusPill } from '../components/ui';
 
 const NEXT_STATUS: Record<HomecellHandOffStatus, HomecellHandOffStatus | null> = {
@@ -52,8 +51,6 @@ export function HomecellHandOffPage() {
         subtitle="Placement queue grouped by Kumasi locality"
         tooltip="Regular visitors grouped by Kumasi locality with the nearest suggested Homecell leader."
       />
-
-      <VisitorsSubNav />
 
       <div className="space-y-5">
         {grouped.map(([locality, list]) => {

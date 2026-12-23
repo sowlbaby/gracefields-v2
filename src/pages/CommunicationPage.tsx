@@ -451,7 +451,7 @@ export function CommunicationPage() {
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-[13px]">
               <thead>
-                <tr className="text-[#8A919A]">
+                <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                   <th className="pb-3 pr-3 font-semibold">#</th>
                   <th className="pb-3 pr-3 font-semibold">Message</th>
                   <th className="pb-3 pr-3 font-semibold">Audience</th>
@@ -462,7 +462,7 @@ export function CommunicationPage() {
                   <th className="pb-3 text-right font-semibold">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F2F4F8]">
+              <tbody className="divide-y divide-[#D6DCE8]">
                 {history.map((item, idx) => (
                   <tr key={item.id} className="hover:bg-[#F8F9FC]">
                     <td className="py-3.5 pr-3 text-[#8A919A] tabular-nums">

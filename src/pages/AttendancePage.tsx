@@ -1,268 +1,458 @@
-import { useState } from 'react';
-import { CalendarCheck, Check } from 'lucide-react';
-import { FormField, StatusPill, inputBaseClasses } from '../components/ui';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Download,
+  Eye,
+  MoreVertical,
+  Pencil,
+  Percent,
+  TrendingUp,
+  UserX,
+  Users,
+} from 'lucide-react';
+import { useAttendanceOps } from '../context/AttendanceOpsContext';
+import { AttendanceHeroCard } from '../components/attendance/AttendanceHeroCard';
+import {
+  Avatar,
+  MethodIcons,
+  MethodMixBar,
+  ServiceStatusPill,
+  SkeletonRows,
+} from '../components/attendance/attendanceUi';
+import { CardHeader } from '../components/dashboard/ZonePrimitives';
+import {
+  ATTENDANCE_KPIS,
+  ATTENDANCE_WEEKS,
+  METHOD_MIX_COLORS,
+  RECENT_SERVICES,
+  RecentService,
+  SERVICE_INSTANCES,
+  TOP_ABSENTEES,
+  TREND_BREAKDOWNS,
+  TrendBreakdown,
+  TrendSeries,
+  trendValue,
+} from '../data/attendanceData';
 
-type AttTab = 'services' | 'rollcall' | 'headcount' | 'absentees';
-type RollStatus = 'Present' | 'Absent' | 'Excused';
+const KPI_ICONS = {
+  'last-sunday': { icon: Users, tint: 'bg-[#E8ECF5] text-[#1B2A4E]' },
+  'avg-quarter': { icon: TrendingUp, tint: 'bg-[#F1F8E0] text-[#4A6114]' },
+  'checkin-rate': { icon: Percent, tint: 'bg-[#E3F4F2] text-[#1D6E66]' },
+  absentees: { icon: UserX, tint: 'bg-[#E5534B]/12 text-[#A42E27]' },
+} as const;
 
-const SERVICES = [
-  { id: 's1', date: '20 Dec 2026', name: 'Multiplied Grace', branch: 'Ahodwo (Main)', total: 678, method: 'Mixed' },
-  { id: 's2', date: '16 Dec 2026', name: 'Nhyiaeso Cell 3', branch: 'Ahodwo (Main)', total: 14, method: 'Roll call' },
-  { id: 's3', date: '13 Dec 2026', name: 'Multiplied Grace', branch: 'Branch 1', total: 224, method: 'Self check-in' },
-  { id: 's4', date: '06 Dec 2026', name: 'Koinonia Service', branch: 'All 9 locations', total: 2130, method: 'Mixed' },
-];
+const SERIES: TrendSeries[] = ['Worship', 'Small groups', 'Combined'];
 
-const INITIAL_ROLL = [
-  { id: 'r1', name: 'Ama Owusu', initials: 'AO', status: 'Present' as RollStatus },
-  { id: 'r2', name: 'Kwabena Boateng', initials: 'KB', status: 'Present' as RollStatus },
-  { id: 'r3', name: 'Efua Mensah', initials: 'EM', status: 'Present' as RollStatus },
-  { id: 'r4', name: 'Akosua Darko', initials: 'AD', status: 'Absent' as RollStatus },
-  { id: 'r5', name: 'Yaw Boakye', initials: 'YB', status: 'Excused' as RollStatus },
-];
+function RecentServiceMenu({ service, onToast }: { service: RecentService; onToast: (msg: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
 
-export function AttendancePage() {
-  const [tab, setTab] = useState<AttTab>('services');
-  const [roll, setRoll] = useState(INITIAL_ROLL);
-  const [savedRoll, setSavedRoll] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
 
-  const [men, setMen] = useState('185');
-  const [women, setWomen] = useState('260');
-  const [youth, setYouth] = useState('142');
-  const [children, setChildren] = useState('68');
-  const [visitors, setVisitors] = useState('23');
-  const [headcountSaved, setHeadcountSaved] = useState(false);
-
-  const totalHeadcount =
-    (Number(men) || 0) +
-    (Number(women) || 0) +
-    (Number(youth) || 0) +
-    (Number(children) || 0) +
-    (Number(visitors) || 0);
+  const items = [
+    { label: 'View', icon: Eye, msg: `Opening ${service.name} · ${service.date}` },
+    { label: 'Edit marks', icon: Pencil, msg: 'Corrections arrive in Phase 4' },
+    { label: 'Export', icon: Download, msg: `Exported ${service.name} (${service.date})` },
+  ];
 
   return (
-    <div className="space-y-6">
-      <section className="gf-hero-gradient rounded-[28px] px-6 py-7 text-white sm:px-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[#A6CE39] text-[#1B2A4E]">
-              <CalendarCheck className="h-5 w-5" />
-            </span>
-            <h2 className="text-[22px] font-bold text-white sm:text-[26px]">
-              Attendance
-            </h2>
-            <span className="rounded-full bg-white/12 px-3 py-1 text-xs font-medium text-white/80">
-              Sample data
-            </span>
-          </div>
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        aria-label={`Actions for ${service.name}, ${service.date}`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-9 w-9 items-center justify-center rounded-full text-[#5C636B] hover:bg-[#F2F4F8]"
+      >
+        <MoreVertical className="h-4 w-4" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-20 mt-1 w-44 rounded-[14px] border border-[#E6EAF2] bg-white p-1.5"
+          style={{ boxShadow: '0 12px 28px rgba(27,42,78,0.14)' }}
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onToast(item.msg);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13px] font-semibold text-[#363F48] hover:bg-[#F2F4F8]"
+            >
+              <item.icon className="h-4 w-4 text-[#2B4373]" />
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
-          <div className="inline-flex flex-wrap gap-1 rounded-full bg-white/12 p-1">
-            {(
-              [
-                { id: 'services', label: 'Services' },
-                { id: 'rollcall', label: 'Roll call' },
-                { id: 'headcount', label: 'Headcount' },
-                { id: 'absentees', label: 'Absentees' },
-              ] as { id: AttTab; label: string }[]
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`rounded-full px-4 py-1.5 text-[13px] font-bold transition-colors ${
-                  tab === t.id
-                    ? 'bg-[#A6CE39] text-[#1B2A4E]'
-                    : 'text-white/80 hover:text-white'
+export function AttendancePage() {
+  const navigate = useNavigate();
+  const openAbsentees = useAttendanceOps().absentees.filter((a) => a.followUp !== 'Resolved').length;
+  const [loading, setLoading] = useState(true);
+  const [series, setSeries] = useState<TrendSeries>('Worship');
+  const [breakdown, setBreakdown] = useState<TrendBreakdown>('All');
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setLoading(false), 450);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2800);
+  };
+
+  const chartData = ATTENDANCE_WEEKS.map((w) => ({ week: w.week, value: trendValue(w, series, breakdown) }));
+  const checkInPct = (s: RecentService) => Math.round((s.present / s.expected) * 100);
+
+  return (
+    <div className="space-y-6 pb-10">
+      <AttendanceHeroCard
+        title="Attendance"
+        badge={`${SERVICE_INSTANCES.length} services this week`}
+        subtitle="Individual records first · headcount only when needed"
+        tooltip="Check in window defaults to 30 minutes before and 60 minutes after the start time. One check in per person per service."
+        overlapBelow
+      />
+
+      {/* KPI cards overlapping the hero */}
+      <section className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+        {ATTENDANCE_KPIS.map((kpi) => {
+          const { icon: Icon, tint } = KPI_ICONS[kpi.id as keyof typeof KPI_ICONS];
+          const TrendIcon = kpi.trend.startsWith('+') ? ArrowUpRight : ArrowDownRight;
+          return (
+            <div key={kpi.id} className="gf-card gf-card-float flex items-center gap-3.5 p-4 sm:p-5">
+              <span className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] sm:flex ${tint}`}>
+                <Icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[28px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">{kpi.value}</p>
+                <p className="mt-1 text-[12px] font-semibold leading-tight text-[#8A919A]">{kpi.label}</p>
+              </div>
+              <span
+                className={`hidden items-center gap-0.5 self-start rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums sm:inline-flex ${
+                  kpi.trendGood ? 'bg-[#3BA776]/12 text-[#246E4C]' : 'bg-[#E5534B]/12 text-[#A42E27]'
                 }`}
               >
-                {t.label}
+                <TrendIcon className="h-3 w-3" />
+                {kpi.trend}
+              </span>
+            </div>
+          );
+        })}
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Today and upcoming */}
+        <section className="gf-card p-6 lg:col-span-5">
+          <CardHeader
+            title="Today and upcoming"
+            action={
+              <span className="text-[12px] font-semibold text-[#8A919A]">Wed 23 Dec</span>
+            }
+          />
+          {loading ? (
+            <SkeletonRows rows={5} />
+          ) : (
+            <ul className="divide-y divide-[#EEF1F6]">
+              {SERVICE_INSTANCES.map((svc) => (
+                <li key={svc.id} className="flex min-h-[64px] items-center gap-3 py-2.5">
+                  <span
+                    className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[12px] border text-center leading-none ${
+                      svc.status === 'Open'
+                        ? 'border-[#A6CE39] bg-[#F1F8E0] text-[#4A6114]'
+                        : 'border-[#E8EBF1] bg-[#F7F8FB] text-[#1B2A4E]'
+                    }`}
+                  >
+                    <span className="text-[10px] font-bold uppercase">{svc.dayLabel}</span>
+                    <span className="mt-0.5 text-[15px] font-extrabold tabular-nums">{svc.date.slice(0, 2)}</span>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-bold text-[#1B2A4E]">{svc.name}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-medium text-[#5C636B]">
+                      <span className="tabular-nums">{svc.startTime}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{svc.branch}</span>
+                      <MethodIcons methods={svc.methods} />
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <ServiceStatusPill status={svc.status} />
+                    {svc.status === 'Open' ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/attendance/services/${svc.id}`)}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-[#A6CE39] px-3.5 text-[12px] font-bold text-[#1B2A4E] hover:bg-[#96BC2F]"
+                      >
+                        Start
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    ) : svc.status === 'Closed' ? (
+                      <button
+                        type="button"
+                        onClick={() => showToast(`${svc.name} closed · ${svc.date}`)}
+                        className="text-[12px] font-semibold text-[#2B4373] hover:underline"
+                      >
+                        View
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Attendance trend */}
+        <section className="gf-card p-6 lg:col-span-7">
+          <CardHeader
+            title="Attendance trend"
+            action={
+              <div className="inline-flex rounded-full bg-[#F2F4F8] p-1" role="tablist" aria-label="Series">
+                {SERIES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    role="tab"
+                    aria-selected={series === s}
+                    onClick={() => setSeries(s)}
+                    className={`rounded-full px-3 py-1 text-[12px] font-bold transition-colors ${
+                      series === s ? 'bg-[#1B2A4E] text-white' : 'text-[#5C636B] hover:text-[#1B2A4E]'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            }
+          />
+          <div className="mb-4 flex flex-wrap gap-1.5" aria-label="Breakdown">
+            {TREND_BREAKDOWNS.map((b) => (
+              <button
+                key={b}
+                type="button"
+                onClick={() => setBreakdown(b)}
+                aria-pressed={breakdown === b}
+                className={`min-h-[30px] rounded-full border px-3 text-[12px] font-semibold transition-colors ${
+                  breakdown === b
+                    ? 'border-[#A6CE39] bg-[#F1F8E0] text-[#1B2A4E]'
+                    : 'border-[#E6EAF2] bg-white text-[#5C636B] hover:border-[#C3CCD9]'
+                }`}
+              >
+                {b}
               </button>
             ))}
           </div>
-        </div>
-      </section>
+          <div className="h-[280px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData} margin={{ top: 10, right: 12, left: -6, bottom: 2 }}>
+                <defs>
+                  <linearGradient id="attTrendFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#A6CE39" stopOpacity={0.32} />
+                    <stop offset="100%" stopColor="#A6CE39" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="#E6EAF2" strokeDasharray="4 4" vertical={false} />
+                <XAxis dataKey="week" tick={{ fill: '#8A919A', fontSize: 12 }} axisLine={false} tickLine={false} dy={8} />
+                <YAxis
+                  tick={{ fill: '#8A919A', fontSize: 12 }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={60}
+                  domain={['dataMin - 80', 'dataMax + 60']}
+                  tickFormatter={(v: number) => Math.round(v).toLocaleString('en-GH')}
+                />
+                <Tooltip
+                  cursor={{ stroke: '#C3CCD9', strokeDasharray: '4 4' }}
+                  contentStyle={{ borderRadius: 12, border: '1px solid #E6EAF2', fontSize: 12 }}
+                  formatter={(v) => [Number(v).toLocaleString('en-GH'), breakdown === 'All' ? series : `${series} · ${breakdown}`]}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  stroke="#1B2A4E"
+                  strokeWidth={2.5}
+                  fill="url(#attTrendFill)"
+                  activeDot={{ r: 5, fill: '#A6CE39', stroke: '#1B2A4E', strokeWidth: 2 }}
+                  animationDuration={700}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
 
-      {tab === 'services' && (
-        <section className="gf-card p-6">
-          <h3 className="pb-4 text-[16px] font-semibold text-[#1B2A4E]">
-            Recent services
-          </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="text-[13px] font-semibold text-[#8A919A]">
-                  <th className="w-10 pb-3">#</th>
-                  <th className="pb-3">Service</th>
-                  <th className="pb-3">Date</th>
-                  <th className="pb-3">Branch</th>
-                  <th className="pb-3">Method</th>
-                  <th className="pb-3 text-right">Count</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SERVICES.map((s, idx) => (
-                  <tr key={s.id} className="h-14 border-t border-[#F2F4F8]">
-                    <td className="text-[13px] font-bold tabular-nums text-[#8A919A]">
-                      {String(idx + 1).padStart(2, '0')}
-                    </td>
-                    <td className="text-[14px] font-semibold text-[#1B2A4E]">
-                      {s.name}
-                    </td>
-                    <td className="text-[14px] tabular-nums text-[#363F48]">
-                      {s.date}
-                    </td>
-                    <td className="text-[14px] text-[#363F48]">{s.branch}</td>
-                    <td>
-                      <StatusPill label={s.method} variant="info" />
-                    </td>
-                    <td className="text-right text-[14px] font-bold tabular-nums text-[#1B2A4E]">
-                      {s.total.toLocaleString()}
-                    </td>
-                  </tr>
+        {/* Recent services */}
+        <section className="gf-card p-6 lg:col-span-8">
+          <CardHeader
+            title="Recent services"
+            action={
+              <div className="hidden flex-wrap items-center gap-3 sm:flex">
+                {(Object.keys(METHOD_MIX_COLORS) as (keyof typeof METHOD_MIX_COLORS)[]).map((k) => (
+                  <span key={k} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5C636B]">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: METHOD_MIX_COLORS[k].color }} />
+                    {METHOD_MIX_COLORS[k].label}
+                  </span>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {tab === 'rollcall' && (
-        <section className="gf-card space-y-4 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-              Multiplied Grace · Roll call
-            </h3>
-            <button
-              type="button"
-              onClick={() => setSavedRoll(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#A6CE39] px-5 py-2.5 text-[13px] font-bold text-[#1B2A4E]"
-            >
-              {savedRoll ? (
-                <>
-                  <Check className="h-4 w-4" strokeWidth={3} />
-                  Saved
-                </>
-              ) : (
-                'Save attendance'
-              )}
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {roll.map((m) => (
-              <div
-                key={m.id}
-                className="flex flex-col justify-between gap-3 rounded-[16px] bg-[#F2F4F8] p-4 sm:flex-row sm:items-center"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1B2A4E] text-xs font-bold text-white">
-                    {m.initials}
-                  </span>
-                  <span className="text-[14px] font-bold text-[#1B2A4E]">
-                    {m.name}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  {(['Present', 'Absent', 'Excused'] as RollStatus[]).map((st) => {
-                    const active = m.status === st;
-                    return (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => {
-                          setSavedRoll(false);
-                          setRoll((prev) =>
-                            prev.map((r) => (r.id === m.id ? { ...r, status: st } : r)),
-                          );
-                        }}
-                        className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
-                          active
-                            ? st === 'Present'
-                              ? 'bg-[#3BA776] text-white'
-                              : st === 'Absent'
-                                ? 'bg-[#E5534B] text-white'
-                                : 'bg-[#F0A23B] text-white'
-                            : 'bg-white text-[#363F48]'
-                        }`}
-                      >
-                        {st}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
-            ))}
-          </div>
+            }
+          />
+          {loading ? (
+            <SkeletonRows rows={6} />
+          ) : (
+            <>
+              {/* Desktop table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="bg-[#F7F8FB] text-[11.5px] font-bold uppercase tracking-wide text-[#8A919A]">
+                      <th className="rounded-l-[10px] px-3 py-2.5">Service</th>
+                      <th className="px-3 py-2.5">Date</th>
+                      <th className="px-3 py-2.5">Branch</th>
+                      <th className="px-3 py-2.5 text-right">Present</th>
+                      <th className="px-3 py-2.5 text-right">Visitors</th>
+                      <th className="px-3 py-2.5">Method mix</th>
+                      <th className="px-3 py-2.5 text-right">Check in</th>
+                      <th className="rounded-r-[10px] px-1 py-2.5" aria-label="Actions" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EEF1F6]">
+                    {RECENT_SERVICES.map((s) => (
+                      <tr key={s.id} className="h-14 transition-colors hover:bg-[#F7F8FB]">
+                        <td className="px-3 font-bold text-[#1B2A4E]">
+                          {s.name}
+                          {s.mix.headcount === 100 && (
+                            <span className="ml-2 rounded-full bg-[#F0A23B]/14 px-2 py-0.5 text-[10.5px] font-bold text-[#945B12]">
+                              Headcount
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 whitespace-nowrap tabular-nums text-[#5C636B]">{s.date}</td>
+                        <td className="px-3 whitespace-nowrap text-[#5C636B]">{s.branch}</td>
+                        <td className="px-3 text-right font-bold tabular-nums text-[#1B2A4E]">{s.present.toLocaleString('en-GH')}</td>
+                        <td className="px-3 text-right tabular-nums text-[#5C636B]">{s.visitors}</td>
+                        <td className="px-3">
+                          <MethodMixBar mix={s.mix} />
+                        </td>
+                        <td className="px-3 text-right font-bold tabular-nums text-[#1B2A4E]">{checkInPct(s)}%</td>
+                        <td className="px-1">
+                          <RecentServiceMenu service={s} onToast={showToast} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile cards */}
+              <ul className="space-y-3 md:hidden">
+                {RECENT_SERVICES.map((s) => (
+                  <li key={s.id} className="rounded-[12px] border border-[#E8EBF1] bg-[#F7F8FB] p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-bold text-[#1B2A4E]">{s.name}</p>
+                        <p className="text-[12px] text-[#5C636B]">
+                          {s.date} · {s.branch}
+                        </p>
+                      </div>
+                      <RecentServiceMenu service={s} onToast={showToast} />
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-3 text-[12px] text-[#5C636B]">
+                      <span>
+                        <strong className="tabular-nums text-[#1B2A4E]">{s.present.toLocaleString('en-GH')}</strong> present ·{' '}
+                        {s.visitors} visitors
+                      </span>
+                      <span className="font-bold tabular-nums text-[#1B2A4E]">{checkInPct(s)}%</span>
+                    </div>
+                    <div className="mt-2">
+                      <MethodMixBar mix={s.mix} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
-      )}
 
-      {tab === 'headcount' && (
-        <section className="gf-card max-w-2xl space-y-5 p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-              Headcount entry
-            </h3>
-            <span className="rounded-full bg-[#F1F8E0] px-4 py-1.5 text-[15px] font-bold tabular-nums text-[#1B2A4E]">
-              Total: {totalHeadcount}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField id="hc-men" label="Men">
-              <input id="hc-men" type="number" value={men} onChange={(e) => setMen(e.target.value)} className={inputBaseClasses} />
-            </FormField>
-            <FormField id="hc-women" label="Women">
-              <input id="hc-women" type="number" value={women} onChange={(e) => setWomen(e.target.value)} className={inputBaseClasses} />
-            </FormField>
-            <FormField id="hc-youth" label="Youth">
-              <input id="hc-youth" type="number" value={youth} onChange={(e) => setYouth(e.target.value)} className={inputBaseClasses} />
-            </FormField>
-            <FormField id="hc-children" label="Children">
-              <input id="hc-children" type="number" value={children} onChange={(e) => setChildren(e.target.value)} className={inputBaseClasses} />
-            </FormField>
-            <FormField id="hc-visitors" label="Visitors">
-              <input id="hc-visitors" type="number" value={visitors} onChange={(e) => setVisitors(e.target.value)} className={inputBaseClasses} />
-            </FormField>
-          </div>
-
+        {/* Absentees */}
+        <section className="gf-card p-6 lg:col-span-4">
+          <CardHeader
+            title="Absentees"
+            action={
+              <button
+                type="button"
+                onClick={() => navigate('/attendance/absentees')}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#2B4373] hover:bg-[#E8ECF5]"
+              >
+                See all {openAbsentees}
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            }
+          />
+          {loading ? (
+            <SkeletonRows rows={5} />
+          ) : (
+            <ul className="divide-y divide-[#EEF1F6]">
+              {TOP_ABSENTEES.map((a) => (
+                <li key={a.id} className="flex h-14 items-center gap-3">
+                  <Avatar initials={a.initials} name={a.name} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-bold text-[#1B2A4E]">{a.name}</p>
+                    <p className="truncate text-[11.5px] text-[#5C636B]">
+                      {a.type} · {a.leader}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${
+                      a.weeksMissed >= 3 ? 'bg-[#E5534B]/12 text-[#A42E27]' : 'bg-[#F0A23B]/14 text-[#945B12]'
+                    }`}
+                  >
+                    {a.weeksMissed} wks
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           <button
             type="button"
-            onClick={() => setHeadcountSaved(true)}
-            className="min-h-[44px] rounded-full bg-[#A6CE39] px-6 text-[13px] font-bold text-[#1B2A4E]"
+            onClick={() => navigate('/attendance/absentees')}
+            className="mt-4 inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full border border-[#DDE0E6] bg-white text-[13px] font-semibold text-[#1B2A4E] hover:bg-[#F7F8FB]"
           >
-            {headcountSaved ? 'Headcount saved' : 'Submit headcount'}
+            <CalendarDays className="h-4 w-4 text-[#2B4373]" />
+            Review follow ups
           </button>
         </section>
-      )}
+      </div>
 
-      {tab === 'absentees' && (
-        <section className="gf-card p-6">
-          <h3 className="pb-4 text-[16px] font-semibold text-[#1B2A4E]">
-            Absentee report (2+ consecutive)
-          </h3>
-          <div className="space-y-3">
-            {[
-              { name: 'Akosua Darko', branch: 'Branch 4', missed: '3 Sundays', status: 'Overdue' },
-              { name: 'Prince Kusi', branch: 'Branch 6', missed: '4 Sundays', status: 'In progress' },
-              { name: 'Beatrice Amponsah', branch: 'Ahodwo (Main)', missed: '2 Sundays', status: 'Unassigned' },
-            ].map((a) => (
-              <div
-                key={a.name}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-[#F2F4F8] p-4"
-              >
-                <div>
-                  <p className="text-[14px] font-bold text-[#1B2A4E]">{a.name}</p>
-                  <p className="text-xs text-[#8A919A]">
-                    {a.branch} · {a.missed}
-                  </p>
-                </div>
-                <StatusPill
-                  label={a.status}
-                  variant={a.status === 'Overdue' ? 'danger' : a.status === 'In progress' ? 'info' : 'warning'}
-                />
-              </div>
-            ))}
-          </div>
-        </section>
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1B2A4E] px-5 py-2.5 text-[13px] font-semibold text-white shadow-xl lg:bottom-6"
+        >
+          <CheckCircle2 className="h-4 w-4 text-[#A6CE39]" />
+          {toast}
+        </div>
       )}
     </div>
   );

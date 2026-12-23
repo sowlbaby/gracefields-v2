@@ -590,7 +590,7 @@ export function BranchesSettingsSection({
               <section className="gf-card overflow-x-auto p-6">
                 <table className="w-full min-w-[620px] text-left text-[13px]">
                   <thead>
-                    <tr className="text-[#8A919A]">
+                    <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                       <th className="pb-3 font-semibold">#</th>
                       <th className="pb-3 font-semibold">Branch</th>
                       <th className="pb-3 font-semibold">Pastor</th>
@@ -598,7 +598,7 @@ export function BranchesSettingsSection({
                       <th className="pb-3 text-right font-semibold">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2F4F8]">
+                  <tbody className="divide-y divide-[#D6DCE8]">
                     {filteredBranches.map((b, idx) => (
                       <tr
                         key={b.id}
@@ -668,7 +668,7 @@ export function BranchesSettingsSection({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[460px] text-left text-[13px]">
                   <thead>
-                    <tr className="text-[#8A919A]">
+                    <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                       <th className="pb-3 font-semibold">Module</th>
                       <th className="pb-3 text-center font-semibold">Enabled</th>
                       <th className="pb-3 text-center font-semibold">
@@ -676,7 +676,7 @@ export function BranchesSettingsSection({
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2F4F8]">
+                  <tbody className="divide-y divide-[#D6DCE8]">
                     {draftRules.map((rule) => (
                       <tr
                         key={rule.id}

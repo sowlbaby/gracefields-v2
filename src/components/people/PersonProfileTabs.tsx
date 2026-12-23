@@ -27,6 +27,7 @@ import { PersonRecord, TimelineEventType } from '../../data/peopleData';
 import { PersonPermissions } from '../../config/personPermissions';
 import { AssimPersonCard } from '../../data/assimilationData';
 import { PersonJourneyView } from '../assimilation/PersonJourneyView';
+import { PersonAttendanceTab } from '../attendance/PersonAttendanceTab';
 import { InfoTooltip } from '../settings/SettingsPrimitives';
 import { ProgressRing, StatusPill } from '../ui';
 import {
@@ -464,138 +465,7 @@ export function PersonProfileTabs({
 
   /* === 4. ATTENDANCE === */
   if (activeTab === 'attendance') {
-    const attendedCount = person.last12Weeks.filter((w) => w.status === 'Present').length;
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-          <div className="gf-card flex items-center justify-between gap-4 p-6 md:col-span-5">
-            <div>
-              <p className="text-[12.5px] font-semibold text-[#8A919A]">
-                Attendance rate
-              </p>
-              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums text-[#1B2A4E]">
-                {person.attendanceRate}%
-              </p>
-              <p className="mt-2 text-xs text-[#8A919A]">
-                {attendedCount} of 12 weeks present
-              </p>
-            </div>
-            <ProgressRing
-              value={person.attendanceRate}
-              size={76}
-              strokeWidth={7}
-              progressColor={
-                person.attendanceRate >= 75
-                  ? '#A6CE39'
-                  : person.attendanceRate >= 50
-                    ? '#F0A23B'
-                    : '#E5534B'
-              }
-            />
-          </div>
-
-          <div className="gf-card p-6 md:col-span-7">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h3 className="text-[15.5px] font-bold text-[#1B2A4E]">
-                  Last 12 weeks
-                </h3>
-                <InfoTooltip text="Green attended, amber excused, red missed." />
-              </div>
-              <div className="flex items-center gap-3 text-[11px] font-semibold text-[#8A919A]">
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#3BA776]" />
-                  Present
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#F0A23B]" />
-                  Excused
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#E5534B]" />
-                  Missed
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-6 gap-2.5 sm:grid-cols-12">
-              {person.last12Weeks.map((wk) => {
-                const bg =
-                  wk.status === 'Present'
-                    ? 'bg-[#3BA776]'
-                    : wk.status === 'Excused'
-                      ? 'bg-[#F0A23B]'
-                      : 'bg-[#E5534B]/80';
-                return (
-                  <div
-                    key={wk.weekLabel}
-                    title={`${wk.date} · ${wk.status}`}
-                    className="flex flex-col items-center gap-1.5"
-                  >
-                    <span className={`h-7 w-7 rounded-full ${bg}`} />
-                    <span className="text-[10px] font-semibold tabular-nums text-[#8A919A]">
-                      {wk.date.split(' ')[0]}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <section className="gf-card p-6">
-          <h3 className="mb-4 text-[15.5px] font-bold text-[#1B2A4E]">
-            By service
-          </h3>
-          {person.attendanceHistory.length === 0 ? (
-            <p className="rounded-[14px] bg-[#F4F6FA] p-5 text-[13px] text-[#8A919A]">
-              No check-ins recorded yet.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="text-[12.5px] font-semibold text-[#8A919A]">
-                    <th className="pb-3">Date</th>
-                    <th className="pb-3">Service</th>
-                    <th className="pb-3">Method</th>
-                    <th className="pb-3 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {person.attendanceHistory.map((row, idx) => (
-                    <tr
-                      key={`${row.date}-${row.service}-${idx}`}
-                      className="h-14 border-t border-[#F2F4F8]"
-                    >
-                      <td className="text-[13.5px] tabular-nums text-[#363F48]">
-                        {row.date}
-                      </td>
-                      <td className="text-[13.5px] font-semibold text-[#1B2A4E]">
-                        {row.service}
-                      </td>
-                      <td className="text-[13px] text-[#8A919A]">{row.method}</td>
-                      <td className="text-right">
-                        <StatusPill
-                          label={row.status}
-                          variant={
-                            row.status === 'Present'
-                              ? 'active'
-                              : row.status === 'Excused'
-                                ? 'warning'
-                                : 'danger'
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
-    );
+    return <PersonAttendanceTab person={person} />;
   }
 
   /* === 5. JOURNEY === */
@@ -806,7 +676,7 @@ export function PersonProfileTabs({
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="text-[12.5px] font-semibold text-[#8A919A]">
+                <tr className="border-b border-[#D6DCE8] text-[12.5px] font-semibold text-[#8A919A]">
                   <th className="pb-3">Date</th>
                   <th className="pb-3">Category</th>
                   <th className="pb-3">Method</th>
@@ -817,7 +687,7 @@ export function PersonProfileTabs({
                 {person.givingHistory.map((g, idx) => (
                   <tr
                     key={`${g.date}-${g.category}-${idx}`}
-                    className="h-14 border-t border-[#F2F4F8]"
+                    className="h-14 border-t border-[#D6DCE8]"
                   >
                     <td className="text-[13.5px] tabular-nums text-[#363F48]">{g.date}</td>
                     <td className="text-[13.5px] font-semibold text-[#1B2A4E]">{g.category}</td>

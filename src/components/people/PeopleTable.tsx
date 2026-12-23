@@ -92,7 +92,7 @@ export function PeopleTable({
       <div className="hidden overflow-x-auto md:block gf-scroll">
         <table className="w-full min-w-[920px] border-collapse text-left">
           <thead>
-            <tr className="text-[12.5px] font-semibold text-[#8A919A]">
+            <tr className="border-b border-[#D6DCE8] text-[12.5px] font-semibold text-[#8A919A]">
               {perms.canBulkEdit && (
                 <th className="w-10 pb-3 pl-2">
                   <input
@@ -125,7 +125,7 @@ export function PeopleTable({
                 <tr
                   key={person.id}
                   onClick={() => onRowAction('view', person)}
-                  className={`h-16 cursor-pointer border-t border-[#F2F4F8] transition-colors ${
+                  className={`h-16 cursor-pointer border-t border-[#D6DCE8] transition-colors ${
                     selected ? 'bg-[#F1F8E0]/55' : 'hover:bg-[#F4F6FA]'
                   }`}
                 >

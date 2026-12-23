@@ -193,7 +193,7 @@ export function ServicesPage() {
           { label: 'Roster confirmed', value: `${rosterPct}%`, pill: `${confirmedCount}/${roster.length}` },
           { label: 'Avg variance', value: `${avgVariance} min`, pill: 'Target ≤5m' },
         ].map((kpi) => (
-          <div key={kpi.label} className="gf-card flex items-center justify-between gap-2 p-5">
+          <div key={kpi.label} className="gf-card gf-card-float flex items-center justify-between gap-2 p-5">
             <div>
               <p className="text-[26px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
                 {kpi.value}
@@ -484,7 +484,7 @@ export function ServicesPage() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="text-[12px] font-bold text-[#8A919A]">
+                <tr className="border-b border-[#D6DCE8] text-[12px] font-bold text-[#8A919A]">
                   <th className="pb-3">Segment</th>
                   <th className="pb-3">Owner</th>
                   <th className="pb-3 text-right">Planned</th>
@@ -504,7 +504,7 @@ export function ServicesPage() {
                   return (
                     <tr
                       key={slot.id}
-                      className="h-13 border-t border-[#F2F4F8] text-[13.5px]"
+                      className="h-13 border-t border-[#D6DCE8] text-[13.5px]"
                     >
                       <td className="font-bold text-[#1B2A4E]">{slot.segment}</td>
                       <td className="text-[#5C636B]">{slot.owner}</td>

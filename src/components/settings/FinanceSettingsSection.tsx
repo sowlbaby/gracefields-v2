@@ -239,14 +239,14 @@ export function FinanceSettingsSection({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-left text-[13px]">
                 <thead>
-                  <tr className="text-[#8A919A]">
+                  <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                     <th className="pb-3 font-semibold">Code</th>
                     <th className="pb-3 font-semibold">Category</th>
                     <th className="pb-3 text-center font-semibold">Colour</th>
                     <th className="pb-3 text-right font-semibold">Active</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2F4F8]">
+                <tbody className="divide-y divide-[#D6DCE8]">
                   {draft.incomeCategories.map((cat) => (
                     <tr key={cat.id} className={cat.active ? '' : 'opacity-55'}>
                       <td className="py-3 font-mono text-xs font-bold text-[#2B4373]">
@@ -342,14 +342,14 @@ export function FinanceSettingsSection({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-[13px]">
                 <thead>
-                  <tr className="text-[#8A919A]">
+                  <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                     <th className="pb-3 font-semibold">Code</th>
                     <th className="pb-3 font-semibold">Line item</th>
                     <th className="pb-3 text-right font-semibold">Budget (GHS)</th>
                     <th className="pb-3 text-right font-semibold">Active</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F2F4F8]">
+                <tbody className="divide-y divide-[#D6DCE8]">
                   {draft.expenseCategories.map((ex) => (
                     <tr key={ex.id} className={ex.active ? '' : 'opacity-55'}>
                       <td className="py-3 font-mono text-xs font-bold text-[#2B4373]">
@@ -607,7 +607,7 @@ export function FinanceSettingsSection({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-[13px]">
                   <thead>
-                    <tr className="text-[#8A919A]">
+                    <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
                       <th className="pb-3 font-semibold">Branch</th>
                       <th className="pb-3 font-semibold">Provider</th>
                       <th className="pb-3 font-semibold">Account name</th>
@@ -617,7 +617,7 @@ export function FinanceSettingsSection({
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F2F4F8]">
+                  <tbody className="divide-y divide-[#D6DCE8]">
                     {draft.accounts.map((acc) => (
                       <tr key={acc.id}>
                         <td className="py-3 font-bold text-[#1B2A4E]">

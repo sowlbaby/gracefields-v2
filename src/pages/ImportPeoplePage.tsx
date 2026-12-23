@@ -12,9 +12,8 @@ import { useAuthRole } from '../context/AuthRoleContext';
 import { getPersonPermissions } from '../config/personPermissions';
 import { BRANCHES } from '../data/mockData';
 import { PersonRecord } from '../data/peopleData';
-import { PeopleSubNav } from '../components/people/PeopleSubNav';
+import { PeopleHeroCard } from '../components/people/PeopleHeroCard';
 import { formatGhanaPhone, getInitials } from '../components/people/personVisuals';
-import { InfoTooltip } from '../components/settings/SettingsPrimitives';
 import { EmptyState, StatusPill, inputBaseClasses } from '../components/ui';
 
 type WizardStep = 1 | 2 | 3 | 4;
@@ -312,8 +311,7 @@ export function ImportPeoplePage() {
   if (!perms.canImport) {
     return (
       <div className="space-y-6 pb-10">
-        <h2 className="text-[22px] font-bold text-[#1B2A4E]">Import people</h2>
-        <PeopleSubNav />
+        <PeopleHeroCard title="Import people" subtitle="Bulk add records from a CSV file" />
         <EmptyState
           icon={<Lock className="h-6 w-6" />}
           title="Restricted"
@@ -325,15 +323,11 @@ export function ImportPeoplePage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <div>
-        <div className="flex items-center gap-2">
-          <h2 className="text-[22px] font-bold text-[#1B2A4E]">Import people</h2>
-          <InfoTooltip text="Upload CSV, map columns, review duplicate actions, and undo if needed." />
-        </div>
-        <p className="text-[13px] text-[#8A919A]">4-step validated CSV wizard</p>
-      </div>
-
-      <PeopleSubNav />
+      <PeopleHeroCard
+        title="Import people"
+        subtitle="4-step validated CSV wizard"
+        tooltip="Upload CSV, map columns, review duplicate actions, and undo if needed."
+      />
 
       {/* Step Indicator */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -451,7 +445,7 @@ export function ImportPeoplePage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-[13px]">
               <thead>
-                <tr className="text-[11.5px] font-bold uppercase tracking-[0.05em] text-[#8A919A]">
+                <tr className="border-b border-[#D6DCE8] text-[11.5px] font-bold uppercase tracking-[0.05em] text-[#8A919A]">
                   <th className="pb-2.5 pr-3">Row</th>
                   <th className="pb-2.5 pr-3">Name</th>
                   <th className="pb-2.5 pr-3">Phone</th>
@@ -459,7 +453,7 @@ export function ImportPeoplePage() {
                   <th className="pb-2.5">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F2F4F8]">
+              <tbody className="divide-y divide-[#D6DCE8]">
                 {validation.map((v) => (
                   <tr key={v.row.rowNum}>
                     <td className="py-3 pr-3 font-bold tabular-nums text-[#8A919A]">
