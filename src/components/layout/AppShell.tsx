@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
+import { MobileBottomNav } from '../dashboard/MobileBottomNav';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 
@@ -34,12 +35,13 @@ export function AppShell() {
         }`}
       >
         <TopBar />
-        <main className="flex-1 px-5 pb-12 sm:px-8">
+        <main className="flex-1 px-5 pb-28 sm:px-8 lg:pb-12">
           <div className="mx-auto w-full max-w-[1400px]">
             <Outlet />
           </div>
         </main>
       </div>
+      <MobileBottomNav />
     </div>
   );
 }

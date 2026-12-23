@@ -3,19 +3,27 @@ import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
+  Clock,
   Landmark,
   Layers,
   MapPin,
+  Plus,
   Users,
   Wallet,
 } from 'lucide-react';
-import { RichBranchRecord } from '../../data/branchSettingsData';
+import {
+  BranchStatus,
+  LEADER_CANDIDATES,
+  LeadershipAppointment,
+  RichBranchRecord,
+} from '../../data/branchSettingsData';
 import { GfToggle, ProgressRing, StatusPill, inputBaseClasses } from '../ui';
 import {
   DangerZoneCard,
   SettingField,
   SettingsAuditFooter,
   SettingsCard,
+  StickySaveBar,
 } from './SettingsPrimitives';
 
 type DetailTab =
@@ -55,17 +63,78 @@ export function BranchDetailView({
   const [tab, setTab] = useState<DetailTab>('overview');
   const [localName, setLocalName] = useState(branch.name);
   const [localCity, setLocalCity] = useState(branch.city);
+  const [localRegion, setLocalRegion] = useState(branch.region);
+  const [localAddress, setLocalAddress] = useState(branch.address);
   const [localGps, setLocalGps] = useState(branch.digitalAddress);
+  const [localStatus, setLocalStatus] = useState<BranchStatus>(branch.status);
   const [autoReport, setAutoReport] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Leadership appointment state
+  const [addingAppt, setAddingAppt] = useState(false);
+  const [apptPosition, setApptPosition] = useState('Branch Pastor');
+  const [apptHolder, setApptHolder] = useState(LEADER_CANDIDATES[1].name);
+  const [apptStart, setApptStart] = useState('2027-01-01');
+  const [apptEnd, setApptEnd] = useState('');
+
+  const settingsDirty =
+    localName !== branch.name ||
+    localCity !== branch.city ||
+    localRegion !== branch.region ||
+    localAddress !== branch.address ||
+    localGps !== branch.digitalAddress ||
+    localStatus !== branch.status;
 
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 2400);
   };
 
+  const handleAddAppointment = () => {
+    const candidate = LEADER_CANDIDATES.find((l) => l.name === apptHolder);
+    const initials =
+      candidate?.initials ??
+      apptHolder
+        .split(' ')
+        .filter((w) => !w.includes('.'))
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
+
+    const nextAppt: LeadershipAppointment = {
+      id: `lh-${Date.now()}`,
+      position: apptPosition,
+      holder: apptHolder,
+      initials,
+      startDate: apptStart,
+      endDate: apptEnd || null,
+      status: apptEnd ? 'Completed' : 'Current',
+    };
+
+    const updatedHistory = [
+      nextAppt,
+      ...branch.leadershipHistory.map((item) =>
+        !apptEnd && item.position === apptPosition && item.status === 'Current'
+          ? { ...item, endDate: apptStart, status: 'Completed' as const }
+          : item,
+      ),
+    ];
+
+    onUpdate({
+      ...branch,
+      pastor: apptPosition.includes('Pastor') && !apptEnd ? apptHolder : branch.pastor,
+      pastorInitials:
+        apptPosition.includes('Pastor') && !apptEnd ? initials : branch.pastorInitials,
+      leadershipHistory: updatedHistory,
+    });
+    setAddingAppt(false);
+    setApptEnd('');
+    showToast('Appointment recorded.');
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20">
       {/* Header Band */}
       <section className="gf-hero-gradient rounded-[28px] px-6 py-7 text-white sm:px-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -123,9 +192,9 @@ export function BranchDetailView({
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             { label: 'Members', value: branch.membersCount.toLocaleString('en-GH') },
-            { label: 'Active rate', value: `${branch.activeRate}%` },
-            { label: 'Avg Sunday', value: branch.avgSundayAttendance.toLocaleString('en-GH') },
-            { label: 'Capacity', value: branch.capacity.toLocaleString('en-GH') },
+            { label: 'Attendance', value: branch.avgSundayAttendance.toLocaleString('en-GH') },
+            { label: 'Giving', value: `${branch.currency} ${Math.round(branch.monthlyIncomeGhs / 1000)}k` },
+            { label: 'Visitors', value: branch.visitorsCount.toLocaleString('en-GH') },
           ].map((stat) => (
             <div
               key={stat.label}
@@ -260,34 +329,155 @@ export function BranchDetailView({
       )}
 
       {tab === 'leaders' && (
-        <SettingsCard title="Branch leadership">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { role: 'Branch pastor', name: branch.pastor },
-              { role: 'Branch admin', name: branch.admin },
-              { role: 'Treasurer', name: branch.treasurer },
-              { role: 'Secretary', name: branch.secretary },
-            ].map((item) => (
-              <div
-                key={item.role}
-                className="rounded-[16px] bg-[#F2F4F8] p-4 text-center"
+        <div className="space-y-6">
+          <SettingsCard title="Current leadership">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { role: 'Branch pastor', name: branch.pastor },
+                { role: 'Branch admin', name: branch.admin },
+                { role: 'Treasurer', name: branch.treasurer },
+                { role: 'Secretary', name: branch.secretary },
+              ].map((item) => (
+                <div
+                  key={item.role}
+                  className="rounded-[16px] bg-[#F2F4F8] p-4 text-center"
+                >
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#1B2A4E] text-xs font-bold text-[#A6CE39]">
+                    {item.name
+                      .split(' ')
+                      .filter((w) => !w.includes('.'))
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join('')}
+                  </span>
+                  <p className="mt-3 text-[14px] font-bold text-[#1B2A4E]">
+                    {item.name}
+                  </p>
+                  <p className="text-xs text-[#8A919A]">{item.role}</p>
+                </div>
+              ))}
+            </div>
+          </SettingsCard>
+
+          <SettingsCard
+            title="Leadership history"
+            tooltip="Appointments with start and end dates per position."
+            action={
+              <button
+                type="button"
+                onClick={() => setAddingAppt((v) => !v)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#A6CE39] px-4 text-[12px] font-bold text-[#1B2A4E] hover:bg-[#96BC2F]"
               >
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#1B2A4E] text-xs font-bold text-[#A6CE39]">
-                  {item.name
-                    .split(' ')
-                    .filter((w) => !w.includes('.'))
-                    .slice(0, 2)
-                    .map((w) => w[0])
-                    .join('')}
-                </span>
-                <p className="mt-3 text-[14px] font-bold text-[#1B2A4E]">
-                  {item.name}
-                </p>
-                <p className="text-xs text-[#8A919A]">{item.role}</p>
+                <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                {addingAppt ? 'Cancel' : 'Add appointment'}
+              </button>
+            }
+          >
+            {addingAppt && (
+              <div className="mb-5 grid grid-cols-1 gap-3 rounded-[16px] bg-[#F4F6FA] p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <SettingField id="lh-pos" label="Position">
+                  <select
+                    id="lh-pos"
+                    value={apptPosition}
+                    onChange={(e) => setApptPosition(e.target.value)}
+                    className={inputBaseClasses}
+                  >
+                    <option value="Resident Pastor">Resident Pastor</option>
+                    <option value="Branch Pastor">Branch Pastor</option>
+                    <option value="Branch Admin">Branch Admin</option>
+                    <option value="Treasurer">Treasurer</option>
+                    <option value="Secretary">Secretary</option>
+                  </select>
+                </SettingField>
+                <SettingField id="lh-holder" label="Leader">
+                  <select
+                    id="lh-holder"
+                    value={apptHolder}
+                    onChange={(e) => setApptHolder(e.target.value)}
+                    className={inputBaseClasses}
+                  >
+                    {LEADER_CANDIDATES.map((l) => (
+                      <option key={l.id} value={l.name}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                </SettingField>
+                <SettingField id="lh-start" label="Start date">
+                  <input
+                    id="lh-start"
+                    type="date"
+                    value={apptStart}
+                    onChange={(e) => setApptStart(e.target.value)}
+                    className={inputBaseClasses}
+                  />
+                </SettingField>
+                <SettingField id="lh-end" label="End date">
+                  <input
+                    id="lh-end"
+                    type="date"
+                    value={apptEnd}
+                    onChange={(e) => setApptEnd(e.target.value)}
+                    className={inputBaseClasses}
+                  />
+                </SettingField>
+                <div className="flex justify-end sm:col-span-2 lg:col-span-4">
+                  <button
+                    type="button"
+                    onClick={handleAddAppointment}
+                    className="min-h-[38px] rounded-full bg-[#1B2A4E] px-5 text-[12.5px] font-bold text-white hover:bg-[#2B4373]"
+                  >
+                    Save appointment
+                  </button>
+                </div>
               </div>
-            ))}
-          </div>
-        </SettingsCard>
+            )}
+
+            <div className="space-y-2.5">
+              {branch.leadershipHistory.length === 0 ? (
+                <p className="text-[13px] text-[#8A919A]">No appointments recorded yet.</p>
+              ) : (
+                branch.leadershipHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#F2F4F8] p-4"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          item.status === 'Current'
+                            ? 'bg-[#1B2A4E] text-[#A6CE39]'
+                            : 'bg-white text-[#5C636B]'
+                        }`}
+                      >
+                        {item.initials}
+                      </span>
+                      <div>
+                        <p className="text-[14px] font-bold text-[#1B2A4E]">
+                          {item.holder}
+                        </p>
+                        <p className="text-xs font-medium text-[#8A919A]">
+                          {item.position}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums text-[#363F48]">
+                        <Clock className="h-3.5 w-3.5 text-[#8A919A]" />
+                        {item.startDate} → {item.endDate ?? 'Present'}
+                      </span>
+                      <StatusPill
+                        label={item.status}
+                        variant={item.status === 'Current' ? 'active' : 'neutral'}
+                      />
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </SettingsCard>
+        </div>
       )}
 
       {tab === 'departments' && (
@@ -426,8 +616,11 @@ export function BranchDetailView({
 
       {tab === 'settings' && (
         <div className="space-y-6">
-          <SettingsCard title="Branch details">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <SettingsCard
+            title="Branch details"
+            tooltip="Edit core details. Changes trigger the sticky Save bar."
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <SettingField id="bd-name" label="Branch name">
                 <input
                   id="bd-name"
@@ -446,6 +639,28 @@ export function BranchDetailView({
                   className={inputBaseClasses}
                 />
               </SettingField>
+              <SettingField id="bd-region" label="Region">
+                <select
+                  id="bd-region"
+                  value={localRegion}
+                  onChange={(e) => setLocalRegion(e.target.value)}
+                  className={inputBaseClasses}
+                >
+                  <option value="Ashanti">Ashanti</option>
+                  <option value="Greater Accra">Greater Accra</option>
+                  <option value="Central">Central</option>
+                  <option value="Western">Western</option>
+                </select>
+              </SettingField>
+              <SettingField id="bd-addr" label="Address">
+                <input
+                  id="bd-addr"
+                  type="text"
+                  value={localAddress}
+                  onChange={(e) => setLocalAddress(e.target.value)}
+                  className={inputBaseClasses}
+                />
+              </SettingField>
               <SettingField id="bd-gps" label="Digital address">
                 <input
                   id="bd-gps"
@@ -455,23 +670,19 @@ export function BranchDetailView({
                   className={`${inputBaseClasses} font-mono`}
                 />
               </SettingField>
-            </div>
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  onUpdate({
-                    ...branch,
-                    name: localName,
-                    city: localCity,
-                    digitalAddress: localGps,
-                  });
-                  showToast('Branch updated.');
-                }}
-                className="min-h-[42px] rounded-full bg-[#A6CE39] px-6 text-[13px] font-bold text-[#1B2A4E]"
-              >
-                Save branch
-              </button>
+              <SettingField id="bd-status" label="Status">
+                <select
+                  id="bd-status"
+                  value={localStatus}
+                  disabled={branch.isMain}
+                  onChange={(e) => setLocalStatus(e.target.value as BranchStatus)}
+                  className={inputBaseClasses}
+                >
+                  <option value="Active">Active</option>
+                  <option value="Church plant">Church plant</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </SettingField>
             </div>
           </SettingsCard>
 
@@ -496,6 +707,31 @@ export function BranchDetailView({
       )}
 
       <SettingsAuditFooter />
+
+      <StickySaveBar
+        dirty={settingsDirty && tab === 'settings'}
+        onDiscard={() => {
+          setLocalName(branch.name);
+          setLocalCity(branch.city);
+          setLocalRegion(branch.region);
+          setLocalAddress(branch.address);
+          setLocalGps(branch.digitalAddress);
+          setLocalStatus(branch.status);
+          showToast('Changes discarded.');
+        }}
+        onSave={() => {
+          onUpdate({
+            ...branch,
+            name: localName,
+            city: localCity,
+            region: localRegion,
+            address: localAddress,
+            digitalAddress: localGps,
+            status: localStatus,
+          });
+          showToast('Branch updated.');
+        }}
+      />
     </div>
   );
 }

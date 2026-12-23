@@ -1,4 +1,4 @@
-export type DateRangeId = '12w' | '30d' | 'quarter' | 'ytd';
+export type DateRangeId = 'week' | '30d' | '12w' | 'quarter' | 'ytd';
 
 export interface DateRangeOption {
   id: DateRangeId;
@@ -8,10 +8,11 @@ export interface DateRangeOption {
 }
 
 export const DATE_RANGE_OPTIONS: DateRangeOption[] = [
-  { id: '30d', label: 'Last 30 days', multiplier: 0.34, weeksShown: 4 },
-  { id: '12w', label: 'Last 12 weeks', multiplier: 1, weeksShown: 12 },
-  { id: 'quarter', label: 'This quarter', multiplier: 1.08, weeksShown: 12 },
-  { id: 'ytd', label: 'Year to date', multiplier: 3.8, weeksShown: 12 },
+  { id: 'week', label: 'This week', multiplier: 0.24, weeksShown: 7 },
+  { id: '30d', label: '30 days', multiplier: 1, weeksShown: 4 },
+  { id: '12w', label: '12 weeks', multiplier: 1, weeksShown: 12 },
+  { id: 'quarter', label: 'Quarter', multiplier: 1.08, weeksShown: 12 },
+  { id: 'ytd', label: 'Year', multiplier: 3.8, weeksShown: 12 },
 ];
 
 export interface BranchPerformanceRow {
@@ -198,11 +199,36 @@ export const BRANCH_PERFORMANCE: BranchPerformanceRow[] = [
   },
 ];
 
+export type AttendanceSegment = 'all' | 'men' | 'women' | 'youth' | 'children';
+
+export const ATTENDANCE_SEGMENTS: {
+  id: AttendanceSegment;
+  label: string;
+  worshipShare: number;
+  groupsShare: number;
+}[] = [
+  { id: 'all', label: 'All', worshipShare: 1, groupsShare: 1 },
+  { id: 'men', label: 'Men', worshipShare: 0.29, groupsShare: 0.31 },
+  { id: 'women', label: 'Women', worshipShare: 0.42, groupsShare: 0.44 },
+  { id: 'youth', label: 'Youth', worshipShare: 0.16, groupsShare: 0.17 },
+  { id: 'children', label: 'Children', worshipShare: 0.13, groupsShare: 0.08 },
+];
+
 export interface AttendanceTrendPoint {
   week: string;
   worship: number;
   smallGroups: number;
 }
+
+const BASE_WEEK_DAILY_TREND: AttendanceTrendPoint[] = [
+  { week: 'Mon', worship: 0, smallGroups: 245 },
+  { week: 'Tue', worship: 0, smallGroups: 190 },
+  { week: 'Wed', worship: 640, smallGroups: 315 },
+  { week: 'Thu', worship: 0, smallGroups: 278 },
+  { week: 'Fri', worship: 495, smallGroups: 360 },
+  { week: 'Sat', worship: 210, smallGroups: 145 },
+  { week: 'Sun', worship: 2065, smallGroups: 1028 },
+];
 
 const BASE_ATTENDANCE_TREND: AttendanceTrendPoint[] = [
   { week: 'Oct 4', worship: 1790, smallGroups: 840 },
@@ -222,6 +248,7 @@ const BASE_ATTENDANCE_TREND: AttendanceTrendPoint[] = [
 export function getAttendanceTrend(
   branchId: string,
   range: DateRangeOption,
+  segment: AttendanceSegment = 'all',
 ): AttendanceTrendPoint[] {
   const totalSunday = BRANCH_PERFORMANCE.reduce((s, b) => s + b.avgSunday, 0);
   const ratio =
@@ -230,11 +257,17 @@ export function getAttendanceTrend(
       : (BRANCH_PERFORMANCE.find((b) => b.id === branchId)?.avgSunday ?? totalSunday) /
         totalSunday;
 
-  const sliced = BASE_ATTENDANCE_TREND.slice(-range.weeksShown);
-  return sliced.map((point) => ({
+  const segMeta =
+    ATTENDANCE_SEGMENTS.find((s) => s.id === segment) ?? ATTENDANCE_SEGMENTS[0];
+  const source =
+    range.id === 'week'
+      ? BASE_WEEK_DAILY_TREND
+      : BASE_ATTENDANCE_TREND.slice(-range.weeksShown);
+
+  return source.map((point) => ({
     week: point.week,
-    worship: Math.round(point.worship * ratio),
-    smallGroups: Math.round(point.smallGroups * ratio),
+    worship: Math.round(point.worship * ratio * segMeta.worshipShare),
+    smallGroups: Math.round(point.smallGroups * ratio * segMeta.groupsShare),
   }));
 }
 
@@ -467,6 +500,18 @@ export const ATTENDANCE_SPARKLINE: SparkPoint[] = [
   { i: 9, v: 2065 },
 ];
 
+export const VISITORS_SPARKLINE: SparkPoint[] = [
+  { i: 1, v: 18 },
+  { i: 2, v: 22 },
+  { i: 3, v: 19 },
+  { i: 4, v: 25 },
+  { i: 5, v: 27 },
+  { i: 6, v: 23 },
+  { i: 7, v: 26 },
+  { i: 8, v: 29 },
+  { i: 9, v: 26 },
+];
+
 export const INCOME_SPARKLINE: SparkPoint[] = [
   { i: 1, v: 158000 },
   { i: 2, v: 162400 },
@@ -477,6 +522,68 @@ export const INCOME_SPARKLINE: SparkPoint[] = [
   { i: 7, v: 181300 },
   { i: 8, v: 179400 },
   { i: 9, v: 184650 },
+];
+
+export interface NeedsAttentionEntry {
+  id: string;
+  title: string;
+  meta: string;
+  actionLabel: string;
+  kind: 'schedule' | 'finance' | 'followup' | 'membership' | 'pastoral';
+  tone: 'navy' | 'warning' | 'danger' | 'accent';
+  approvalId?: string;
+  targetPath: string;
+}
+
+export const NEEDS_ATTENTION_ITEMS: NeedsAttentionEntry[] = [
+  {
+    id: 'na-1',
+    title: 'Order of service',
+    meta: 'To approve',
+    actionLabel: 'Approve',
+    kind: 'schedule',
+    tone: 'navy',
+    approvalId: 'ap-1',
+    targetPath: '/services',
+  },
+  {
+    id: 'na-2',
+    title: '3 finance reports',
+    meta: 'Late',
+    actionLabel: 'Remind',
+    kind: 'finance',
+    tone: 'warning',
+    approvalId: 'ap-2',
+    targetPath: '/finance',
+  },
+  {
+    id: 'na-3',
+    title: '33 overdue follow ups',
+    meta: 'Past 72h SLA',
+    actionLabel: 'Open',
+    kind: 'followup',
+    tone: 'danger',
+    targetPath: '/visitors',
+  },
+  {
+    id: 'na-4',
+    title: '2 membership approvals',
+    meta: 'GO review',
+    actionLabel: 'Review',
+    kind: 'membership',
+    tone: 'accent',
+    approvalId: 'ap-3',
+    targetPath: '/assimilation',
+  },
+  {
+    id: 'na-5',
+    title: '1 pastoral escalated',
+    meta: 'Confidential',
+    actionLabel: 'Open',
+    kind: 'pastoral',
+    tone: 'danger',
+    targetPath: '/prayer',
+  },
 ];
 
 export interface CalendarScheduleItem {

@@ -17,6 +17,16 @@ export interface BranchAccount {
   openingBalance: number;
 }
 
+export interface LeadershipAppointment {
+  id: string;
+  position: string;
+  holder: string;
+  initials: string;
+  startDate: string;
+  endDate: string | null;
+  status: 'Current' | 'Completed';
+}
+
 export interface RichBranchRecord {
   id: string;
   code: string;
@@ -38,10 +48,12 @@ export interface RichBranchRecord {
   admin: string;
   treasurer: string;
   secretary: string;
+  leadershipHistory: LeadershipAppointment[];
   // Stats & Services
   membersCount: number;
   activeRate: number;
   avgSundayAttendance: number;
+  visitorsCount: number;
   capacity: number;
   zone: string;
   services: BranchServiceSlot[];
@@ -100,9 +112,17 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Abena Osei',
     treasurer: 'Mr. Kwaku Owusu',
     secretary: 'Sister Akosua Frimpong',
+    leadershipHistory: [
+      { id: 'lh-01', position: 'Resident Pastor', holder: 'Rev. Daniel Mensah', initials: 'DM', startDate: '2019-01-14', endDate: null, status: 'Current' },
+      { id: 'lh-02', position: 'Resident Pastor', holder: 'Rev. Kwabena Asante', initials: 'KA', startDate: '2010-08-22', endDate: '2018-12-31', status: 'Completed' },
+      { id: 'lh-03', position: 'Church Admin', holder: 'Abena Osei', initials: 'AO', startDate: '2021-04-01', endDate: null, status: 'Current' },
+      { id: 'lh-04', position: 'Treasurer', holder: 'Mr. Kwaku Owusu', initials: 'KO', startDate: '2020-02-10', endDate: null, status: 'Current' },
+      { id: 'lh-05', position: 'Treasurer', holder: 'Elder Kwasi Darko', initials: 'KD', startDate: '2015-01-05', endDate: '2020-01-31', status: 'Completed' },
+    ],
     membersCount: 920,
     activeRate: 79,
     avgSundayAttendance: 678,
+    visitorsCount: 68,
     capacity: 1100,
     zone: 'Metro Central',
     services: [
@@ -144,9 +164,15 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Kofi Boateng',
     treasurer: 'Yaa Serwaa',
     secretary: 'Gifty Mensah',
+    leadershipHistory: [
+      { id: 'lh-11', position: 'Branch Pastor', holder: 'Rev. Samuel Ofori', initials: 'SO', startDate: '2020-06-01', endDate: null, status: 'Current' },
+      { id: 'lh-12', position: 'Branch Pastor', holder: 'Rev. Francis Owusu', initials: 'FO', startDate: '2014-05-11', endDate: '2020-05-31', status: 'Completed' },
+      { id: 'lh-13', position: 'Treasurer', holder: 'Yaa Serwaa', initials: 'YS', startDate: '2022-01-12', endDate: null, status: 'Current' },
+    ],
     membersCount: 310,
     activeRate: 76,
     avgSundayAttendance: 224,
+    visitorsCount: 28,
     capacity: 380,
     zone: 'South Metro',
     services: [{ id: 's1', day: 'Sunday', name: 'Multiplied Grace', time: '08:30' }],
@@ -183,9 +209,14 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Daniel Adjei',
     treasurer: 'Lydia Owusu',
     secretary: 'Beatrice Asare',
+    leadershipHistory: [
+      { id: 'lh-21', position: 'Branch Pastor', holder: 'Rev. Isaac Boateng', initials: 'IB', startDate: '2018-09-01', endDate: null, status: 'Current' },
+      { id: 'lh-22', position: 'Branch Admin', holder: 'Daniel Adjei', initials: 'DA', startDate: '2021-03-15', endDate: null, status: 'Current' },
+    ],
     membersCount: 295,
     activeRate: 72,
     avgSundayAttendance: 205,
+    visitorsCount: 26,
     capacity: 350,
     zone: 'East Corridor',
     services: [{ id: 's1', day: 'Sunday', name: 'Multiplied Grace', time: '09:00' }],
@@ -221,9 +252,14 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Michael Ofori',
     treasurer: 'Patience Kwarteng',
     secretary: 'Mercy Antwi',
+    leadershipHistory: [
+      { id: 'lh-31', position: 'Branch Pastor', holder: 'Rev. Eunice Darko', initials: 'ED', startDate: '2021-01-10', endDate: null, status: 'Current' },
+      { id: 'lh-32', position: 'Branch Pastor', holder: 'Rev. Peter Mensah', initials: 'PM', startDate: '2017-09-03', endDate: '2020-12-31', status: 'Completed' },
+    ],
     membersCount: 268,
     activeRate: 70,
     avgSundayAttendance: 184,
+    visitorsCount: 21,
     capacity: 320,
     zone: 'Metro Central',
     services: [{ id: 's1', day: 'Sunday', name: 'Multiplied Grace', time: '08:30' }],
@@ -256,9 +292,14 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Stephen Boahen',
     treasurer: 'Linda Darko',
     secretary: 'Sarah Owusu',
+    leadershipHistory: [
+      { id: 'lh-41', position: 'Branch Pastor', holder: 'Rev. Joseph Appiah', initials: 'JA', startDate: '2019-01-20', endDate: null, status: 'Current' },
+      { id: 'lh-42', position: 'Treasurer', holder: 'Linda Darko', initials: 'LD', startDate: '2023-02-01', endDate: null, status: 'Current' },
+    ],
     membersCount: 234,
     activeRate: 68,
     avgSundayAttendance: 152,
+    visitorsCount: 18,
     capacity: 280,
     zone: 'South Metro',
     services: [{ id: 's1', day: 'Sunday', name: 'Multiplied Grace', time: '08:30' }],
@@ -289,9 +330,14 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Kwame Tuffour',
     treasurer: 'Vida Asante',
     secretary: 'Rebecca Osei',
+    leadershipHistory: [
+      { id: 'lh-51', position: 'Branch Pastor', holder: 'Rev. Grace Twumasi', initials: 'GT', startDate: '2020-07-05', endDate: null, status: 'Current' },
+      { id: 'lh-52', position: 'Secretary', holder: 'Rebecca Osei', initials: 'RO', startDate: '2022-05-01', endDate: null, status: 'Current' },
+    ],
     membersCount: 220,
     activeRate: 71,
     avgSundayAttendance: 149,
+    visitorsCount: 16,
     capacity: 260,
     zone: 'North Metro',
     services: [{ id: 's1', day: 'Sunday', name: 'Multiplied Grace', time: '08:30' }],
@@ -322,9 +368,13 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Eric Amoako',
     treasurer: 'Ruth Boadi',
     secretary: 'Martha Gyamfi',
+    leadershipHistory: [
+      { id: 'lh-61', position: 'Branch Pastor', holder: 'Rev. Ebenezer Frimpong', initials: 'EF', startDate: '2023-03-12', endDate: null, status: 'Current' },
+    ],
     membersCount: 215,
     activeRate: 66,
     avgSundayAttendance: 136,
+    visitorsCount: 15,
     capacity: 250,
     zone: 'North Metro',
     services: [{ id: 's1', day: 'Sunday', name: 'Multiplied Grace', time: '09:00' }],
@@ -355,9 +405,14 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Richard Boakye',
     treasurer: 'Mary Adomako',
     secretary: 'Naomi Yeboah',
+    leadershipHistory: [
+      { id: 'lh-71', position: 'Branch Pastor', holder: 'Rev. Emmanuel Sarpong', initials: 'ES', startDate: '2021-11-14', endDate: null, status: 'Current' },
+      { id: 'lh-72', position: 'Treasurer', holder: 'Mary Adomako', initials: 'MA', startDate: '2022-06-01', endDate: null, status: 'Current' },
+    ],
     membersCount: 198,
     activeRate: 75,
     avgSundayAttendance: 129,
+    visitorsCount: 13,
     capacity: 240,
     zone: 'East Corridor',
     services: [{ id: 's1', day: 'Sunday', name: 'Multiplied Grace', time: '08:30' }],
@@ -388,9 +443,13 @@ export const INITIAL_RICH_BRANCHES: RichBranchRecord[] = [
     admin: 'Benjamin Kofi',
     treasurer: 'Dorcas Asiedu',
     secretary: 'Gloria Addai',
+    leadershipHistory: [
+      { id: 'lh-81', position: 'Branch Pastor', holder: 'Rev. Priscilla Amoah', initials: 'PA', startDate: '2025-06-01', endDate: null, status: 'Current' },
+    ],
     membersCount: 180,
     activeRate: 69,
     avgSundayAttendance: 108,
+    visitorsCount: 10,
     capacity: 200,
     zone: 'South Metro',
     services: [{ id: 's1', day: 'Sunday', name: 'Multiplied Grace', time: '09:00' }],

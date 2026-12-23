@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  Eye,
   Kanban,
   ListChecks,
   MessageCircle,
@@ -104,7 +105,10 @@ export function FollowUpHub({
         ].map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="gf-card flex items-center gap-3.5 p-5">
+            <div
+              key={k.label}
+              className="flex items-center gap-3.5 rounded-[20px] border border-[#D8E0EC] bg-white p-5 shadow-[0_6px_18px_rgba(27,42,78,0.08)]"
+            >
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] ${k.tint}`}
               >
@@ -124,7 +128,7 @@ export function FollowUpHub({
       </div>
 
       {/* Mode Switcher */}
-      <div className="gf-card flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#D8E0EC] bg-white p-4 shadow-[0_6px_18px_rgba(27,42,78,0.07)]">
         <div className="inline-flex rounded-full bg-[#F2F4F8] p-1">
           <button
             type="button"
@@ -168,7 +172,7 @@ export function FollowUpHub({
             return (
               <article
                 key={task.id}
-                className="gf-card gf-card-hover flex flex-col justify-between gap-4 p-5"
+                className="flex flex-col justify-between gap-4 rounded-[20px] border border-[#D8E0EC] bg-white p-5 shadow-[0_6px_20px_rgba(27,42,78,0.08)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#BFCADF] hover:shadow-[0_14px_30px_rgba(27,42,78,0.13)]"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -224,32 +228,38 @@ export function FollowUpHub({
                   </div>
                 </div>
 
-                {/* Auto-logging Call & WhatsApp buttons + Detail */}
-                <div className="flex items-center gap-2 border-t border-[#F2F4F8] pt-3">
-                  <button
-                    type="button"
-                    disabled={isClosed}
-                    onClick={() => quickAutoLog(task, 'Call')}
-                    className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#1B2A4E] text-[12px] font-bold text-white transition-colors hover:bg-[#2B4373] disabled:opacity-40"
-                  >
-                    <Phone className="h-3.5 w-3.5" />
-                    Call
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isClosed}
-                    onClick={() => quickAutoLog(task, 'WhatsApp')}
-                    className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#3BA776] text-[12px] font-bold text-white transition-colors hover:bg-[#2f8d62] disabled:opacity-40"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    WhatsApp
-                  </button>
+                {/* Minimal icon-only Call, WhatsApp & Details actions */}
+                <div className="flex items-center justify-between border-t border-[#E6EAF2] pt-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isClosed}
+                      onClick={() => quickAutoLog(task, 'Call')}
+                      aria-label={`Call ${task.name}`}
+                      title="Call"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1B2A4E] text-white shadow-[0_4px_10px_rgba(27,42,78,0.22)] transition-colors hover:bg-[#2B4373] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Phone className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isClosed}
+                      onClick={() => quickAutoLog(task, 'WhatsApp')}
+                      aria-label={`WhatsApp ${task.name}`}
+                      title="WhatsApp"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#3BA776] text-white shadow-[0_4px_10px_rgba(59,167,118,0.28)] transition-colors hover:bg-[#2f8d62] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setActiveTaskId(task.id)}
-                    className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#F2F4F8] px-3.5 text-[12px] font-bold text-[#1B2A4E] hover:bg-[#E8ECF5]"
+                    aria-label={`View details for ${task.name}`}
+                    title="Details"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#D8E0EC] bg-[#F2F4F8] text-[#1B2A4E] shadow-[0_2px_6px_rgba(27,42,78,0.06)] transition-colors hover:border-[#BFCADF] hover:bg-[#E8ECF5]"
                   >
-                    Details
+                    <Eye className="h-4 w-4" />
                   </button>
                 </div>
               </article>
@@ -260,7 +270,7 @@ export function FollowUpHub({
         /* === OUTREACH LEAD BOARD === */
         <div className="space-y-4">
           {/* Drag-to-reassign team member drop bar */}
-          <div className="gf-card flex flex-wrap items-center gap-2.5 p-4">
+          <div className="flex flex-wrap items-center gap-2.5 rounded-[20px] border border-[#D8E0EC] bg-white p-4 shadow-[0_6px_18px_rgba(27,42,78,0.07)]">
             <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#8A919A]">
               <UserCheck className="h-4 w-4 text-[#A6CE39]" />
               Drop card to reassign
@@ -285,10 +295,10 @@ export function FollowUpHub({
                     setDraggedTaskId(null);
                     setHoverMember(null);
                   }}
-                  className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-bold transition-all ${
+                  className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-bold transition-all ${
                     isHover
-                      ? 'bg-[#A6CE39] text-[#1B2A4E] ring-2 ring-[#1B2A4E]'
-                      : 'bg-[#F2F4F8] text-[#1B2A4E]'
+                      ? 'border-[#1B2A4E] bg-[#A6CE39] text-[#1B2A4E] ring-2 ring-[#1B2A4E]'
+                      : 'border-[#E3E8F2] bg-[#F2F4F8] text-[#1B2A4E]'
                   }`}
                 >
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1B2A4E] text-[9.5px] font-bold text-white">
@@ -322,10 +332,10 @@ export function FollowUpHub({
                       setDraggedTaskId(null);
                       setHoverCol(null);
                     }}
-                    className={`flex w-[264px] shrink-0 flex-col rounded-[22px] p-3 transition-all ${
+                    className={`flex w-[264px] shrink-0 flex-col rounded-[22px] border p-3 transition-all ${
                       isDropHover
-                        ? 'bg-[#F1F8E0] ring-2 ring-[#A6CE39]'
-                        : 'bg-[#ECEFF5]/75'
+                        ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]'
+                        : 'border-[#DCE3EF] bg-[#ECEFF5]/85 shadow-[inset_0_1px_2px_rgba(27,42,78,0.04)]'
                     }`}
                   >
                     <div
@@ -360,7 +370,7 @@ export function FollowUpHub({
                                 setHoverMember(null);
                               }}
                               onClick={() => setActiveTaskId(task.id)}
-                              className={`gf-card gf-card-hover cursor-grab space-y-2.5 p-4 active:cursor-grabbing ${
+                              className={`cursor-grab space-y-2.5 rounded-[18px] border border-[#D8E0EC] bg-white p-4 shadow-[0_6px_16px_rgba(27,42,78,0.08)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#BFCADF] hover:shadow-[0_12px_26px_rgba(27,42,78,0.12)] active:cursor-grabbing ${
                                 draggedTaskId === task.id ? 'opacity-45' : ''
                               }`}
                             >
@@ -399,7 +409,7 @@ export function FollowUpHub({
                               </div>
 
                               <div
-                                className="flex items-center justify-between border-t border-[#F2F4F8] pt-2"
+                                className="flex items-center justify-between border-t border-[#E6EAF2] pt-2.5"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1B2A4E] text-[9.5px] font-bold text-white">

@@ -17,10 +17,12 @@ import {
   BranchModuleRule,
   BranchStatus,
   BranchTransferRecord,
+  BranchType,
   INITIAL_MODULE_RULES,
   INITIAL_RICH_BRANCHES,
   INITIAL_TRANSFERS,
   INITIAL_ZONES,
+  LEADER_CANDIDATES,
   RichBranchRecord,
   ZoneRecord,
 } from '../../data/branchSettingsData';
@@ -71,6 +73,8 @@ export function BranchesSettingsSection({
   // Branch list controls
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | BranchStatus>('All');
+  const [zoneFilter, setZoneFilter] = useState<string>('All');
+  const [typeFilter, setTypeFilter] = useState<'All' | BranchType>('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list' | 'map'>('grid');
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
@@ -85,16 +89,22 @@ export function BranchesSettingsSection({
   const [savedHqApproveLeaders, setSavedHqApproveLeaders] = useState(true);
   const [lastChanged, setLastChanged] = useState('Ama Owusu, 12 Dec');
 
-  // Zones state
+  // Zones & Homecell areas state
   const [zones, setZones] = useState<ZoneRecord[]>(INITIAL_ZONES);
   const [newZoneName, setNewZoneName] = useState('');
+  const [newZoneRegion, setNewZoneRegion] = useState('Ashanti');
+  const [newZoneLeader, setNewZoneLeader] = useState(LEADER_CANDIDATES[0].name);
+  const [areaBranchId, setAreaBranchId] = useState<string>(INITIAL_RICH_BRANCHES[0].id);
+  const [newAreaName, setNewAreaName] = useState('');
 
   // Transfers state
   const [transfers, setTransfers] = useState<BranchTransferRecord[]>(INITIAL_TRANSFERS);
+  const [transferFilter, setTransferFilter] = useState<'All' | 'Incoming' | 'Outgoing' | 'Pending'>('All');
   const [trMember, setTrMember] = useState('');
   const [trFrom, setTrFrom] = useState('Branch 1');
   const [trTo, setTrTo] = useState('Ahodwo (Main)');
   const [trReason, setTrReason] = useState('');
+  const [dangerTargetId, setDangerTargetId] = useState<string>('branch-8');
 
   const [toast, setToast] = useState<string | null>(null);
 
@@ -132,15 +142,35 @@ export function BranchesSettingsSection({
     const q = search.trim().toLowerCase();
     return branches.filter((b) => {
       if (statusFilter !== 'All' && b.status !== statusFilter) return false;
+      if (zoneFilter !== 'All' && b.zone !== zoneFilter) return false;
+      if (typeFilter !== 'All' && b.type !== typeFilter) return false;
       if (!q) return true;
       return (
         b.name.toLowerCase().includes(q) ||
         b.city.toLowerCase().includes(q) ||
         b.pastor.toLowerCase().includes(q) ||
-        b.code.toLowerCase().includes(q)
+        b.code.toLowerCase().includes(q) ||
+        b.zone.toLowerCase().includes(q)
       );
     });
-  }, [branches, search, statusFilter]);
+  }, [branches, search, statusFilter, typeFilter, zoneFilter]);
+
+  const filteredTransfers = useMemo(() => {
+    if (transferFilter === 'Pending') return transfers.filter((t) => t.status === 'Pending');
+    if (transferFilter === 'Incoming') return transfers.filter((t) => t.toBranch === 'Ahodwo (Main)');
+    if (transferFilter === 'Outgoing') return transfers.filter((t) => t.fromBranch === 'Ahodwo (Main)' || t.toBranch !== 'Ahodwo (Main)');
+    return transfers;
+  }, [transferFilter, transfers]);
+
+  const pendingTransfersCount = useMemo(
+    () => transfers.filter((t) => t.status === 'Pending').length,
+    [transfers],
+  );
+
+  const dangerTargetBranch =
+    branches.find((b) => b.id === dangerTargetId && !b.isMain) ??
+    branches.find((b) => !b.isMain) ??
+    branches[branches.length - 1];
 
   const selectedBranch = useMemo(
     () => branches.find((b) => b.id === selectedBranchId) || null,
@@ -182,13 +212,52 @@ export function BranchesSettingsSection({
       {
         id: `z-${Date.now()}`,
         name: newZoneName.trim(),
-        region: 'Ashanti',
-        leader: 'Unassigned',
+        region: newZoneRegion,
+        leader: newZoneLeader,
         branchIds: [],
       },
     ]);
     setNewZoneName('');
     showToast('Zone created.');
+  };
+
+  const handleToggleZoneBranch = (zoneId: string, branchId: string) => {
+    const targetZone = zones.find((z) => z.id === zoneId);
+    if (!targetZone) return;
+    const isIn = targetZone.branchIds.includes(branchId);
+    setZones((prev) =>
+      prev.map((z) => {
+        if (z.id === zoneId) {
+          return {
+            ...z,
+            branchIds: isIn
+              ? z.branchIds.filter((id) => id !== branchId)
+              : [...z.branchIds, branchId],
+          };
+        }
+        return isIn ? z : { ...z, branchIds: z.branchIds.filter((id) => id !== branchId) };
+      }),
+    );
+    if (!isIn) {
+      setBranches((prev) =>
+        prev.map((b) => (b.id === branchId ? { ...b, zone: targetZone.name } : b)),
+      );
+    }
+    showToast(isIn ? 'Branch removed from zone.' : `Assigned to ${targetZone.name}.`);
+  };
+
+  const handleAddHomecellArea = (e: FormEvent) => {
+    e.preventDefault();
+    if (!newAreaName.trim()) return;
+    setBranches((prev) =>
+      prev.map((b) =>
+        b.id === areaBranchId && !b.homecellAreas.includes(newAreaName.trim())
+          ? { ...b, homecellAreas: [...b.homecellAreas, newAreaName.trim()] }
+          : b,
+      ),
+    );
+    setNewAreaName('');
+    showToast('Homecell area added.');
   };
 
   const handleAddTransfer = (e: FormEvent) => {
@@ -201,14 +270,26 @@ export function BranchesSettingsSection({
         fromBranch: trFrom,
         toBranch: trTo,
         reason: trReason.trim() || 'Relocation',
-        date: '12 Dec 2027',
-        status: 'Completed',
+        date: '23 Dec 2026',
+        status: 'Pending',
       },
       ...prev,
     ]);
     setTrMember('');
     setTrReason('');
-    showToast('Transfer recorded.');
+    showToast('Transfer queued for approval.');
+  };
+
+  const handleTransferDecision = (id: string, approved: boolean) => {
+    if (approved) {
+      setTransfers((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, status: 'Completed' } : t)),
+      );
+      showToast('Transfer approved.');
+    } else {
+      setTransfers((prev) => prev.filter((t) => t.id !== id));
+      showToast('Transfer declined.');
+    }
   };
 
   // Show rich 9-tab Branch Detail Page when selected
@@ -283,6 +364,33 @@ export function BranchesSettingsSection({
                     </button>
                   ))}
                 </div>
+
+                <select
+                  aria-label="Filter by zone"
+                  value={zoneFilter}
+                  onChange={(e) => setZoneFilter(e.target.value)}
+                  className="gf-soft-shadow min-h-[38px] rounded-full bg-white px-3.5 text-xs font-bold text-[#1B2A4E] focus:outline-none focus:ring-4 focus:ring-[#A6CE39]/30"
+                >
+                  <option value="All">All zones</option>
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.name}>
+                      {z.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as 'All' | BranchType)}
+                  className="gf-soft-shadow min-h-[38px] rounded-full bg-white px-3.5 text-xs font-bold text-[#1B2A4E] focus:outline-none focus:ring-4 focus:ring-[#A6CE39]/30"
+                >
+                  <option value="All">All types</option>
+                  <option value="Main">Main</option>
+                  <option value="Branch">Branch</option>
+                  <option value="Church plant">Church plant</option>
+                  <option value="International">International</option>
+                </select>
               </div>
 
               <div className="flex items-center gap-2.5">
@@ -352,6 +460,8 @@ export function BranchesSettingsSection({
                   onClick={() => {
                     setSearch('');
                     setStatusFilter('All');
+                    setZoneFilter('All');
+                    setTypeFilter('All');
                   }}
                   className="mt-4 rounded-full bg-[#A6CE39] px-5 py-2 text-[13px] font-bold text-[#1B2A4E]"
                 >
@@ -686,25 +796,65 @@ export function BranchesSettingsSection({
         {/* === 3. ZONES & AREAS === */}
         {activeSubTab === 'zones-areas' && (
           <div className="space-y-6">
-            <form
-              onSubmit={handleAddZone}
-              className="gf-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center"
-            >
-              <input
-                type="text"
-                value={newZoneName}
-                onChange={(e) => setNewZoneName(e.target.value)}
-                placeholder="New zone name..."
-                className={inputBaseClasses}
-              />
-              <button
-                type="submit"
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#A6CE39] px-6 text-[13px] font-bold text-[#1B2A4E]"
+            <SettingsCard title="Create zone" tooltip="Group nearby branches under a zone leader.">
+              <form
+                onSubmit={handleAddZone}
+                className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
               >
-                <Plus className="h-4 w-4" strokeWidth={2.5} />
-                Add zone
-              </button>
-            </form>
+                <div className="sm:col-span-4">
+                  <SettingField id="nz-name" label="Zone name">
+                    <input
+                      id="nz-name"
+                      type="text"
+                      value={newZoneName}
+                      onChange={(e) => setNewZoneName(e.target.value)}
+                      placeholder="e.g. West Corridor"
+                      className={inputBaseClasses}
+                    />
+                  </SettingField>
+                </div>
+                <div className="sm:col-span-3">
+                  <SettingField id="nz-region" label="Region">
+                    <select
+                      id="nz-region"
+                      value={newZoneRegion}
+                      onChange={(e) => setNewZoneRegion(e.target.value)}
+                      className={inputBaseClasses}
+                    >
+                      <option value="Ashanti">Ashanti</option>
+                      <option value="Greater Accra">Greater Accra</option>
+                      <option value="Central">Central</option>
+                      <option value="Western">Western</option>
+                    </select>
+                  </SettingField>
+                </div>
+                <div className="sm:col-span-3">
+                  <SettingField id="nz-leader" label="Zone leader">
+                    <select
+                      id="nz-leader"
+                      value={newZoneLeader}
+                      onChange={(e) => setNewZoneLeader(e.target.value)}
+                      className={inputBaseClasses}
+                    >
+                      {LEADER_CANDIDATES.slice(0, 9).map((l) => (
+                        <option key={l.id} value={l.name}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </SettingField>
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[#A6CE39] px-5 text-[13px] font-bold text-[#1B2A4E]"
+                  >
+                    <Plus className="h-4 w-4" strokeWidth={2.5} />
+                    Add
+                  </button>
+                </div>
+              </form>
+            </SettingsCard>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {zones.map((z) => (
@@ -713,31 +863,123 @@ export function BranchesSettingsSection({
                   title={z.name}
                   action={<StatusPill label={z.region} variant="info" />}
                 >
-                  <p className="text-[13px] text-[#8A919A]">
-                    Leader: <strong className="text-[#1B2A4E]">{z.leader}</strong>
-                  </p>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {z.branchIds.length === 0 ? (
-                      <span className="text-xs text-[#8A919A]">
-                        No branches assigned
-                      </span>
-                    ) : (
-                      z.branchIds.map((bid) => {
-                        const br = branches.find((b) => b.id === bid);
-                        return (
-                          <span
-                            key={bid}
-                            className="rounded-full bg-[#F2F4F8] px-3 py-1.5 text-xs font-semibold text-[#1B2A4E]"
-                          >
-                            {br ? br.name : bid}
-                          </span>
+                  <SettingField id={`zl-${z.id}`} label="Zone leader">
+                    <select
+                      id={`zl-${z.id}`}
+                      value={z.leader}
+                      onChange={(e) => {
+                        setZones((prev) =>
+                          prev.map((item) =>
+                            item.id === z.id ? { ...item, leader: e.target.value } : item,
+                          ),
                         );
-                      })
-                    )}
+                        showToast(`Leader updated for ${z.name}.`);
+                      }}
+                      className={inputBaseClasses}
+                    >
+                      {LEADER_CANDIDATES.slice(0, 9).map((l) => (
+                        <option key={l.id} value={l.name}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </SettingField>
+
+                  <p className="mt-4 text-[11px] font-bold uppercase tracking-wider text-[#8A919A]">
+                    Assigned branches
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {branches.map((br) => {
+                      const assigned = z.branchIds.includes(br.id);
+                      return (
+                        <button
+                          key={br.id}
+                          type="button"
+                          onClick={() => handleToggleZoneBranch(z.id, br.id)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                            assigned
+                              ? 'bg-[#1B2A4E] text-[#A6CE39]'
+                              : 'bg-[#F2F4F8] text-[#5C636B] hover:bg-[#E8ECF5] hover:text-[#1B2A4E]'
+                          }`}
+                        >
+                          {br.name}
+                        </button>
+                      );
+                    })}
                   </div>
                 </SettingsCard>
               ))}
             </div>
+
+            <SettingsCard
+              title="Homecell areas by branch"
+              tooltip="Neighbourhood fellowship areas grouped inside each branch."
+            >
+              <form
+                onSubmit={handleAddHomecellArea}
+                className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
+              >
+                <div className="sm:col-span-4">
+                  <SettingField id="ha-branch" label="Branch">
+                    <select
+                      id="ha-branch"
+                      value={areaBranchId}
+                      onChange={(e) => setAreaBranchId(e.target.value)}
+                      className={inputBaseClasses}
+                    >
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </SettingField>
+                </div>
+                <div className="sm:col-span-6">
+                  <SettingField id="ha-name" label="Homecell area">
+                    <input
+                      id="ha-name"
+                      type="text"
+                      value={newAreaName}
+                      onChange={(e) => setNewAreaName(e.target.value)}
+                      placeholder="e.g. Bantama North"
+                      className={inputBaseClasses}
+                    />
+                  </SettingField>
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[#1B2A4E] px-5 text-[13px] font-bold text-white hover:bg-[#2B4373]"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add
+                  </button>
+                </div>
+              </form>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {branches.map((br) => (
+                  <div
+                    key={br.id}
+                    className="rounded-[14px] bg-[#F2F4F8] p-3.5"
+                  >
+                    <p className="text-[13px] font-bold text-[#1B2A4E]">{br.name}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {br.homecellAreas.map((area) => (
+                        <span
+                          key={area}
+                          className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2B4373]"
+                        >
+                          <MapPin className="h-3 w-3 text-[#A6CE39]" />
+                          {area}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </SettingsCard>
           </div>
         )}
 
@@ -809,40 +1051,134 @@ export function BranchesSettingsSection({
               </form>
             </SettingsCard>
 
-            <SettingsCard title="Transfer history">
+            <SettingsCard
+              title="Transfer history"
+              tooltip="Incoming and outgoing member moves between branches."
+              action={
+                <div className="flex flex-wrap gap-1.5">
+                  {(['All', 'Incoming', 'Outgoing', 'Pending'] as const).map((tf) => (
+                    <button
+                      key={tf}
+                      type="button"
+                      onClick={() => setTransferFilter(tf)}
+                      className={`rounded-full px-3 py-1 text-[11.5px] font-bold transition-colors ${
+                        transferFilter === tf
+                          ? 'bg-[#1B2A4E] text-white'
+                          : 'bg-[#F2F4F8] text-[#5C636B] hover:text-[#1B2A4E]'
+                      }`}
+                    >
+                      {tf}
+                      {tf === 'Pending' && pendingTransfersCount > 0 ? ` (${pendingTransfersCount})` : ''}
+                    </button>
+                  ))}
+                </div>
+              }
+            >
               <div className="space-y-3">
-                {transfers.map((tr) => (
-                  <div
-                    key={tr.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#F2F4F8] p-4"
-                  >
-                    <div>
-                      <p className="font-bold text-[#1B2A4E]">{tr.member}</p>
-                      <p className="text-xs text-[#8A919A]">
-                        {tr.fromBranch} → {tr.toBranch} · {tr.reason}
-                      </p>
+                {filteredTransfers.length === 0 ? (
+                  <p className="py-4 text-center text-[13px] font-semibold text-[#8A919A]">
+                    No transfers in this view
+                  </p>
+                ) : (
+                  filteredTransfers.map((tr) => (
+                    <div
+                      key={tr.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#F2F4F8] p-4"
+                    >
+                      <div>
+                        <p className="font-bold text-[#1B2A4E]">{tr.member}</p>
+                        <p className="text-xs text-[#8A919A]">
+                          {tr.fromBranch} → {tr.toBranch} · {tr.reason}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs tabular-nums text-[#8A919A]">
+                          {tr.date}
+                        </span>
+                        <StatusPill
+                          label={tr.status}
+                          variant={tr.status === 'Completed' ? 'active' : 'warning'}
+                        />
+                        {tr.status === 'Pending' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleTransferDecision(tr.id, true)}
+                              className="rounded-full bg-[#A6CE39] px-3 py-1 text-[11.5px] font-bold text-[#1B2A4E] hover:bg-[#96BC2F]"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleTransferDecision(tr.id, false)}
+                              className="rounded-full bg-white px-3 py-1 text-[11.5px] font-semibold text-[#B42318] hover:bg-[#E5534B]/10"
+                            >
+                              Decline
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs tabular-nums text-[#8A919A]">
-                        {tr.date}
-                      </span>
-                      <StatusPill
-                        label={tr.status}
-                        variant={tr.status === 'Completed' ? 'active' : 'warning'}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </SettingsCard>
 
-            <DangerZoneCard
-              title="Merge or close branch"
-              actionLabel="Archive inactive branch"
-              confirmName="Branch 8"
-              tooltip="Archives an inactive branch while preserving all member history."
-              onConfirm={() => showToast('Archive request logged.')}
-            />
+            <SettingsCard title="Target branch" tooltip="Select a branch before merging or closing it below.">
+              <SettingField id="dz-branch" label="Branch">
+                <select
+                  id="dz-branch"
+                  value={dangerTargetBranch?.id ?? ''}
+                  onChange={(e) => setDangerTargetId(e.target.value)}
+                  className={inputBaseClasses}
+                >
+                  {branches
+                    .filter((b) => !b.isMain)
+                    .map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.status})
+                      </option>
+                    ))}
+                </select>
+              </SettingField>
+            </SettingsCard>
+
+            {dangerTargetBranch && !dangerTargetBranch.isMain && (
+              <div className="space-y-4">
+                <DangerZoneCard
+                  title="Merge branch"
+                  actionLabel="Merge branch"
+                  confirmName={dangerTargetBranch.name}
+                  tooltip="Combines members and giving history into Ahodwo (Main)."
+                  onConfirm={() => {
+                    setBranches((prev) =>
+                      prev.map((b) =>
+                        b.id === dangerTargetBranch.id
+                          ? { ...b, status: 'Inactive', membersCount: 0 }
+                          : b.isMain
+                            ? { ...b, membersCount: b.membersCount + dangerTargetBranch.membersCount }
+                            : b,
+                      ),
+                    );
+                    showToast(`${dangerTargetBranch.name} merged into Ahodwo (Main).`);
+                  }}
+                />
+                <DangerZoneCard
+                  title="Close branch"
+                  actionLabel="Close branch"
+                  confirmName={dangerTargetBranch.name}
+                  tooltip="Marks this branch inactive while preserving all history."
+                  onConfirm={() => {
+                    setBranches((prev) =>
+                      prev.map((b) =>
+                        b.id === dangerTargetBranch.id ? { ...b, status: 'Inactive' } : b,
+                      ),
+                    );
+                    showToast(`${dangerTargetBranch.name} closed.`);
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -876,6 +1212,7 @@ export function BranchesSettingsSection({
           setBranches((prev) => [...prev, newBranch]);
           showToast(`Created ${newBranch.name}.`);
         }}
+        onOpenBranch={(id) => setSelectedBranchId(id)}
       />
     </div>
   );

@@ -203,6 +203,8 @@ export function BranchMapView({
       zoomControl: false,
       attributionControl: true,
       scrollWheelZoom: true,
+      zoomAnimation: false,
+      markerZoomAnimation: false,
     });
 
     const preset = TILE_PRESETS.clean;
@@ -217,11 +219,15 @@ export function BranchMapView({
 
     // Slight delay so container dimensions settle cleanly inside tabs
     const timer = window.setTimeout(() => {
-      map.invalidateSize();
+      if (mapRef.current === map) {
+        map.invalidateSize({ animate: false });
+      }
     }, 80);
 
     return () => {
       window.clearTimeout(timer);
+      map.stop();
+      map.off();
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;
@@ -250,7 +256,7 @@ export function BranchMapView({
     const map = mapRef.current;
     if (!map || plottedBranches.length === 0) return;
     const bounds = L.latLngBounds(plottedBranches.map((p) => p.coords));
-    map.fitBounds(bounds, { padding: [70, 70], maxZoom: 13 });
+    map.fitBounds(bounds, { padding: [70, 70], maxZoom: 13, animate: false });
   }, [plottedBranches]);
 
   // Render network lines + branch markers
