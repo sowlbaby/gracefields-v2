@@ -1,0 +1,6 @@
+{
+  "name": "Gracefields Chapel CMS",
+  "description": "Church management system for Gracefields Chapel (Ahodwo, Nhyiaeso, Kumasi) covering membership, visitors, assimilation, attendance, pastoral care, service planning, finance and reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
