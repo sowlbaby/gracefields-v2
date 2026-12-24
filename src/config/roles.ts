@@ -240,7 +240,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'JB',
     branchScope: 'All 9 locations',
     defaultPath: '/finance/reports',
-    navIds: ['leadership-dashboard', 'people', 'attendance', 'groups', 'finance', 'reports', 'settings'],
+    navIds: ['leadership-dashboard', 'people', 'attendance', 'groups', 'services', 'finance', 'reports', 'settings'],
     quickAction: {
       label: 'Check weekly reports',
       helper: 'Forward or return',

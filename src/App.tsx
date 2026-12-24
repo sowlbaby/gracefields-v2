@@ -70,7 +70,22 @@ import { PeoplePage } from './pages/PeoplePage';
 import { PersonFormPage } from './pages/PersonFormPage';
 import { PrayerCarePage } from './pages/PrayerCarePage';
 import { ReportsPage } from './pages/ReportsPage';
-import { ServicesPage } from './pages/ServicesPage';
+import ServicesHomePage from './pages/ServicesHomePage';
+import ServicesCalendarPage from './pages/ServicesCalendarPage';
+import ServiceTypesPage from './pages/ServiceTypesPage';
+import ServiceTypeWizardPage from './pages/ServiceTypeWizardPage';
+import RosterPlannerPage from './pages/RosterPlannerPage';
+import MyDutiesPage from './pages/MyDutiesPage';
+import ApprovalsCentrePage from './pages/ApprovalsCentrePage';
+import ServicesPlanningPage from './pages/ServicesPlanningPage';
+import EventsListPage from './pages/EventsListPage';
+import EventWizardPage from './pages/EventWizardPage';
+import EventFormBuilderPage from './pages/EventFormBuilderPage';
+import EventDashboardPage from './pages/EventDashboardPage';
+import EventRegisterPage from './pages/EventRegisterPage';
+import ServiceInstancePage from './pages/ServiceInstancePage';
+import { ServicesProvider } from './context/ServicesContext';
+import { EventRegProvider } from './context/EventRegContext';
 import { SettingsPage } from './pages/SettingsPage';
 import { FinanceTransfersPage } from './pages/FinanceTransfersPage';
 import { VisitorPaperPage } from './pages/VisitorPaperPage';
@@ -92,6 +107,8 @@ export default function App() {
             <AttendanceOpsProvider>
               <GroupsProvider>
               <FinanceProvider>
+              <ServicesProvider>
+              <EventRegProvider>
                 <HashRouter>
                   <Routes>
                     <Route path="/login" element={<LoginPage />} />
@@ -141,7 +158,22 @@ export default function App() {
                       <Route path="/groups/:id" element={<GroupDetailPage />} />
                       <Route path="/groups/:id/edit" element={<GroupWizardPage />} />
                       <Route path="/prayer" element={<PrayerCarePage />} />
-                      <Route path="/services" element={<ServicesPage />} />
+                      <Route path="/services" element={<ServicesHomePage />} />
+                      <Route path="/services/calendar" element={<ServicesCalendarPage />} />
+                      <Route path="/services/types" element={<ServiceTypesPage />} />
+                      <Route path="/services/types/new" element={<ServiceTypeWizardPage />} />
+                      <Route path="/services/types/:id/edit" element={<ServiceTypeWizardPage />} />
+                      <Route path="/services/s/:id" element={<ServiceInstancePage />} />
+                      <Route path="/services/roster" element={<RosterPlannerPage />} />
+                      <Route path="/services/my-duties" element={<MyDutiesPage />} />
+                      <Route path="/services/approvals" element={<ApprovalsCentrePage />} />
+                      <Route path="/services/planning" element={<ServicesPlanningPage />} />
+                      <Route path="/services/events" element={<EventsListPage />} />
+                      <Route path="/services/events/new" element={<EventWizardPage />} />
+                      <Route path="/services/events/:id/edit" element={<EventWizardPage />} />
+                      <Route path="/services/events/:id/form" element={<EventFormBuilderPage />} />
+                      <Route path="/services/events/:id/register" element={<EventRegisterPage />} />
+                      <Route path="/services/events/:id" element={<EventDashboardPage />} />
                       {/* The GEM oversight accountant only reads the consolidated monthly report. */}
                       <Route element={<FinanceGate />}>
                         <Route path="/finance" element={<FinancePage />} />
@@ -176,6 +208,8 @@ export default function App() {
                     </Route>
                   </Routes>
                 </HashRouter>
+              </EventRegProvider>
+              </ServicesProvider>
               </FinanceProvider>
               </GroupsProvider>
             </AttendanceOpsProvider>
