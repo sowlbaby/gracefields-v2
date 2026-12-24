@@ -2,7 +2,13 @@ export type UserRoleId =
   | 'leadership'
   | 'pastor'
   | 'admin'
+  | 'head-admin'
+  | 'gem-accountant'
+  | 'hod'
+  | 'church-treasurer'
+  | 'hq-finance'
   | 'treasurer'
+  | 'counter'
   | 'leader'
   | 'assimilation'
   | 'member';

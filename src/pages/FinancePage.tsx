@@ -1,1155 +1,960 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowDownRight,
+  ArrowLeftRight,
   ArrowUpRight,
-  Check,
+  Building2,
+  CalendarDays,
   CheckCircle2,
-  FileSpreadsheet,
-  GitCompare,
-  Plus,
-  Send,
-  Wallet,
+  ClipboardList,
+  Clock,
+  FileBarChart,
+  FileWarning,
+  Landmark,
+  Lock,
+  Paperclip,
+  ReceiptText,
+  RotateCcw,
+  Scale,
+  SendHorizontal,
+  TrendingUp,
+  WifiOff,
 } from 'lucide-react';
 import {
-  BRANCHES,
-  EXPENSE_CATEGORIES,
-  INCOME_CATEGORIES,
-} from '../data/mockData';
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ComposedChart,
+  Line,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { FinanceRecordActions, FinanceToast } from '../components/finance/FinanceRecordActions';
+import { useFinanceLevel } from '../components/finance/useFinanceLevel';
+import { LAST_ENDED_MONTH, ReconStatus, useUnreconciled } from '../components/finance/ReconStatus';
+import { DONE, STEP_INDEX, SUBMISSION_STYLE, activeReport, daysLate, dueLabel, reportMove, statusText, submissionOf } from '../components/finance/reportMath';
 import {
-  FormField,
-  GfSegmented,
-  GfToggle,
-  StatusPill,
-  inputBaseClasses,
-} from '../components/ui';
-import { StatusVariant } from '../types';
+  CardLink,
+  FinCard,
+  FinanceHeroCard,
+  KpiTile,
+  LedgerChip,
+  LevelSwitcher,
+  MethodIcon,
+  PhaseChip,
+  ReportStepper,
+  Restricted,
+  SectionTitle,
+  TrendChip,
+  KpiRow,
+  EntryTypePill,
+  levelName,
+  useToast,
+} from '../components/finance/financeUi';
+import { LoadingCards } from '../components/ui';
+import { useAuthRole } from '../context/AuthRoleContext';
+import { useFinance } from '../context/FinanceContext';
+import {
+  APPROVAL_LIMITS,
+  BRANCH_LEDGERS,
+  CURRENT_WEEK,
+  DEMO_TODAY,
+  FinanceEntry,
+  INCOME_CATEGORIES,
+  LEDGERS,
+  LedgerId,
+  METHODS,
+  METHOD_COLORS,
+  REMITTANCE_BASIS,
+  REPORT_WEEK,
+  Transfer,
+  WeeklyReport,
+  dayOfWeek,
+  expectedRemittance,
+  monthLabel,
+  fmtDate,
+  fmtGhs,
+  fmtGhsShort,
+  ledgerName,
+  transferFlag,
+  weekLabel,
+  weekOf,
+} from '../data/financeData';
 
-type FinanceTab = 'income' | 'expenses' | 'weekly' | 'reconciliation';
-type PaymentMethod = 'Cash' | 'MoMo' | 'POS' | 'Bank';
-type ReportStatus = 'Draft' | 'Submitted' | 'Approved';
+const CATEGORY_COLORS = ['#1B2A4E', '#2B4373', '#5B84D6', '#A6CE39', '#F0A23B', '#7A6FD6', '#9AA6B8'];
+const MONTH = DEMO_TODAY.slice(0, 7);
+const PREV_MONTH = '2026-11';
+const DAY_OF_MONTH = +DEMO_TODAY.slice(8, 10);
+const TODAY_DOW = dayOfWeek(DEMO_TODAY);
 
-interface IncomeEntry {
-  id: string;
-  date: string;
-  branch: string;
-  category: string;
-  method: PaymentMethod;
-  amount: number;
-  giver: string;
-  reference: string;
-}
-
-interface ExpenseEntry {
-  id: string;
-  date: string;
-  branch: string;
-  category: string;
-  payee: string;
-  method: PaymentMethod;
-  amount: number;
-  reference: string;
-}
-
-interface ReconLine {
-  id: string;
-  date: string;
-  source: 'MoMo' | 'POS' | 'Bank';
-  reference: string;
-  description: string;
-  amount: number;
-  status: 'Matched' | 'Unmatched';
-  matchedLedger?: string;
-}
-
-const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'MoMo', 'POS', 'Bank'];
-
-const BRANCH_OPTIONS = BRANCHES.filter((b) => b.id !== 'all');
-
-const INITIAL_INCOME: IncomeEntry[] = [
-  {
-    id: 'inc-1',
-    date: '20 Dec 2026',
-    branch: 'Ahodwo (Main)',
-    category: 'Tithes',
-    method: 'MoMo',
-    amount: 1450,
-    giver: 'Kofi Mensah',
-    reference: 'MTN-8841209',
-  },
-  {
-    id: 'inc-2',
-    date: '20 Dec 2026',
-    branch: 'Ahodwo (Main)',
-    category: 'General offerings',
-    method: 'Cash',
-    amount: 12840,
-    giver: 'Service collection',
-    reference: 'CASH-AH-1220',
-  },
-  {
-    id: 'inc-3',
-    date: '20 Dec 2026',
-    branch: 'Branch 1',
-    category: 'Thanksgiving',
-    method: 'Bank',
-    amount: 4200,
-    giver: 'Anonymous',
-    reference: 'GCB-441082',
-  },
-  {
-    id: 'inc-4',
-    date: '19 Dec 2026',
-    branch: 'Branch 2',
-    category: 'Missions and outreach',
-    method: 'POS',
-    amount: 3150,
-    giver: 'Gospel 360 Partners',
-    reference: 'POS-990214',
-  },
-  {
-    id: 'inc-5',
-    date: '18 Dec 2026',
-    branch: 'Branch 3',
-    category: 'Pledges',
-    method: 'MoMo',
-    amount: 2600,
-    giver: 'Abena Osei',
-    reference: 'TC-773190',
-  },
-  {
-    id: 'inc-6',
-    date: '17 Dec 2026',
-    branch: 'Ahodwo (Main)',
-    category: 'Welfare income',
-    method: 'Cash',
-    amount: 1980,
-    giver: 'Service collection',
-    reference: 'WELF-AH-1217',
-  },
-];
-
-const INITIAL_EXPENSES: ExpenseEntry[] = [
-  {
-    id: 'exp-1',
-    date: '19 Dec 2026',
-    branch: 'Ahodwo (Main)',
-    category: 'Employee and visiting pastor emoluments',
-    payee: 'Ministry Payroll Batch',
-    method: 'Bank',
-    amount: 8500,
-    reference: 'PAY-1226-01',
-  },
-  {
-    id: 'exp-2',
-    date: '18 Dec 2026',
-    branch: 'Ahodwo (Main)',
-    category: 'Maintenance and repairs',
-    payee: 'Kumasi Audio Systems Ltd',
-    method: 'MoMo',
-    amount: 2150,
-    reference: 'INV-4491',
-  },
-  {
-    id: 'exp-3',
-    date: '17 Dec 2026',
-    branch: 'Branch 1',
-    category: 'Hostess and hosting',
-    payee: 'Akwaaba Hospitality Desk',
-    method: 'Cash',
-    amount: 940,
-    reference: 'VCH-B1-084',
-  },
-  {
-    id: 'exp-4',
-    date: '16 Dec 2026',
-    branch: 'Branch 2',
-    category: 'Missions, outreaches and crusades',
-    payee: 'Ayeduase Outreach Team',
-    method: 'MoMo',
-    amount: 1850,
-    reference: 'VCH-B2-112',
-  },
-  {
-    id: 'exp-5',
-    date: '15 Dec 2026',
-    branch: 'Ahodwo (Main)',
-    category: 'Administrative and general',
-    payee: 'ECG Prepaid & Data Bundle',
-    method: 'POS',
-    amount: 1620,
-    reference: 'REC-88301',
-  },
-];
-
-const INITIAL_RECON: ReconLine[] = [
-  {
-    id: 'rec-1',
-    date: '20 Dec 2026',
-    source: 'MoMo',
-    reference: 'MTN-8841209',
-    description: 'MTN MoMo · Kofi Mensah',
-    amount: 1450,
-    status: 'Matched',
-    matchedLedger: 'Tithes · Ahodwo (Main)',
-  },
-  {
-    id: 'rec-2',
-    date: '20 Dec 2026',
-    source: 'Bank',
-    reference: 'GCB-441082',
-    description: 'GCB Transfer · Thanksgiving',
-    amount: 4200,
-    status: 'Matched',
-    matchedLedger: 'Thanksgiving · Branch 1',
-  },
-  {
-    id: 'rec-3',
-    date: '19 Dec 2026',
-    source: 'POS',
-    reference: 'POS-990214',
-    description: 'Terminal #02 · Settlement',
-    amount: 3150,
-    status: 'Unmatched',
-  },
-  {
-    id: 'rec-4',
-    date: '18 Dec 2026',
-    source: 'MoMo',
-    reference: 'TC-773190',
-    description: 'Telecel Cash · Pledge inflow',
-    amount: 2600,
-    status: 'Unmatched',
-  },
-  {
-    id: 'rec-5',
-    date: '16 Dec 2026',
-    source: 'Bank',
-    reference: 'ABSA-619204',
-    description: 'Direct credit · Unknown ref',
-    amount: 1200,
-    status: 'Unmatched',
-  },
-];
-
-const INITIAL_WEEKLY_REPORTS: {
-  id: string;
-  branch: string;
-  week: string;
-  income: number;
-  expenses: number;
-  status: ReportStatus;
-}[] = [
-  {
-    id: 'wr-1',
-    branch: 'Ahodwo (Main)',
-    week: '14–20 Dec 2026',
-    income: 16270,
-    expenses: 12270,
-    status: 'Draft',
-  },
-  {
-    id: 'wr-2',
-    branch: 'Branch 1',
-    week: '14–20 Dec 2026',
-    income: 4200,
-    expenses: 940,
-    status: 'Submitted',
-  },
-  {
-    id: 'wr-3',
-    branch: 'Branch 2',
-    week: '14–20 Dec 2026',
-    income: 3150,
-    expenses: 1850,
-    status: 'Submitted',
-  },
-  {
-    id: 'wr-4',
-    branch: 'Branch 3',
-    week: '14–20 Dec 2026',
-    income: 2600,
-    expenses: 680,
-    status: 'Approved',
-  },
-];
-
-function formatGhs(amount: number) {
-  return `GHS ${amount.toLocaleString('en-GH', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-function reportStatusVariant(status: ReportStatus): StatusVariant {
-  if (status === 'Approved') return 'active';
-  if (status === 'Submitted') return 'info';
-  return 'warning';
-}
+const posted = (e: FinanceEntry) => e.status === 'Posted';
+const sum = (list: FinanceEntry[]) => list.reduce((a, e) => a + e.amount, 0);
+const income = (list: FinanceEntry[]) => sum(list.filter((e) => e.type === 'Income'));
+const expenses = (list: FinanceEntry[]) => sum(list.filter((e) => e.type === 'Expense'));
+const inMonth = (e: FinanceEntry, m: string, upToDay = 31) => e.date.startsWith(m) && +e.date.slice(8, 10) <= upToDay;
 
 export function FinancePage() {
-  const [activeTab, setActiveTab] = useState<FinanceTab>('income');
-  const [incomeRows, setIncomeRows] = useState<IncomeEntry[]>(INITIAL_INCOME);
-  const [expenseRows, setExpenseRows] =
-    useState<ExpenseEntry[]>(INITIAL_EXPENSES);
-  const [reconRows, setReconRows] = useState<ReconLine[]>(INITIAL_RECON);
-  const [weeklyReports, setWeeklyReports] = useState(INITIAL_WEEKLY_REPORTS);
-  const [toast, setToast] = useState<string | null>(null);
+  const { roleId } = useAuthRole();
+  const { access, view, setView } = useFinanceLevel();
+  const { entries, reports, transfers, reversals, sheets } = useFinance();
+  const [params, setParams] = useSearchParams();
+  const [drawer, setDrawer] = useState<'income' | 'expense' | null>(null);
+  const [toast, showToast] = useToast();
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(typeof navigator !== 'undefined' && !navigator.onLine);
 
-  // Income form state
-  const [incBranch, setIncBranch] = useState(BRANCH_OPTIONS[0].name);
-  const [incCategory, setIncCategory] = useState(INCOME_CATEGORIES[0]);
-  const [incMethod, setIncMethod] = useState<PaymentMethod>('MoMo');
-  const [incAmount, setIncAmount] = useState('');
-  const [incAnonymous, setIncAnonymous] = useState(false);
-  const [incMember, setIncMember] = useState('');
-  const [incRef, setIncRef] = useState('');
-
-  // Expense form state
-  const [expBranch, setExpBranch] = useState(BRANCH_OPTIONS[0].name);
-  const [expCategory, setExpCategory] = useState(EXPENSE_CATEGORIES[0]);
-  const [expMethod, setExpMethod] = useState<PaymentMethod>('Bank');
-  const [expAmount, setExpAmount] = useState('');
-  const [expPayee, setExpPayee] = useState('');
-  const [expRef, setExpRef] = useState('');
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 2800);
-  };
-
-  const totals = useMemo(() => {
-    const totalIncome = incomeRows.reduce((sum, r) => sum + r.amount, 0);
-    const totalExpenses = expenseRows.reduce((sum, r) => sum + r.amount, 0);
-    return {
-      income: totalIncome,
-      expenses: totalExpenses,
-      net: totalIncome - totalExpenses,
+  useEffect(() => {
+    const t = window.setTimeout(() => setLoading(false), 350);
+    const on = () => setOffline(false);
+    const off = () => setOffline(true);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
     };
-  }, [incomeRows, expenseRows]);
+  }, []);
 
-  const incomeByCategory = useMemo(() => {
-    return INCOME_CATEGORIES.map((cat) => ({
-      category: cat,
-      total: incomeRows
-        .filter((r) => r.category === cat)
-        .reduce((sum, r) => sum + r.amount, 0),
-    })).filter((item) => item.total > 0);
-  }, [incomeRows]);
+  // Quick action links open the drawer with ?record=income.
+  useEffect(() => {
+    if (params.get('record') === 'income' && access?.recordLedger) {
+      setDrawer('income');
+      params.delete('record');
+      setParams(params, { replace: true });
+    }
+  }, [params, setParams, access?.recordLedger]);
 
-  const unmatchedCount = useMemo(
-    () => reconRows.filter((r) => r.status === 'Unmatched').length,
-    [reconRows]
-  );
+  // Counters only count: their finance home is the collection sheets.
+  if (access?.countOnly) return <Navigate to="/finance/collections" replace />;
 
-  const handleAddIncome = (e: FormEvent) => {
-    e.preventDefault();
-    const numericAmount = parseFloat(incAmount);
-    if (isNaN(numericAmount) || numericAmount <= 0) return;
-    const entry: IncomeEntry = {
-      id: `inc-${Date.now()}`,
-      date: '22 Dec 2026',
-      branch: incBranch,
-      category: incCategory,
-      method: incMethod,
-      amount: numericAmount,
-      giver: incAnonymous ? 'Anonymous' : incMember.trim() || 'Service collection',
-      reference: incRef.trim() || `${incMethod.toUpperCase()}-${Math.floor(100000 + Math.random() * 899999)}`,
-    };
-    setIncomeRows((prev) => [entry, ...prev]);
-    setIncAmount('');
-    setIncMember('');
-    setIncRef('');
-    setIncAnonymous(false);
-    showToast(`Recorded ${formatGhs(numericAmount)} in ${incCategory}.`);
-  };
-
-  const handleAddExpense = (e: FormEvent) => {
-    e.preventDefault();
-    const numericAmount = parseFloat(expAmount);
-    if (isNaN(numericAmount) || numericAmount <= 0) return;
-    const entry: ExpenseEntry = {
-      id: `exp-${Date.now()}`,
-      date: '22 Dec 2026',
-      branch: expBranch,
-      category: expCategory,
-      payee: expPayee.trim() || 'General Vendor',
-      method: expMethod,
-      amount: numericAmount,
-      reference: expRef.trim() || `VCH-${Math.floor(1000 + Math.random() * 8999)}`,
-    };
-    setExpenseRows((prev) => [entry, ...prev]);
-    setExpAmount('');
-    setExpPayee('');
-    setExpRef('');
-    showToast(`Recorded expense of ${formatGhs(numericAmount)}.`);
-  };
-
-  const handleAdvanceReport = (id: string) => {
-    setWeeklyReports((prev) =>
-      prev.map((rep) => {
-        if (rep.id !== id) return rep;
-        const next: ReportStatus =
-          rep.status === 'Draft' ? 'Submitted' : 'Approved';
-        showToast(`${rep.branch} report moved to ${next}.`);
-        return { ...rep, status: next };
-      })
+  if (!access) {
+    return (
+      <div className="space-y-6 pb-10">
+        <FinanceHeroCard title="Finance" subtitle="Ledgers, giving and weekly reports" />
+        <FinCard>
+          <div className="flex flex-col items-center gap-2 py-10 text-center">
+            <Lock className="h-8 w-8 text-[#8A919A]" />
+            <p className="text-[15px] font-bold text-[#1B2A4E]">Finance is not available for your role</p>
+          </div>
+        </FinCard>
+      </div>
     );
-  };
+  }
 
-  const handleMatchLine = (id: string) => {
-    setReconRows((prev) =>
-      prev.map((line) =>
-        line.id === id
-          ? {
-              ...line,
-              status: 'Matched',
-              matchedLedger: `Matched · ${line.source} entry`,
-            }
-          : line
-      )
-    );
-    showToast('Statement line matched to ledger.');
-  };
-
-  const tabs: { id: FinanceTab; label: string; count?: number }[] = [
-    { id: 'income', label: 'Income', count: incomeRows.length },
-    { id: 'expenses', label: 'Expenses', count: expenseRows.length },
-    { id: 'weekly', label: 'Weekly report' },
-    { id: 'reconciliation', label: 'Reconciliation', count: unmatchedCount },
-  ];
+  const isChurch = view === 'church';
+  const actions = <FinanceRecordActions view={view} onSaved={showToast} open={drawer} onOpenChange={setDrawer} />;
 
   return (
-    <div className="space-y-6">
-      {/* Hero band with overlapping KPI cards */}
-      <div className="relative">
-        <section className="gf-hero-gradient rounded-[28px] px-6 pb-20 pt-7 text-white sm:px-8 sm:pb-24">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[#A6CE39] text-[#1B2A4E]">
-                <Wallet className="h-5 w-5" />
-              </span>
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-[22px] font-bold text-white sm:text-[26px]">
-                    Finance &amp; Giving
-                  </h2>
-                  <span className="rounded-full bg-white/12 px-3 py-1 text-xs font-medium text-white/80">
-                    Sample data
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[13px] text-white/75">
-                  Branch ledger across 7 income and 14 expense categories
-                </p>
-              </div>
-            </div>
-            {toast && (
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#A6CE39] px-4 py-2 text-[13px] font-bold text-[#1B2A4E]">
-                <CheckCircle2 className="h-4 w-4" />
-                {toast}
-              </div>
-            )}
-          </div>
-        </section>
-
-        <div className="relative z-10 -mt-14 grid grid-cols-1 gap-5 px-2 sm:grid-cols-3 sm:px-4">
-          <div className="gf-card gf-card-float gf-card-hover flex items-center gap-4 p-6">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-[#F1F8E0] text-[#1B2A4E]">
-              <ArrowDownRight className="h-6 w-6 text-[#3BA776]" />
-            </span>
-            <div className="h-10 w-px bg-[#E8ECF5]" />
-            <div className="min-w-0">
-              <p className="text-[24px] font-bold leading-tight text-[#1B2A4E] tabular-nums xl:text-[28px]">
-                {totals.income.toLocaleString('en-GH')}
-              </p>
-              <p className="text-[13px] font-medium text-[#8A919A]">
-                Monthly income (GHS)
-              </p>
-            </div>
-          </div>
-
-          <div className="gf-card gf-card-float gf-card-hover flex items-center gap-4 p-6">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-[#E5534B]/12 text-[#E5534B]">
-              <ArrowUpRight className="h-6 w-6" />
-            </span>
-            <div className="h-10 w-px bg-[#E8ECF5]" />
-            <div className="min-w-0">
-              <p className="text-[24px] font-bold leading-tight text-[#1B2A4E] tabular-nums xl:text-[28px]">
-                {totals.expenses.toLocaleString('en-GH')}
-              </p>
-              <p className="text-[13px] font-medium text-[#8A919A]">
-                Expenses (GHS)
-              </p>
-            </div>
-          </div>
-
-          <div className="gf-card gf-card-float gf-card-hover flex items-center gap-4 p-6">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-[#E8ECF5] text-[#1B2A4E]">
-              <Wallet className="h-6 w-6" />
-            </span>
-            <div className="h-10 w-px bg-[#E8ECF5]" />
-            <div className="min-w-0">
-              <p className="text-[24px] font-bold leading-tight text-[#1B2A4E] tabular-nums xl:text-[28px]">
-                {totals.net.toLocaleString('en-GH')}
-              </p>
-              <p className="text-[13px] font-medium text-[#8A919A]">
-                Net surplus (GHS)
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Pill tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {tabs.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 text-[13px] font-semibold transition-colors ${
-                active
-                  ? 'bg-[#1B2A4E] text-white'
-                  : 'bg-white text-[#5C636B] shadow-[0_4px_14px_rgba(27,42,78,0.05)] hover:bg-[#E8ECF5] hover:text-[#1B2A4E]'
-              }`}
-            >
-              <span>{tab.label}</span>
-              {typeof tab.count === 'number' && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                    active
-                      ? 'bg-[#A6CE39] text-[#1B2A4E]'
-                      : 'bg-[#F2F4F8] text-[#1B2A4E]'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Tab 1: Income */}
-      {activeTab === 'income' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={handleAddIncome}
-            className="gf-card space-y-4 p-6 lg:col-span-4"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-                Record income
-              </h3>
-              <StatusPill label="7 categories" variant="accent" />
-            </div>
-
-            <FormField label="Branch" id="inc-branch" required>
-              <select
-                id="inc-branch"
-                value={incBranch}
-                onChange={(e) => setIncBranch(e.target.value)}
-                className={inputBaseClasses}
-              >
-                {BRANCH_OPTIONS.map((b) => (
-                  <option key={b.id} value={b.name}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField label="Income category" id="inc-cat" required>
-              <select
-                id="inc-cat"
-                value={incCategory}
-                onChange={(e) => setIncCategory(e.target.value)}
-                className={inputBaseClasses}
-              >
-                {INCOME_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <div className="space-y-2">
-              <span className="block text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#2B4373]">
-                Payment method
-              </span>
-              <GfSegmented
-                options={PAYMENT_METHODS}
-                value={incMethod}
-                onChange={setIncMethod}
-                columns={4}
-                size="sm"
-              />
-            </div>
-
-            <FormField label="Amount" id="inc-amount" required prefix="₵">
-              <input
-                id="inc-amount"
-                type="number"
-                min="1"
-                step="0.01"
-                required
-                placeholder="1250.00"
-                value={incAmount}
-                onChange={(e) => setIncAmount(e.target.value)}
-                className={`${inputBaseClasses} tabular-nums`}
-              />
-            </FormField>
-
-            <GfToggle
-              checked={incAnonymous}
-              onChange={setIncAnonymous}
-              label="Anonymous giver"
-              description="Keep identity hidden on receipt"
-            />
-
-            {!incAnonymous && (
-              <FormField label="Member / source (optional)" id="inc-member">
-                <input
-                  id="inc-member"
-                  type="text"
-                  placeholder="e.g. Kofi Mensah"
-                  value={incMember}
-                  onChange={(e) => setIncMember(e.target.value)}
-                  className={inputBaseClasses}
-                />
-              </FormField>
-            )}
-
-            <FormField label="Reference (optional)" id="inc-ref">
-              <input
-                id="inc-ref"
-                type="text"
-                placeholder="e.g. MTN-8841209"
-                value={incRef}
-                onChange={(e) => setIncRef(e.target.value)}
-                className={inputBaseClasses}
-              />
-            </FormField>
-
-            <button
-              type="submit"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#A6CE39] px-5 text-[13px] font-bold text-[#1B2A4E] transition-colors hover:bg-[#97be2f]"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2.5} />
-              Add income entry
-            </button>
-          </form>
-
-          <section className="gf-card p-6 lg:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-              <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-                Income ledger
-              </h3>
-              <span className="text-[13px] font-medium text-[#8A919A] tabular-nums">
-                Total {formatGhs(totals.income)}
-              </span>
-            </div>
-
-            {/* Desktop table */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-left text-[13px]">
-                <thead>
-                  <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
-                    <th className="pb-3 pr-3 font-semibold">#</th>
-                    <th className="pb-3 pr-3 font-semibold">Category</th>
-                    <th className="pb-3 pr-3 font-semibold">Branch</th>
-                    <th className="pb-3 pr-3 font-semibold">Method</th>
-                    <th className="pb-3 pr-3 font-semibold">Reference</th>
-                    <th className="pb-3 text-right font-semibold">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#D6DCE8]">
-                  {incomeRows.map((row, idx) => (
-                    <tr key={row.id} className="hover:bg-[#F8F9FC]">
-                      <td className="py-3.5 pr-3 text-[#8A919A] tabular-nums">
-                        {String(idx + 1).padStart(2, '0')}
-                      </td>
-                      <td className="py-3.5 pr-3">
-                        <p className="font-semibold text-[#1B2A4E]">
-                          {row.category}
-                        </p>
-                        <p className="text-xs text-[#8A919A]">
-                          {row.giver} · {row.date}
-                        </p>
-                      </td>
-                      <td className="py-3.5 pr-3 text-[#363F48]">
-                        {row.branch}
-                      </td>
-                      <td className="py-3.5 pr-3">
-                        <StatusPill label={row.method} variant="info" />
-                      </td>
-                      <td className="py-3.5 pr-3 font-mono text-xs text-[#5C636B]">
-                        {row.reference}
-                      </td>
-                      <td className="py-3.5 text-right font-bold text-[#1B2A4E] tabular-nums">
-                        {formatGhs(row.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile cards */}
-            <div className="space-y-3 md:hidden">
-              {incomeRows.map((row) => (
-                <div
-                  key={row.id}
-                  className="rounded-[14px] bg-[#F2F4F8] p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-[#1B2A4E]">
-                        {row.category}
-                      </p>
-                      <p className="text-xs text-[#8A919A]">
-                        {row.branch} · {row.giver}
-                      </p>
-                    </div>
-                    <StatusPill label={row.method} variant="info" />
-                  </div>
-                  <div className="mt-3 flex items-center justify-between text-[13px]">
-                    <span className="font-mono text-xs text-[#5C636B]">
-                      {row.reference}
-                    </span>
-                    <span className="font-bold text-[#1B2A4E] tabular-nums">
-                      {formatGhs(row.amount)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+    <div className="pb-10">
+      {offline && (
+        <div role="status" className="mb-4 flex items-center gap-2 rounded-2xl bg-[#F0A23B]/15 px-4 py-3 text-[13px] font-semibold text-[#8A5A12]">
+          <WifiOff className="h-4 w-4" />
+          You are offline. Entries will sync when you reconnect.
         </div>
       )}
+      <FinanceHeroCard
+        title="Finance"
+        chip={isChurch ? 'December 2026' : weekLabel(CURRENT_WEEK)}
+        subtitle={
+          isChurch
+            ? 'Read-only consolidation of HQ Central and all 9 branch ledgers. Transfers between them are excluded.'
+            : `${levelName(view)} ledger${access.summaryOnly ? ' · summary totals' : ''}`
+        }
+        tooltip="Every entry belongs to one ledger. HQ Central and Ahodwo (Main) are separate ledgers."
+        actions={actions}
+        toolbar={access.views.length > 1 ? <LevelSwitcher views={access.views} value={view} onChange={setView} /> : <LedgerChip v={view} />}
+        overlapBelow
+      />
 
-      {/* Tab 2: Expenses */}
-      {activeTab === 'expenses' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={handleAddExpense}
-            className="gf-card space-y-4 p-6 lg:col-span-4"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-                Record expense
-              </h3>
-              <StatusPill label="14 categories" variant="info" />
-            </div>
-
-            <FormField label="Branch" id="exp-branch" required>
-              <select
-                id="exp-branch"
-                value={expBranch}
-                onChange={(e) => setExpBranch(e.target.value)}
-                className={inputBaseClasses}
-              >
-                {BRANCH_OPTIONS.map((b) => (
-                  <option key={b.id} value={b.name}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField label="Expense category" id="exp-cat" required>
-              <select
-                id="exp-cat"
-                value={expCategory}
-                onChange={(e) => setExpCategory(e.target.value)}
-                className={inputBaseClasses}
-              >
-                {EXPENSE_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField label="Payee" id="exp-payee" required>
-              <input
-                id="exp-payee"
-                type="text"
-                required
-                placeholder="e.g. Kumasi Audio Systems"
-                value={expPayee}
-                onChange={(e) => setExpPayee(e.target.value)}
-                className={inputBaseClasses}
-              />
-            </FormField>
-
-            <div className="space-y-2">
-              <span className="block text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#2B4373]">
-                Payment method
-              </span>
-              <GfSegmented
-                options={PAYMENT_METHODS}
-                value={expMethod}
-                onChange={setExpMethod}
-                columns={4}
-                size="sm"
-              />
-            </div>
-
-            <FormField label="Amount" id="exp-amount" required prefix="₵">
-              <input
-                id="exp-amount"
-                type="number"
-                min="1"
-                step="0.01"
-                required
-                placeholder="950.00"
-                value={expAmount}
-                onChange={(e) => setExpAmount(e.target.value)}
-                className={`${inputBaseClasses} tabular-nums`}
-              />
-            </FormField>
-
-            <FormField label="Voucher / reference" id="exp-ref">
-              <input
-                id="exp-ref"
-                type="text"
-                placeholder="e.g. VCH-2291"
-                value={expRef}
-                onChange={(e) => setExpRef(e.target.value)}
-                className={inputBaseClasses}
-              />
-            </FormField>
-
-            <button
-              type="submit"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#A6CE39] px-5 text-[13px] font-bold text-[#1B2A4E] transition-colors hover:bg-[#97be2f]"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2.5} />
-              Add expense entry
-            </button>
-          </form>
-
-          <section className="gf-card p-6 lg:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-              <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-                Expense ledger
-              </h3>
-              <span className="text-[13px] font-medium text-[#8A919A] tabular-nums">
-                Total {formatGhs(totals.expenses)}
-              </span>
-            </div>
-
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-left text-[13px]">
-                <thead>
-                  <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
-                    <th className="pb-3 pr-3 font-semibold">#</th>
-                    <th className="pb-3 pr-3 font-semibold">Category</th>
-                    <th className="pb-3 pr-3 font-semibold">Payee</th>
-                    <th className="pb-3 pr-3 font-semibold">Method</th>
-                    <th className="pb-3 pr-3 font-semibold">Ref</th>
-                    <th className="pb-3 text-right font-semibold">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#D6DCE8]">
-                  {expenseRows.map((row, idx) => (
-                    <tr key={row.id} className="hover:bg-[#F8F9FC]">
-                      <td className="py-3.5 pr-3 text-[#8A919A] tabular-nums">
-                        {String(idx + 1).padStart(2, '0')}
-                      </td>
-                      <td className="py-3.5 pr-3">
-                        <p className="font-semibold text-[#1B2A4E]">
-                          {row.category}
-                        </p>
-                        <p className="text-xs text-[#8A919A]">
-                          {row.branch} · {row.date}
-                        </p>
-                      </td>
-                      <td className="py-3.5 pr-3 text-[#363F48]">{row.payee}</td>
-                      <td className="py-3.5 pr-3">
-                        <StatusPill label={row.method} variant="neutral" />
-                      </td>
-                      <td className="py-3.5 pr-3 font-mono text-xs text-[#5C636B]">
-                        {row.reference}
-                      </td>
-                      <td className="py-3.5 text-right font-bold text-[#1B2A4E] tabular-nums">
-                        {formatGhs(row.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="space-y-3 md:hidden">
-              {expenseRows.map((row) => (
-                <div
-                  key={row.id}
-                  className="rounded-[14px] bg-[#F2F4F8] p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-[#1B2A4E]">
-                        {row.category}
-                      </p>
-                      <p className="text-xs text-[#8A919A]">
-                        {row.payee} · {row.branch}
-                      </p>
-                    </div>
-                    <StatusPill label={row.method} variant="neutral" />
-                  </div>
-                  <div className="mt-3 flex items-center justify-between text-[13px]">
-                    <span className="font-mono text-xs text-[#5C636B]">
-                      {row.reference}
-                    </span>
-                    <span className="font-bold text-[#1B2A4E] tabular-nums">
-                      {formatGhs(row.amount)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+      {loading ? (
+        <div className="relative z-10 -mt-12 px-1 sm:px-4">
+          <LoadingCards count={3} />
         </div>
+      ) : isChurch ? (
+        <ChurchWideView statusOnly={access.statusOnly} entries={entries} reports={reports} transfers={transfers} reversalsPending={reversals.filter((r) => r.status === 'Pending').length} />
+      ) : (
+        <LedgerView
+          ledgerId={view}
+          summaryOnly={access.summaryOnly}
+          entries={entries}
+          reports={reports}
+          transfers={transfers}
+          reversalsPending={reversals.filter((r) => r.status === 'Pending' && r.ledgerId === view).length}
+          unsignedSheets={sheets.filter((s) => s.ledgerId === view && s.status !== 'Posted').length}
+          ownLedger={access.recordLedger === view}
+          approver={roleId === 'church-treasurer'}
+        />
       )}
 
-      {/* Tab 3: Weekly report */}
-      {activeTab === 'weekly' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="gf-card space-y-4 p-6 lg:col-span-5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#F1F8E0] text-[#1B2A4E]">
-                <FileSpreadsheet className="h-5 w-5" />
-              </span>
-              <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-                Income by category
-              </h3>
-            </div>
-            <div className="space-y-3">
-              {incomeByCategory.map((item) => {
-                const pct =
-                  totals.income > 0
-                    ? Math.round((item.total / totals.income) * 100)
-                    : 0;
-                return (
-                  <div
-                    key={item.category}
-                    className="rounded-[14px] bg-[#F2F4F8] p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-[13px]">
-                      <span className="font-semibold text-[#1B2A4E]">
-                        {item.category}
-                      </span>
-                      <span className="font-bold text-[#1B2A4E] tabular-nums">
-                        {formatGhs(item.total)}
-                      </span>
-                    </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E6EE]">
-                      <div
-                        className="h-full rounded-full bg-[#A6CE39]"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="gf-card space-y-4 p-6 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-                Branch weekly submissions
-              </h3>
-              <span className="text-[13px] font-medium text-[#8A919A]">
-                Draft → Submitted → Approved
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {weeklyReports.map((rep) => (
-                <div
-                  key={rep.id}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-[#F2F4F8] p-4"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <p className="font-semibold text-[#1B2A4E]">
-                        {rep.branch}
-                      </p>
-                      <StatusPill
-                        label={rep.status}
-                        variant={reportStatusVariant(rep.status)}
-                      />
-                    </div>
-                    <p className="mt-1 text-xs text-[#8A919A] tabular-nums">
-                      {rep.week} · Net {formatGhs(rep.income - rep.expenses)}
-                    </p>
-                  </div>
-
-                  {rep.status !== 'Approved' ? (
-                    <button
-                      type="button"
-                      onClick={() => handleAdvanceReport(rep.id)}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-xs font-bold transition-colors ${
-                        rep.status === 'Draft'
-                          ? 'bg-[#1B2A4E] text-white hover:bg-[#2B4373]'
-                          : 'bg-[#A6CE39] text-[#1B2A4E] hover:bg-[#97be2f]'
-                      }`}
-                    >
-                      {rep.status === 'Draft' ? (
-                        <>
-                          <Send className="h-3.5 w-3.5" />
-                          Submit
-                        </>
-                      ) : (
-                        <>
-                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                          Approve
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3BA776]">
-                      <CheckCircle2 className="h-4 w-4" />
-                      Closed
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      )}
-
-      {/* Tab 4: Reconciliation */}
-      {activeTab === 'reconciliation' && (
-        <section className="gf-card p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#E8ECF5] text-[#1B2A4E]">
-                <GitCompare className="h-5 w-5" />
-              </span>
-              <div>
-                <h3 className="text-[16px] font-semibold text-[#1B2A4E]">
-                  Statement reconciliation
-                </h3>
-                <p className="text-xs text-[#8A919A]">
-                  MoMo, POS, and Bank statement lines
-                </p>
-              </div>
-            </div>
-            <StatusPill
-              label={`${unmatchedCount} unmatched`}
-              variant={unmatchedCount > 0 ? 'warning' : 'active'}
-            />
-          </div>
-
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-[#D6DCE8] text-[#8A919A]">
-                  <th className="pb-3 pr-3 font-semibold">#</th>
-                  <th className="pb-3 pr-3 font-semibold">Statement line</th>
-                  <th className="pb-3 pr-3 font-semibold">Channel</th>
-                  <th className="pb-3 pr-3 font-semibold">Reference</th>
-                  <th className="pb-3 pr-3 font-semibold">Status</th>
-                  <th className="pb-3 pr-3 text-right font-semibold">Amount</th>
-                  <th className="pb-3 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#D6DCE8]">
-                {reconRows.map((line, idx) => (
-                  <tr key={line.id} className="hover:bg-[#F8F9FC]">
-                    <td className="py-3.5 pr-3 text-[#8A919A] tabular-nums">
-                      {String(idx + 1).padStart(2, '0')}
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <p className="font-semibold text-[#1B2A4E]">
-                        {line.description}
-                      </p>
-                      <p className="text-xs text-[#8A919A]">
-                        {line.matchedLedger || line.date}
-                      </p>
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <StatusPill label={line.source} variant="info" />
-                    </td>
-                    <td className="py-3.5 pr-3 font-mono text-xs text-[#5C636B]">
-                      {line.reference}
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <StatusPill
-                        label={line.status}
-                        variant={line.status === 'Matched' ? 'active' : 'warning'}
-                      />
-                    </td>
-                    <td className="py-3.5 pr-3 text-right font-bold text-[#1B2A4E] tabular-nums">
-                      {formatGhs(line.amount)}
-                    </td>
-                    <td className="py-3.5 text-right">
-                      {line.status === 'Unmatched' ? (
-                        <button
-                          type="button"
-                          onClick={() => handleMatchLine(line.id)}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[#A6CE39] px-4 text-xs font-bold text-[#1B2A4E] hover:bg-[#97be2f]"
-                        >
-                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                          Match
-                        </button>
-                      ) : (
-                        <span className="text-xs font-semibold text-[#3BA776]">
-                          Verified
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="space-y-3 md:hidden">
-            {reconRows.map((line) => (
-              <div key={line.id} className="rounded-[14px] bg-[#F2F4F8] p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-[#1B2A4E]">
-                      {line.description}
-                    </p>
-                    <p className="text-xs text-[#8A919A]">
-                      {line.source} · {line.reference}
-                    </p>
-                  </div>
-                  <StatusPill
-                    label={line.status}
-                    variant={line.status === 'Matched' ? 'active' : 'warning'}
-                  />
-                </div>
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="font-bold text-[#1B2A4E] tabular-nums">
-                    {formatGhs(line.amount)}
-                  </span>
-                  {line.status === 'Unmatched' && (
-                    <button
-                      type="button"
-                      onClick={() => handleMatchLine(line.id)}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#A6CE39] px-4 text-xs font-bold text-[#1B2A4E]"
-                    >
-                      <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                      Match
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <FinanceToast message={toast} />
     </div>
+  );
+}
+
+/* =============================== ledger view =============================== */
+
+function LedgerView({
+  ledgerId,
+  summaryOnly,
+  entries,
+  reports,
+  transfers,
+  reversalsPending,
+  unsignedSheets,
+  ownLedger,
+  approver,
+}: {
+  ledgerId: LedgerId;
+  summaryOnly: boolean;
+  entries: FinanceEntry[];
+  reports: WeeklyReport[];
+  transfers: Transfer[];
+  reversalsPending: number;
+  unsignedSheets: number;
+  ownLedger: boolean;
+  approver: boolean;
+}) {
+  const hq = ledgerId === 'hq';
+  const navigate = useNavigate();
+  const unreconciled = useUnreconciled(ledgerId);
+  const mine = useMemo(() => entries.filter((e) => e.ledgerId === ledgerId), [entries, ledgerId]);
+  const live = useMemo(() => mine.filter(posted), [mine]);
+
+  const thisWeek = live.filter((e) => weekOf(e.date) === CURRENT_WEEK);
+  const lastWeekToDate = live.filter((e) => weekOf(e.date) === CURRENT_WEEK - 1 && dayOfWeek(e.date) <= TODAY_DOW);
+  const month = live.filter((e) => inMonth(e, MONTH));
+  const prevMonthToDate = live.filter((e) => inMonth(e, PREV_MONTH, DAY_OF_MONTH));
+  const weekVs = 'vs same days last week';
+
+  const missingReceipts = mine.filter((e) => e.type === 'Expense' && !e.attachment && e.status !== 'Reversed');
+  const report = activeReport(reports, ledgerId);
+  const late = daysLate(report);
+
+  return (
+    <>
+      <KpiRow>
+        <KpiTile float icon={<ArrowDownRight className="h-5 w-5" />} value={fmtGhs(income(thisWeek))} label="Income this week" trend={<TrendChip now={income(thisWeek)} prev={income(lastWeekToDate)} label={weekVs} />} />
+        <KpiTile float icon={<ArrowUpRight className="h-5 w-5" />} value={fmtGhs(expenses(thisWeek))} label="Expenses this week" trend={<TrendChip invert now={expenses(thisWeek)} prev={expenses(lastWeekToDate)} label={weekVs} />} />
+        <KpiTile
+          float
+          icon={<Scale className="h-5 w-5" />}
+          value={fmtGhs(income(thisWeek) - expenses(thisWeek))}
+          label="Net this week"
+          trend={<TrendChip now={income(thisWeek) - expenses(thisWeek)} prev={income(lastWeekToDate) - expenses(lastWeekToDate)} label={weekVs} />}
+        />
+        <KpiTile float icon={<TrendingUp className="h-5 w-5" />} value={fmtGhs(income(month))} label="Income this month" trend={<TrendChip now={income(month)} prev={income(prevMonthToDate)} label={`vs 1 to ${DAY_OF_MONTH} Nov`} />} />
+      </KpiRow>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <FinCard
+          className="xl:col-span-7"
+          title={`Weekly report status · Week ${report.week}`}
+          action={
+            late > 0 ? (
+              <span className="rounded-full bg-[#E5534B]/12 px-2.5 py-1 text-[11.5px] font-bold text-[#B03A33]">Late {late} {late === 1 ? 'day' : 'days'}</span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F0A23B]/15 px-2.5 py-1 text-[11.5px] font-bold text-[#8A5A12]">
+                <CalendarDays className="h-3.5 w-3.5" />
+                Due {dueLabel(report.week)}
+              </span>
+            )
+          }
+          tooltip={hq ? 'HQ Central: HQ Finance Officer prepares, Church Treasurer submits, General Overseer approves.' : 'Branch Treasurer submits, Head of Admin checks, Church Treasurer approves. Submitting locks the week.'}
+        >
+          <ReportStepper stepIndex={STEP_INDEX[report.status]} hq={hq} returned={report.status === 'Returned'} />
+          {report.comment && (
+            <p className="mt-4 rounded-xl bg-[#F0A23B]/12 px-3.5 py-2.5 text-[12.5px] text-[#8A5A12]">
+              <span className="font-bold">Returned by {report.checkedBy}:</span> {report.comment}
+            </p>
+          )}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[12.5px] text-[#5C636B]">
+              {report.submittedBy ? `Submitted by ${report.submittedBy}${report.submittedAt ? ` · ${fmtDate(report.submittedAt.slice(0, 10))}` : ''}` : `${weekLabel(report.week)} · not submitted`}
+            </p>
+            <ReportAction report={report} />
+          </div>
+          <PreviousReports reports={reports} ledgerId={ledgerId} before={report.week} />
+        </FinCard>
+
+        {hq ? (
+          <RemittancesReceivedCard transfers={transfers} className="xl:col-span-5" />
+        ) : (
+          <RemittancesCard ledgerId={ledgerId} entries={live} transfers={transfers} className="xl:col-span-5" />
+        )}
+      </div>
+
+      <SectionTitle>Income · December</SectionTitle>
+      <div className="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <FinCard className="xl:col-span-7" title="Income by category">
+          <CategoryBars list={month} />
+        </FinCard>
+        <FinCard className="xl:col-span-5" title="Income by method">
+          <MethodDonut list={month} />
+        </FinCard>
+        <FinCard className="xl:col-span-12" title="Income vs expenses" action={<span className="text-[12px] font-semibold text-[#5C636B]">Last 12 weeks</span>}>
+          <WeeklyChart list={live} />
+        </FinCard>
+      </div>
+
+      {hq && (
+        <>
+          <SectionTitle>Transfers</SectionTitle>
+          <div className="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <DisbursementsCard transfers={transfers} className="xl:col-span-12" />
+          </div>
+        </>
+      )}
+
+      <SectionTitle>Activity</SectionTitle>
+      <div className="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <FinCard className="xl:col-span-8" title="Recent entries" action={<CardLink onClick={() => navigate('/finance/income')}>See all</CardLink>}>
+          {summaryOnly ? (
+            <div className="flex flex-col items-center gap-2 py-8 text-center">
+              <Lock className="h-6 w-6 text-[#8A919A]" />
+              <p className="text-[13px] font-semibold text-[#5C636B]">Entries are visible to Treasury only. Your view shows totals.</p>
+            </div>
+          ) : (
+            <RecentEntries list={mine.slice(0, 8)} />
+          )}
+        </FinCard>
+        <FinCard className="xl:col-span-4" title="Needs attention">
+          {summaryOnly ? (
+            <Restricted label="Treasury only" />
+          ) : (
+            <ul className="divide-y divide-[#EEF1F6]">
+              {!hq && <AttentionItem icon={<ClipboardList className="h-4 w-4" />} label="Unsigned collection sheets" count={unsignedSheets} onClick={() => navigate('/finance/collections')} />}
+              <AttentionItem icon={<FileWarning className="h-4 w-4" />} label="Expenses missing receipts" count={missingReceipts.length} onClick={() => navigate('/finance/expenses?missing=1')} />
+              <AttentionItem icon={<RotateCcw className="h-4 w-4" />} label="Reversal requests waiting" count={reversalsPending} />
+              <AttentionItem icon={<Scale className="h-4 w-4" />} label="Accounts to reconcile" count={unreconciled.length} onClick={() => navigate('/finance/reconcile')} />
+            </ul>
+          )}
+        </FinCard>
+      </div>
+    </>
+  );
+}
+
+function PreviousReports({ reports, ledgerId, before }: { reports: WeeklyReport[]; ledgerId: LedgerId; before: number }) {
+  const prev = reports.filter((r) => r.ledgerId === ledgerId && r.week < before).sort((a, b) => b.week - a.week).slice(0, 3);
+  if (prev.length === 0) return null;
+  return (
+    <ul className="mt-5 divide-y divide-[#EEF1F6] border-t border-[#EEF1F6]">
+      {prev.map((r) => (
+        <li key={r.week} className="flex items-center justify-between gap-3 py-2.5 text-[12.5px]">
+          <span className="font-semibold text-[#363F48]">{weekLabel(r.week)}</span>
+          <span className="inline-flex items-center gap-1.5 text-[#5C636B]">
+            {DONE.includes(r.status) ? <Lock className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
+            {statusText(r)}
+            {r.approvedBy && ` · ${r.approvedBy}`}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ReportAction({ report }: { report: WeeklyReport }) {
+  const navigate = useNavigate();
+  const move = reportMove(report, useAuthRole().roleId);
+  return (
+    <button
+      type="button"
+      onClick={() => navigate(`/finance/reports/${report.ledgerId}/${report.week}`)}
+      className={`inline-flex h-11 items-center gap-2 rounded-full px-5 text-[13px] font-bold ${move ? 'bg-[#A6CE39] text-[#1B2A4E] hover:bg-[#96BC2F]' : 'border border-[#DDE0E6] bg-white text-[#1B2A4E] hover:bg-[#F7F8FB]'}`}
+    >
+      {move ? <SendHorizontal className="h-4 w-4" /> : <FileBarChart className="h-4 w-4" />}
+      {move ? move.label : 'View report'}
+    </button>
+  );
+}
+
+function AttentionItem({ icon, label, count = 0, phase = false, onClick }: { icon: ReactNode; label: string; count?: number; phase?: boolean; onClick?: () => void }) {
+  const Row = onClick && count > 0 ? 'button' : 'div';
+  return (
+    <li>
+      <Row type={Row === 'button' ? 'button' : undefined} onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
+      <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${count > 0 ? 'bg-[#F0A23B]/15 text-[#8A5A12]' : 'bg-[#EEF1F6] text-[#5C636B]'}`}>{icon}</span>
+      <span className="flex-1 text-[13px] font-semibold text-[#363F48]">{label}</span>
+      {phase ? <PhaseChip phase={2} /> : <span className={`text-[14px] font-bold tabular-nums ${count > 0 ? 'text-[#1B2A4E]' : 'text-[#8A919A]'}`} data-no-count>{count}</span>}
+      </Row>
+    </li>
+  );
+}
+
+/* ---------------- remittances ---------------- */
+
+function FlagPill({ t }: { t: Transfer }) {
+  const f = transferFlag(t);
+  const map = {
+    ok: ['Confirmed', 'bg-[#3BA776]/12 text-[#246E4C]'],
+    pending: ['Awaiting confirmation', 'bg-[#F0A23B]/15 text-[#8A5A12]'],
+    mismatch: ['Amount mismatch', 'bg-[#E5534B]/12 text-[#B03A33]'],
+    overdue: ['Not confirmed in 7 days', 'bg-[#E5534B]/12 text-[#B03A33]'],
+  } as const;
+  const [label, cls] = map[f];
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${cls}`}>
+      {(f === 'mismatch' || f === 'overdue') && <AlertTriangle className="h-3 w-3" />}
+      {label}
+    </span>
+  );
+}
+
+function RemittancesCard({ ledgerId, entries, transfers, className }: { ledgerId: LedgerId; entries: FinanceEntry[]; transfers: Transfer[]; className?: string }) {
+  const sent = transfers.filter((t) => t.type === 'Remittance' && t.from === ledgerId).sort((a, b) => b.period.localeCompare(a.period))[0];
+  const received = transfers.filter((t) => t.to === ledgerId);
+  const decTithes = sum(entries.filter((e) => e.type === 'Income' && e.category === 'Tithes' && inMonth(e, MONTH)));
+  const row = (label: string, value: ReactNode) => (
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <span className="text-[13px] text-[#5C636B]">{label}</span>
+      <span className="text-right text-[13.5px] font-bold text-[#1B2A4E] tabular-nums">{value}</span>
+    </div>
+  );
+  return (
+    <FinCard
+      className={className}
+      title="Remittances to HQ"
+      tooltip={`Basis: ${REMITTANCE_BASIS.label}. To be confirmed by the church.`}
+      action={<span className="rounded-full bg-[#ECEEF2] px-2 py-0.5 text-[10.5px] font-bold text-[#5C636B]">Basis to confirm</span>}
+    >
+      {sent ? (
+        <div className="divide-y divide-[#EEF1F6]">
+          {row(`Due for ${monthLabel(sent.period)}`, fmtGhs(expectedRemittance(ledgerId, sent.period, entries)))}
+          {row('Sent', <span>{fmtGhs(sent.amount)} <span className="block text-[11px] font-medium text-[#8A919A]">{fmtDate(sent.sentAt.slice(0, 10))} · {sent.reference}</span></span>)}
+          {row('Confirmed by HQ', sent.confirmedAmount !== undefined ? fmtGhs(sent.confirmedAmount) : '—')}
+          <div className="flex justify-end pt-2.5"><FlagPill t={sent} /></div>
+        </div>
+      ) : (
+        <p className="text-[13px] text-[#5C636B]">No remittance recorded yet.</p>
+      )}
+      <div className="mt-3 rounded-xl bg-[#F7F8FB] px-3.5 py-3 text-[12.5px] text-[#5C636B]">
+        <span className="font-bold text-[#1B2A4E]">December estimate: {fmtGhs(Math.round(decTithes * REMITTANCE_BASIS.rate))}</span> · due 5 Jan
+      </div>
+      {received.map((t) => (
+        <div key={t.id} className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#DDE0E6] px-3.5 py-2.5">
+          <span className="text-[12.5px] text-[#363F48]">
+            <span className="font-bold text-[#1B2A4E]">From HQ:</span> {t.type} · {fmtGhs(t.amount)}
+          </span>
+          <FlagPill t={t} />
+        </div>
+      ))}
+    </FinCard>
+  );
+}
+
+function RemittancesReceivedCard({ transfers, className }: { transfers: Transfer[]; className?: string }) {
+  const rem = transfers.filter((t) => t.type === 'Remittance' && t.to === 'hq' && t.period === '2026-11');
+  const confirmed = rem.filter((t) => t.status === 'Confirmed').reduce((a, t) => a + (t.confirmedAmount ?? 0), 0);
+  return (
+    <FinCard className={className} title="Remittances received · Nov" action={<span className="text-[12.5px] font-bold text-[#1B2A4E] tabular-nums">{fmtGhs(confirmed)}</span>}>
+      <ul className="divide-y divide-[#EEF1F6]">
+        {rem.map((t) => (
+          <li key={t.id} className="flex items-center gap-3 py-2.5">
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[#1B2A4E]">{ledgerName(t.from)}</span>
+            <span className="text-[13px] font-bold text-[#363F48] tabular-nums">{fmtGhs(t.confirmedAmount ?? t.amount)}</span>
+            <FlagPill t={t} />
+          </li>
+        ))}
+      </ul>
+    </FinCard>
+  );
+}
+
+function DisbursementsCard({ transfers, className }: { transfers: Transfer[]; className?: string }) {
+  const out = transfers.filter((t) => t.from === 'hq');
+  return (
+    <FinCard className={className} title="Disbursements to branches">
+      {out.length === 0 ? (
+        <p className="text-[13px] text-[#5C636B]">No disbursements this month.</p>
+      ) : (
+        <div className="relative overflow-x-auto">
+          <table className="w-full min-w-[560px] text-[13px]">
+            <thead>
+              <tr className="bg-[#F7F8FB] text-left text-[12px] font-bold text-[#5C636B]">
+                <th className="px-3 py-2.5">Branch</th>
+                <th className="px-3 py-2.5">Type</th>
+                <th className="px-3 py-2.5">Sent</th>
+                <th className="px-3 py-2.5 text-right">Amount</th>
+                <th className="px-3 py-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {out.map((t) => (
+                <tr key={t.id} className="h-14 border-t border-[#EEF1F6]">
+                  <td className="px-3 font-semibold text-[#1B2A4E]">{ledgerName(t.to)}</td>
+                  <td className="px-3 text-[#363F48]">{t.type}</td>
+                  <td className="px-3 text-[#363F48]">{fmtDate(t.sentAt.slice(0, 10))}</td>
+                  <td className="px-3 text-right font-bold text-[#1B2A4E] tabular-nums">{fmtGhs(t.amount)}</td>
+                  <td className="px-3"><FlagPill t={t} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </FinCard>
+  );
+}
+
+/* ---------------- charts ---------------- */
+
+function CategoryBars({ list }: { list: FinanceEntry[] }) {
+  const inc = list.filter((e) => e.type === 'Income');
+  const total = sum(inc);
+  const rows = INCOME_CATEGORIES.map((c) => ({ c, v: sum(inc.filter((e) => e.category === c)) })).sort((a, b) => b.v - a.v);
+  const max = Math.max(1, ...rows.map((r) => r.v));
+  return (
+    <ul className="space-y-3">
+      {rows.map((r) => (
+        <li key={r.c}>
+          <div className="mb-1 flex items-baseline justify-between gap-3 text-[12.5px]">
+            <span className="truncate font-semibold text-[#363F48]">{r.c}</span>
+            <span className="shrink-0 font-bold text-[#1B2A4E] tabular-nums">
+              {fmtGhs(r.v)} <span className="ml-1 font-semibold text-[#8A919A]">{total ? Math.round((r.v / total) * 100) : 0}%</span>
+            </span>
+          </div>
+          <div className="h-2.5 rounded-full bg-[#EEF1F6]">
+            <div className="h-full rounded-full bg-[#2B4373]" style={{ width: `${(r.v / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MethodDonut({ list }: { list: FinanceEntry[] }) {
+  const inc = list.filter((e) => e.type === 'Income');
+  const total = sum(inc);
+  const data = METHODS.map((m) => ({ name: m, value: sum(inc.filter((e) => e.method === m)) }));
+  return (
+    <div className="flex flex-col items-center gap-4 sm:flex-row xl:flex-col 2xl:flex-row">
+      <div className="relative h-[180px] w-[180px] shrink-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={data} dataKey="value" innerRadius={58} outerRadius={84} paddingAngle={2} stroke="none" isAnimationActive={false}>
+              {data.map((d) => (
+                <Cell key={d.name} fill={METHOD_COLORS[d.name]} />
+              ))}
+            </Pie>
+            <Tooltip formatter={(v) => fmtGhs(Number(v))} />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[11px] font-semibold text-[#5C636B]">Total</span>
+          <span className="text-[13px] font-bold text-[#1B2A4E] tabular-nums" data-no-count>{fmtGhsShort(total)}</span>
+        </div>
+      </div>
+      <ul className="w-full space-y-2">
+        {data.map((d) => (
+          <li key={d.name} className="flex items-center gap-2 text-[12.5px]">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: METHOD_COLORS[d.name] }} />
+            <span className="flex-1 font-semibold text-[#363F48]">{d.name}</span>
+            <span className="font-bold text-[#1B2A4E] tabular-nums">{total ? Math.round((d.value / total) * 100) : 0}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function WeeklyChart({ list }: { list: FinanceEntry[] }) {
+  const data = Array.from({ length: 12 }, (_, i) => {
+    const w = CURRENT_WEEK - 11 + i;
+    const wk = list.filter((e) => weekOf(e.date) === w);
+    const inc = income(wk) / 100;
+    const exp = expenses(wk) / 100;
+    return { week: `W${w}`, Income: inc, Expenses: exp, Net: inc - exp };
+  });
+  return (
+    <div className="h-[260px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="#EEF1F6" />
+          <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#5C636B' }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fontSize: 11, fill: '#5C636B' }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => fmtGhsShort(Number(v) * 100).replace("GHS ", "")} />
+          <Tooltip formatter={(v) => fmtGhs(Number(v) * 100)} cursor={{ fill: '#F4F6FA' }} />
+          <Bar dataKey="Income" fill="#3BA776" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+          <Bar dataKey="Expenses" fill="#E5534B" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+          <Line dataKey="Net" stroke="#1B2A4E" strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />
+        </ComposedChart>
+      </ResponsiveContainer>
+      <p className="sr-only">Week {CURRENT_WEEK} is in progress.</p>
+    </div>
+  );
+}
+
+function RecentEntries({ list }: { list: FinanceEntry[] }) {
+  if (list.length === 0) return <p className="py-6 text-center text-[13px] text-[#5C636B]">No entries yet. Record the first one.</p>;
+  return (
+    <>
+    <ul className="space-y-2.5 sm:hidden" aria-label="Recent entries">
+      {list.map((e) => (
+        <li key={e.id} className="flex items-center gap-3 rounded-2xl border border-[#EEF1F6] px-3.5 py-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF1F6] text-[#2B4373]"><MethodIcon method={e.method} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] font-bold text-[#1B2A4E]">{e.category}</span>
+            <span className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#5C636B]">
+              {fmtDate(e.date)} · <EntryTypePill e={e} />
+              {e.type === 'Expense' && !e.attachment && <FileWarning className="h-3.5 w-3.5 text-[#E5534B]" aria-label="Missing receipt" />}
+            </span>
+          </span>
+          <span className={`text-[13.5px] font-bold whitespace-nowrap tabular-nums ${e.status === 'Pending approval' ? 'text-[#8A5A12]' : 'text-[#1B2A4E]'}`}>{fmtGhs(e.amount)}</span>
+        </li>
+      ))}
+    </ul>
+    <div className="relative -mx-6 hidden overflow-x-auto sm:block">
+      <table className="w-full min-w-[680px] text-[13px]">
+        <thead>
+          <tr className="bg-[#F7F8FB] text-left text-[12px] font-bold text-[#5C636B]">
+            <th className="px-6 py-2.5">Date</th>
+            <th className="px-3 py-2.5">Type</th>
+            <th className="px-3 py-2.5">Category</th>
+            <th className="px-3 py-2.5">Method</th>
+            <th className="px-3 py-2.5 text-right">Amount</th>
+            <th className="px-3 py-2.5">Recorded by</th>
+            <th className="px-6 py-2.5"><span className="sr-only">Attachment</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((e) => (
+            <tr key={e.id} className="h-14 border-t border-[#EEF1F6]">
+              <td className="px-6 whitespace-nowrap text-[#363F48]">{fmtDate(e.date)}</td>
+              <td className="px-3">
+                <EntryTypePill e={e} />
+                {e.status === 'Pending approval' && <span className="ml-1.5 rounded-full bg-[#F0A23B]/15 px-2 py-0.5 text-[11px] font-bold text-[#8A5A12]">Awaiting approval</span>}
+              </td>
+              <td className="max-w-[220px] truncate px-3 font-semibold text-[#1B2A4E]">{e.category}</td>
+              <td className="px-3 text-[#2B4373]"><MethodIcon method={e.method} /></td>
+              <td className="px-3 text-right font-bold whitespace-nowrap text-[#1B2A4E] tabular-nums">{fmtGhs(e.amount)}</td>
+              <td className="px-3 whitespace-nowrap text-[#5C636B]">{e.recordedBy}</td>
+              <td className="px-6">
+                {e.attachment ? (
+                  <Paperclip className="h-4 w-4 text-[#5C636B]" aria-label="Has attachment" />
+                ) : e.type === 'Expense' ? (
+                  <span title="Missing receipt"><FileWarning className="h-4 w-4 text-[#E5534B]" aria-label="Missing receipt" /></span>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    </>
+  );
+}
+
+/* =============================== church wide =============================== */
+
+function ChurchWideView({
+  statusOnly,
+  entries,
+  reports,
+  transfers,
+  reversalsPending,
+}: {
+  statusOnly: boolean;
+  entries: FinanceEntry[];
+  reports: WeeklyReport[];
+  transfers: Transfer[];
+  reversalsPending: number;
+}) {
+  const month = useMemo(() => entries.filter((e) => posted(e) && inMonth(e, MONTH)), [entries]);
+  const prev = useMemo(() => entries.filter((e) => posted(e) && inMonth(e, PREV_MONTH, DAY_OF_MONTH)), [entries]);
+  const week51 = BRANCH_LEDGERS.map((l) => reports.find((r) => r.ledgerId === l.id && r.week === REPORT_WEEK));
+  const onTime = week51.filter((r) => submissionOf(r) !== 'Late').length;
+  const monthVs = `vs 1 to ${DAY_OF_MONTH} Nov`;
+
+  return (
+    <>
+      <KpiRow>
+        {statusOnly ? (
+          <>
+            <KpiTile float icon={<CheckCircle2 className="h-5 w-5" />} value={`${onTime} of 9`} label={`Reports on time · Week ${REPORT_WEEK}`} />
+            <KpiTile float icon={<Clock className="h-5 w-5" />} value={String(week51.filter((r) => submissionOf(r) === 'Late').length)} label="Late reports" />
+            <KpiTile float icon={<RotateCcw className="h-5 w-5" />} value={String(week51.filter((r) => submissionOf(r) === 'Returned').length)} label="Returned for fixes" />
+            <KpiTile float icon={<Lock className="h-5 w-5" />} value="Restricted" label="Amounts: Treasury only" />
+          </>
+        ) : (
+          <>
+            <KpiTile float icon={<ArrowDownRight className="h-5 w-5" />} value={fmtGhs(income(month))} label="Total income, all locations" trend={<TrendChip now={income(month)} prev={income(prev)} label={monthVs} />} />
+            <KpiTile float icon={<ArrowUpRight className="h-5 w-5" />} value={fmtGhs(expenses(month))} label="Total expenses" trend={<TrendChip invert now={expenses(month)} prev={expenses(prev)} label={monthVs} />} />
+            <KpiTile float icon={<Scale className="h-5 w-5" />} value={fmtGhs(income(month) - expenses(month))} label="Net" trend={<TrendChip now={income(month) - expenses(month)} prev={income(prev) - expenses(prev)} label={monthVs} />} />
+            <KpiTile float icon={<CheckCircle2 className="h-5 w-5" />} value={`${onTime} of 9`} label={`Reports on time · Week ${REPORT_WEEK}`} />
+          </>
+        )}
+      </KpiRow>
+
+      <SectionTitle>Branch submissions · Week {REPORT_WEEK}</SectionTitle>
+      <SubmissionChips reports={reports} />
+      {!statusOnly && <MobileIncomeExpenses month={month} />}
+
+      <SectionTitle>Branch comparison · December</SectionTitle>
+      <div className="mt-4">
+        <BranchComparison statusOnly={statusOnly} month={month} reports={reports} transfers={transfers} />
+      </div>
+
+      {!statusOnly && (
+        <>
+          <SectionTitle>Locations and transfers</SectionTitle>
+          <div className="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <FinCard className="xl:col-span-12" title="Income by location" action={<span className="text-[12px] font-semibold text-[#5C636B]">December, by category</span>}>
+              <LocationStack month={month} />
+            </FinCard>
+            <TransfersCard transfers={transfers} className="xl:col-span-6" />
+            <ApprovalsCard reports={reports} entries={entries} reversalsPending={reversalsPending} className="xl:col-span-6" />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Phone-only summary for leadership: income against expenses, church-wide and per location. */
+function MobileIncomeExpenses({ month }: { month: FinanceEntry[] }) {
+  const rows = LEDGERS.map((l) => {
+    const mine = month.filter((e) => e.ledgerId === l.id);
+    return { l, i: income(mine), x: expenses(mine) };
+  });
+  const max = Math.max(...rows.map((r) => Math.max(r.i, r.x)), 1);
+  const ti = income(month);
+  const tx = expenses(month);
+  return (
+    <FinCard className="mt-4 sm:hidden" title="Income vs expenses" action={<span className="text-[12px] font-semibold text-[#5C636B]">December</span>}>
+      <div className="flex h-3 overflow-hidden rounded-full bg-[#EEF1F6]" aria-hidden="true">
+        <div className="bg-[#3BA776]" style={{ width: `${(ti / Math.max(ti + tx, 1)) * 100}%` }} />
+        <div className="bg-[#E5534B]" style={{ width: `${(tx / Math.max(ti + tx, 1)) * 100}%` }} />
+      </div>
+      <p className="mt-2 flex justify-between text-[12px] font-semibold">
+        <span className="text-[#246E4C]">In {fmtGhs(ti)}</span>
+        <span className="text-[#B03A33]">Out {fmtGhs(tx)}</span>
+      </p>
+      <ul className="mt-4 space-y-3">
+        {rows.map((r) => (
+          <li key={r.l.id}>
+            <div className="flex justify-between text-[12.5px]">
+              <span className="font-semibold text-[#1B2A4E]">{r.l.name}</span>
+              <span className={`font-bold tabular-nums ${r.i - r.x < 0 ? 'text-[#B03A33]' : 'text-[#246E4C]'}`}>{fmtGhsShort(r.i - r.x)}</span>
+            </div>
+            <div className="mt-1 space-y-0.5" aria-hidden="true">
+              <div className="h-1.5 rounded-full bg-[#3BA776]" style={{ width: `${(r.i / max) * 100}%` }} />
+              <div className="h-1.5 rounded-full bg-[#E5534B]" style={{ width: `${(r.x / max) * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </FinCard>
+  );
+}
+
+function SubmissionChips({ reports }: { reports: WeeklyReport[] }) {
+  return (
+    <ul className="mt-4 flex flex-wrap gap-2" aria-label="Branch submissions">
+      {BRANCH_LEDGERS.map((l) => {
+        const r = reports.find((x) => x.ledgerId === l.id && x.week === REPORT_WEEK);
+        const s = submissionOf(r);
+        const late = r ? daysLate(r) : 0;
+        return (
+          <li key={l.id} className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[12.5px] font-bold ${SUBMISSION_STYLE[s]}`} title={r?.comment}>
+            {s === 'Submitted' ? <CheckCircle2 className="h-3.5 w-3.5" /> : s === 'Late' ? <AlertTriangle className="h-3.5 w-3.5" /> : s === 'Returned' ? <RotateCcw className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
+            {l.name}
+            <span className="font-semibold opacity-80">{s === 'Late' ? `Late ${late}d` : s}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function BranchComparison({ statusOnly, month, reports, transfers }: { statusOnly: boolean; month: FinanceEntry[]; reports: WeeklyReport[]; transfers: Transfer[] }) {
+  const rows = LEDGERS.map((l) => {
+    const mine = month.filter((e) => e.ledgerId === l.id);
+    const rem = transfers.find((t) => t.type === 'Remittance' && t.from === l.id && t.period === '2026-11');
+    const r = reports.find((x) => x.ledgerId === l.id && x.week === REPORT_WEEK);
+    return { l, inc: income(mine), exp: expenses(mine), rem, r };
+  });
+  const totInc = rows.reduce((a, r) => a + r.inc, 0);
+  const totExp = rows.reduce((a, r) => a + r.exp, 0);
+  const totRem = rows.reduce((a, r) => a + (r.rem?.amount ?? 0), 0);
+
+  return (
+    <div className="relative overflow-x-auto rounded-2xl border border-[#DDE0E6] bg-white">
+      <table className="w-full min-w-[860px] text-[13px]">
+        <thead>
+          <tr className="bg-[#F7F8FB] text-left text-[12px] font-bold text-[#5C636B]">
+            <th className="px-5 py-3">Location</th>
+            <th className="px-3 py-3 text-right">Income</th>
+            <th className="px-3 py-3 text-right">Expenses</th>
+            <th className="px-3 py-3 text-right">Net</th>
+            <th className="px-3 py-3 text-right">Remitted to HQ</th>
+            <th className="px-3 py-3">Report status</th>
+            <th className="px-5 py-3">Reconciled · {monthLabel(LAST_ENDED_MONTH).slice(0, 3)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ l, inc, exp, rem, r }) => (
+            <tr key={l.id} className="h-14 border-t border-[#EEF1F6]">
+              <td className="px-5 font-semibold whitespace-nowrap text-[#1B2A4E]">
+                <span className="inline-flex items-center gap-2">
+                  {l.kind === 'hq' ? <Building2 className="h-4 w-4 text-[#1B2A4E]" /> : <Landmark className="h-4 w-4 text-[#8A919A]" />}
+                  {l.name}
+                </span>
+              </td>
+              {statusOnly ? (
+                <>
+                  <td className="px-3 text-right"><Restricted label="" /></td>
+                  <td className="px-3 text-right"><Restricted label="" /></td>
+                  <td className="px-3 text-right"><Restricted label="" /></td>
+                  <td className="px-3 text-right"><Restricted label="" /></td>
+                </>
+              ) : (
+                <>
+                  <td className="px-3 text-right text-[#363F48] tabular-nums">{fmtGhs(inc)}</td>
+                  <td className="px-3 text-right text-[#363F48] tabular-nums">{fmtGhs(exp)}</td>
+                  <td className="px-3 text-right font-bold text-[#1B2A4E] tabular-nums">{fmtGhs(inc - exp)}</td>
+                  <td className="px-3 text-right tabular-nums">
+                    {rem ? (
+                      <span className="inline-flex items-center gap-1.5 text-[#363F48]">
+                        {transferFlag(rem) === 'mismatch' && <AlertTriangle className="h-3.5 w-3.5 text-[#E5534B]" aria-label="Amount mismatch" />}
+                        {transferFlag(rem) === 'pending' && <Clock className="h-3.5 w-3.5 text-[#F0A23B]" aria-label="Awaiting confirmation" />}
+                        {fmtGhs(rem.amount)}
+                      </span>
+                    ) : (
+                      <span className="text-[#8A919A]">—</span>
+                    )}
+                  </td>
+                </>
+              )}
+              <td className="px-3 whitespace-nowrap">
+                {r && (
+                  <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${SUBMISSION_STYLE[submissionOf(r)]}`}>
+                    {submissionOf(r) === 'Late' ? `Late ${daysLate(r)}d` : statusText(r)}
+                  </span>
+                )}
+              </td>
+              <td className="px-5">{statusOnly ? <Restricted label="" /> : <ReconStatus ledgerId={l.id} month={LAST_ENDED_MONTH} />}</td>
+            </tr>
+          ))}
+        </tbody>
+        {!statusOnly && (
+          <tfoot>
+            <tr className="h-14 border-t-2 border-[#1B2A4E]/20 font-bold text-[#1B2A4E]">
+              <td className="px-5">Church total</td>
+              <td className="px-3 text-right tabular-nums">{fmtGhs(totInc)}</td>
+              <td className="px-3 text-right tabular-nums">{fmtGhs(totExp)}</td>
+              <td className="px-3 text-right tabular-nums">{fmtGhs(totInc - totExp)}</td>
+              <td className="px-3 text-right tabular-nums">{fmtGhs(totRem)}</td>
+              <td className="px-3 text-[11.5px] font-semibold text-[#5C636B]" colSpan={2}>Transfers excluded from totals</td>
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
+  );
+}
+
+function LocationStack({ month }: { month: FinanceEntry[] }) {
+  const data = LEDGERS.map((l) => {
+    const row: Record<string, number | string> = { name: l.short === 'HQ' ? 'HQ' : l.short };
+    INCOME_CATEGORIES.forEach((c) => {
+      row[c] = sum(month.filter((e) => e.ledgerId === l.id && e.type === 'Income' && e.category === c)) / 100;
+    });
+    return row;
+  });
+  return (
+    <>
+      <div className="h-[280px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="#EEF1F6" />
+            <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#5C636B' }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fontSize: 11, fill: '#5C636B' }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => fmtGhsShort(Number(v) * 100).replace("GHS ", "")} />
+            <Tooltip formatter={(v) => fmtGhs(Number(v) * 100)} cursor={{ fill: '#F4F6FA' }} />
+            {INCOME_CATEGORIES.map((c, i) => (
+              <Bar key={c} dataKey={c} stackId="a" fill={CATEGORY_COLORS[i]} maxBarSize={36} isAnimationActive={false} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+        {INCOME_CATEGORIES.map((c, i) => (
+          <li key={c} className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#5C636B]">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: CATEGORY_COLORS[i] }} />
+            {c}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function TransfersCard({ transfers, className }: { transfers: Transfer[]; className?: string }) {
+  const navigate = useNavigate();
+  const month = transfers.filter((t) => t.sentAt.startsWith(MONTH));
+  const rem = month.filter((t) => t.type === 'Remittance');
+  const confirmed = rem.filter((t) => transferFlag(t) === 'ok');
+  const pending = rem.filter((t) => t.status === 'Pending');
+  const flagged = month.filter((t) => ['mismatch', 'overdue'].includes(transferFlag(t)));
+  const disb = month.filter((t) => t.from === 'hq');
+  const total = (l: Transfer[]) => l.reduce((a, t) => a + t.amount, 0);
+  const line = (icon: ReactNode, label: string, list: Transfer[], tone = 'text-[#1B2A4E]') => (
+    <li className="flex items-center gap-3 py-3">
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EEF1F6] text-[#2B4373]">{icon}</span>
+      <span className="flex-1 text-[13px] font-semibold text-[#363F48]">
+        {label} <span className="font-medium text-[#8A919A]">({list.length})</span>
+      </span>
+      <span className={`text-[13.5px] font-bold tabular-nums ${tone}`}>{fmtGhs(total(list))}</span>
+    </li>
+  );
+  return (
+    <FinCard className={className} title="Transfers this month" tooltip="Remittances and disbursements move money between ledgers. They are not income or expenses, so they are left out of church totals." action={<CardLink onClick={() => navigate('/finance/transfers')}>Open</CardLink>}>
+      <ul className="divide-y divide-[#EEF1F6]">
+        {line(<CheckCircle2 className="h-4 w-4" />, 'Remittances confirmed', confirmed)}
+        {line(<Clock className="h-4 w-4" />, 'Awaiting HQ confirmation', pending)}
+        {line(<ArrowLeftRight className="h-4 w-4" />, 'Disbursements to branches', disb)}
+      </ul>
+      {flagged.map((t) => (
+        <p key={t.id} className="mt-2 flex items-start gap-2 rounded-xl bg-[#E5534B]/10 px-3 py-2 text-[12px] font-semibold text-[#B03A33]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          {ledgerName(t.from)}: sent {fmtGhs(t.amount)}, HQ confirmed {fmtGhs(t.confirmedAmount ?? 0)}
+        </p>
+      ))}
+    </FinCard>
+  );
+}
+
+function ApprovalsCard({ reports, entries, reversalsPending, className }: { reports: WeeklyReport[]; entries: FinanceEntry[]; reversalsPending: number; className?: string }) {
+  const wk = reports.filter((r) => r.week === REPORT_WEEK);
+  const navigate = useNavigate();
+  const items: { icon: ReactNode; text: string; who: string; to: string }[] = [
+    ...wk.filter((r) => r.status === 'Checked').map((r) => ({ icon: <FileBarChart className="h-4 w-4" />, text: `${ledgerName(r.ledgerId)} · Week ${r.week} report`, who: 'Church Treasurer', to: `/finance/reports/${r.ledgerId}/${r.week}` })),
+    ...wk.filter((r) => r.status === 'Submitted' && r.ledgerId !== 'hq').map((r) => ({ icon: <ClipboardList className="h-4 w-4" />, text: `${ledgerName(r.ledgerId)} · Week ${r.week} report`, who: 'Admin check', to: `/finance/reports/${r.ledgerId}/${r.week}` })),
+    ...wk.filter((r) => r.status === 'Submitted' && r.ledgerId === 'hq').map((r) => ({ icon: <Building2 className="h-4 w-4" />, text: `HQ Central · Week ${r.week} report`, who: 'General Overseer', to: `/finance/reports/hq/${r.week}` })),
+    ...entries
+      .filter((e) => e.status === 'Pending approval')
+      .map((e) => ({ icon: <ReceiptText className="h-4 w-4" />, text: `${ledgerName(e.ledgerId)} · ${fmtGhs(e.amount)} expense over ${fmtGhs(e.ledgerId === 'hq' ? APPROVAL_LIMITS.hq : APPROVAL_LIMITS.branch)} limit`, who: e.ledgerId === 'hq' ? 'General Overseer' : 'Church Treasurer', to: '/finance/reversals' })),
+    ...(reversalsPending ? [{ icon: <RotateCcw className="h-4 w-4" />, text: `${reversalsPending} reversal request${reversalsPending > 1 ? 's' : ''} in locked weeks`, who: 'Church Treasurer', to: '/finance/reversals' }] : []),
+  ];
+  return (
+    <FinCard className={className} title="Approvals" action={<span className="rounded-full bg-[#1B2A4E] px-2 py-0.5 text-[11px] font-bold text-white" data-no-count>{items.length}</span>}>
+      <ul className="divide-y divide-[#EEF1F6]">
+        {items.map((it, i) => (
+          <li key={i}>
+            <button type="button" onClick={() => navigate(it.to)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-[#F7F8FB]">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF1F6] text-[#2B4373]">{it.icon}</span>
+              <span className="min-w-0 flex-1 text-[13px] font-semibold text-[#363F48]">{it.text}</span>
+              <span className="shrink-0 text-[11.5px] font-semibold text-[#5C636B]">{it.who}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </FinCard>
   );
 }

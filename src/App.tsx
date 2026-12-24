@@ -35,6 +35,26 @@ import { ChildrenCheckInPage } from './pages/ChildrenCheckInPage';
 import { ChildrenPage } from './pages/ChildrenPage';
 import { CommunicationPage } from './pages/CommunicationPage';
 import { FinancePage } from './pages/FinancePage';
+import { CollectionsPage } from './pages/CollectionsPage';
+import { CollectionSheetPage } from './pages/CollectionSheetPage';
+import { BulkTithePage } from './pages/BulkTithePage';
+import { MonthlyReportPage } from './pages/MonthlyReportPage';
+import { PeriodsPage } from './pages/PeriodsPage';
+import { ReportsLibraryPage } from './pages/ReportsLibraryPage';
+import { RemittancesPage } from './pages/RemittancesPage';
+import { ReportsInboxPage } from './pages/ReportsInboxPage';
+import { ReversalsPage } from './pages/ReversalsPage';
+import { TransfersPage } from './pages/TransfersPage';
+import { WeeklyReportPage } from './pages/WeeklyReportPage';
+import { FinanceLedgerPage } from './pages/FinanceLedgerPage';
+import { FinanceProvider } from './context/FinanceContext';
+import { FinanceGate } from './components/finance/FinanceGate';
+import { PledgesPage } from './pages/PledgesPage';
+import { RequisitionsPage } from './pages/RequisitionsPage';
+import { ReconcilePage } from './pages/ReconcilePage';
+import { ReceiptsPage } from './pages/ReceiptsPage';
+import { BudgetsPage } from './pages/BudgetsPage';
+import { ProjectsPage } from './pages/ProjectsPage';
 import { FollowUpTasksPage } from './pages/FollowUpTasksPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { DuplicatesMergePage } from './pages/DuplicatesMergePage';
@@ -52,7 +72,7 @@ import { PrayerCarePage } from './pages/PrayerCarePage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { TransfersPage } from './pages/TransfersPage';
+import { FinanceTransfersPage } from './pages/FinanceTransfersPage';
 import { VisitorPaperPage } from './pages/VisitorPaperPage';
 import { VisitorProfilePage } from './pages/VisitorProfilePage';
 import { VisitorQrPage } from './pages/VisitorQrPage';
@@ -71,13 +91,16 @@ export default function App() {
           <AttendanceProvider>
             <AttendanceOpsProvider>
               <GroupsProvider>
+              <FinanceProvider>
                 <HashRouter>
                   <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/attendance/qr/:id" element={<ServiceQrDisplayPage />} />
                     <Route path="/check-in/:serviceId" element={<SelfCheckInPage />} />
                     <Route element={<AppShell />}>
-                      <Route path="/" element={<LeadershipDashboardPage />} />
+                      <Route element={<FinanceGate />}>
+                        <Route path="/" element={<LeadershipDashboardPage />} />
+                      </Route>
                       <Route path="/pastor" element={<PastorDashboardPage />} />
                       <Route path="/people" element={<PeoplePage />} />
                       <Route path="/people/new" element={<PersonFormPage />} />
@@ -119,7 +142,29 @@ export default function App() {
                       <Route path="/groups/:id/edit" element={<GroupWizardPage />} />
                       <Route path="/prayer" element={<PrayerCarePage />} />
                       <Route path="/services" element={<ServicesPage />} />
-                      <Route path="/finance" element={<FinancePage />} />
+                      {/* The GEM oversight accountant only reads the consolidated monthly report. */}
+                      <Route element={<FinanceGate />}>
+                        <Route path="/finance" element={<FinancePage />} />
+                        <Route path="/finance/collections" element={<CollectionsPage />} />
+                        <Route path="/finance/collections/:id" element={<CollectionSheetPage />} />
+                        <Route path="/finance/income" element={<FinanceLedgerPage kind="Income" />} />
+                        <Route path="/finance/income/bulk" element={<BulkTithePage />} />
+                        <Route path="/finance/expenses" element={<FinanceLedgerPage kind="Expense" />} />
+                        <Route path="/finance/reports" element={<ReportsInboxPage />} />
+                        <Route path="/finance/reports/:ledger/:week" element={<WeeklyReportPage />} />
+                        <Route path="/finance/transfers" element={<FinanceTransfersPage />} />
+                        <Route path="/finance/remittances" element={<RemittancesPage />} />
+                        <Route path="/finance/periods" element={<PeriodsPage />} />
+                        <Route path="/finance/reversals" element={<ReversalsPage />} />
+                        <Route path="/finance/pledges" element={<PledgesPage />} />
+                        <Route path="/finance/reconcile" element={<ReconcilePage />} />
+                        <Route path="/finance/receipts" element={<ReceiptsPage />} />
+                        <Route path="/finance/budgets" element={<BudgetsPage />} />
+                        <Route path="/finance/projects" element={<ProjectsPage />} />
+                      </Route>
+                      <Route path="/finance/monthly" element={<MonthlyReportPage />} />
+                      <Route path="/finance/library" element={<ReportsLibraryPage />} />
+                      <Route path="/finance/requisitions" element={<RequisitionsPage />} />
                       <Route path="/communication" element={<CommunicationPage />} />
                       <Route path="/reports" element={<ReportsPage />} />
                       <Route path="/settings" element={<SettingsPage />} />
@@ -131,6 +176,7 @@ export default function App() {
                     </Route>
                   </Routes>
                 </HashRouter>
+              </FinanceProvider>
               </GroupsProvider>
             </AttendanceOpsProvider>
           </AttendanceProvider>

@@ -7,6 +7,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import { MobilePreviewFrame } from '../../components/mobile/MobilePreviewFrame';
+import { MyGivingCard, useMyGiving } from '../../components/finance/MyGivingCard';
+import { usePeople } from '../../context/PeopleContext';
+import { fmtGhsShort } from '../../data/financeData';
 import {
   FormField,
   ProgressRing,
@@ -20,6 +23,10 @@ const VISIBILITY_OPTIONS = ['Private', 'Pastoral only', 'Anonymous', 'Public'];
 
 export function MemberHomePage() {
   const [tab, setTab] = useState<MemberTab>('home');
+  // The member persona is Kofi Agyemang (p-5).
+  const { people } = usePeople();
+  const me = people.find((p) => p.id === 'p-5') ?? { id: 'p-5', fullName: 'Kofi Agyemang', membershipNo: '', phone: '055 219 4012', branchId: 'branch-2', branchName: 'Branch 2' };
+  const giving = useMyGiving(me);
   const [checkedIn, setCheckedIn] = useState(false);
 
   const [prayerText, setPrayerText] = useState('');
@@ -40,7 +47,7 @@ export function MemberHomePage() {
         <header className="gf-hero-gradient px-6 pt-8 pb-10 text-white">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-white/75">Ahodwo (Main) · Sample data</p>
+              <p className="text-xs text-white/75">{me.branchName ?? 'Branch 2'} · Sample data</p>
               <h2 className="mt-0.5 text-[20px] font-bold text-white">
                 Hi, Kofi
               </h2>
@@ -100,8 +107,8 @@ export function MemberHomePage() {
                   <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#E8ECF5] text-[#1B2A4E]">
                     <Wallet className="h-6 w-6" />
                   </span>
-                  <p className="text-[13px] font-bold text-[#1B2A4E]">
-                    GHS 2,450
+                  <p className="text-[13px] font-bold tabular-nums text-[#1B2A4E]">
+                    {fmtGhsShort(giving.total)}
                   </p>
                 </button>
               </div>
@@ -150,38 +157,7 @@ export function MemberHomePage() {
             </div>
           )}
 
-          {tab === 'giving' && (
-            <div className="gf-card space-y-3 p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[16px] font-bold text-[#1B2A4E]">
-                  My giving
-                </h3>
-                <span className="rounded-full bg-[#F1F8E0] px-3 py-1 text-xs font-bold tabular-nums text-[#1B2A4E]">
-                  2026 YTD
-                </span>
-              </div>
-              {[
-                { d: '20 Dec', c: 'Tithes', m: 'MoMo', a: 'GHS 550' },
-                { d: '06 Dec', c: 'Thanksgiving', m: 'MoMo', a: 'GHS 200' },
-                { d: '22 Nov', c: 'Tithes', m: 'Bank', a: 'GHS 550' },
-              ].map((g) => (
-                <div
-                  key={g.d + g.c}
-                  className="flex items-center justify-between rounded-[14px] bg-[#F2F4F8] px-4 py-3 text-[13px]"
-                >
-                  <div>
-                    <p className="font-bold text-[#1B2A4E]">{g.c}</p>
-                    <p className="text-xs text-[#8A919A]">
-                      {g.d} · {g.m}
-                    </p>
-                  </div>
-                  <span className="tabular-nums font-bold text-[#1B2A4E]">
-                    {g.a}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          {tab === 'giving' && <MyGivingCard person={me} />}
 
           {tab === 'prayer' && (
             <form onSubmit={handleSendPrayer} className="gf-card space-y-4 p-5">

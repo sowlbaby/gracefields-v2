@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  Building2,
   CalendarCheck,
   CalendarPlus,
   Check,
@@ -12,10 +13,12 @@ import {
   Menu,
   Plus,
   Search,
+  ShieldCheck,
   UserPlus,
   Users,
   Wallet,
 } from 'lucide-react';
+import { financeAccess } from '../finance/financeAccess';
 import { ALL_NAV_ITEMS, ROLES } from '../../config/roles';
 import { SAMPLE_NOTIFICATIONS } from '../../data/mockData';
 import { useAuthRole } from '../../context/AuthRoleContext';
@@ -122,6 +125,7 @@ export function TopBar() {
       : location.pathname.startsWith(item.path),
   );
 
+  const finance = financeAccess(roleId);
   const firstTwoNames = role.personaName.split(' ').slice(0, 2).join(' ');
   const isDashboard = location.pathname === '/';
   const pageTitle = isDashboard
@@ -191,6 +195,17 @@ export function TopBar() {
 
         {/* Right: Role switcher + Quick Add (+) + Bell with count + Avatar */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          {/* Finance level badge, so treasurers always know which ledger level they're in */}
+          {finance?.badge && (
+            <span
+              className={`hidden h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold text-white xl:inline-flex ${
+                finance.badge.tone === 'hq' ? 'bg-[#1B2A4E]' : 'bg-[#2B4373]'
+              }`}
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              {finance.badge.label}
+            </span>
+          )}
           {/* Role switcher pill */}
           <div className="relative" ref={roleRef}>
             <button
@@ -417,6 +432,13 @@ export function TopBar() {
                     {role.personaName}
                   </p>
                   <p className="text-xs text-[#8A919A]">{role.shortLabel}</p>
+                  {finance?.twoFactor && (
+                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#3BA776]/12 px-2 py-0.5 text-[11px] font-bold text-[#246E4C]">
+                      <ShieldCheck className="h-3 w-3" />
+                      2FA on
+                    </span>
+                  )}
+                  {finance?.badge && <p className="mt-1 text-[11.5px] font-semibold text-[#2B4373] xl:hidden">{finance.badge.label}</p>}
                 </div>
                 <button
                   type="button"

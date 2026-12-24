@@ -28,12 +28,12 @@ import { PersonPermissions } from '../../config/personPermissions';
 import { AssimPersonCard } from '../../data/assimilationData';
 import { PersonJourneyView } from '../assimilation/PersonJourneyView';
 import { PersonAttendanceTab } from '../attendance/PersonAttendanceTab';
+import { MemberGivingTab, useTithePaid } from '../finance/MemberGivingTab';
 import { InfoTooltip } from '../settings/SettingsPrimitives';
 import { ProgressRing, StatusPill } from '../ui';
 import {
   AVATAR_TONES,
   activityStatusVariant,
-  formatGhs,
 } from './personVisuals';
 
 export type ProfileTab =
@@ -137,11 +137,6 @@ export function PersonProfileTabs({
     if (timelineFilter === 'All') return person.timeline;
     return person.timeline.filter((e) => e.type === timelineFilter);
   }, [person.timeline, timelineFilter]);
-
-  const totalGiving = useMemo(
-    () => person.givingHistory.reduce((sum, g) => sum + g.amountGhs, 0),
-    [person.givingHistory],
-  );
 
   // Child record protection
   if (isChild && !perms.canViewChildren && activeTab !== 'giving') {
@@ -632,20 +627,7 @@ export function PersonProfileTabs({
             title="Giving"
             tooltip="Amounts are visible to Treasury only. Other permitted roles see Yes or No."
           />
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] bg-[#F4F6FA] p-5">
-            <div>
-              <p className="text-[13px] font-semibold text-[#8A919A]">
-                Tithe paid this period
-              </p>
-              <p className="mt-1 text-[22px] font-bold text-[#1B2A4E]">
-                {person.tithePaidThisPeriod ? 'Yes' : 'No'}
-              </p>
-            </div>
-            <StatusPill
-              label={person.tithePaidThisPeriod ? 'Paid' : 'Not recorded'}
-              variant={person.tithePaidThisPeriod ? 'active' : 'neutral'}
-            />
-          </div>
+          <TitheFlag person={person} />
           <p className="mt-3 flex items-center gap-1.5 text-xs text-[#8A919A]">
             <Lock className="h-3.5 w-3.5" />
             Amounts are restricted to the Treasury role.
@@ -654,57 +636,7 @@ export function PersonProfileTabs({
       );
     }
 
-    return (
-      <section className="gf-card p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <CardTitle
-            icon={Wallet}
-            title="Giving summary"
-            tooltip="Visible to Treasury only."
-            tileClass="bg-[#F1F8E0] text-[#1B2A4E]"
-          />
-          <span className="rounded-full bg-[#F1F8E0] px-4 py-1.5 text-[14px] font-bold tabular-nums text-[#1B2A4E]">
-            {formatGhs(totalGiving)}
-          </span>
-        </div>
-
-        {person.givingHistory.length === 0 ? (
-          <p className="rounded-[14px] bg-[#F4F6FA] p-5 text-[13px] text-[#8A919A]">
-            No contributions recorded.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-[#D6DCE8] text-[12.5px] font-semibold text-[#8A919A]">
-                  <th className="pb-3">Date</th>
-                  <th className="pb-3">Category</th>
-                  <th className="pb-3">Method</th>
-                  <th className="pb-3 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {person.givingHistory.map((g, idx) => (
-                  <tr
-                    key={`${g.date}-${g.category}-${idx}`}
-                    className="h-14 border-t border-[#D6DCE8]"
-                  >
-                    <td className="text-[13.5px] tabular-nums text-[#363F48]">{g.date}</td>
-                    <td className="text-[13.5px] font-semibold text-[#1B2A4E]">{g.category}</td>
-                    <td>
-                      <StatusPill label={g.method} variant="info" />
-                    </td>
-                    <td className="text-right text-[14px] font-bold tabular-nums text-[#1B2A4E]">
-                      {formatGhs(g.amountGhs)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    );
+    return <MemberGivingTab person={person} />;
   }
 
   /* === 9. TIMELINE === */
@@ -838,5 +770,19 @@ export function PersonProfileTabs({
         </div>
       )}
     </section>
+  );
+}
+
+/** Tithe paid flag for roles that may not see amounts; follows posted tithes live. */
+function TitheFlag({ person }: { person: PersonRecord }) {
+  const paid = useTithePaid(person);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] bg-[#F4F6FA] p-5">
+      <div>
+        <p className="text-[13px] font-semibold text-[#8A919A]">Tithe paid this period</p>
+        <p className="mt-1 text-[22px] font-bold text-[#1B2A4E]">{paid ? 'Yes' : 'No'}</p>
+      </div>
+      <StatusPill label={paid ? 'Paid' : 'Not recorded'} variant={paid ? 'active' : 'neutral'} />
+    </div>
   );
 }
