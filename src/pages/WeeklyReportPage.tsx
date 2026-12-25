@@ -28,11 +28,8 @@ import { useAuthRole } from '../context/AuthRoleContext';
 import { DONE_STATUSES, ReportAction, useFinance } from '../context/FinanceContext';
 import {
   CURRENT_WEEK,
-  EXPENSE_CATEGORIES,
-  INCOME_CATEGORIES,
   LEDGERS,
   LedgerId,
-  METHODS,
   fmtDate,
   fmtDateTime,
   fmtGhs,
@@ -42,6 +39,7 @@ import {
   weekLabel,
   weekOf,
 } from '../data/financeData';
+import { useChurch, useExportLog, useFinanceLists } from '../settings/useProcessRules';
 
 type Confirm = { action: ReportAction; title: string; body: string; needsComment: boolean; cta: string };
 
@@ -59,6 +57,9 @@ const CONFIRMS: Record<'prepare' | 'submit' | 'forward' | 'approve' | 'return', 
 };
 
 export function WeeklyReportPage() {
+  const { incomeAll, expenseAll, methodsAll } = useFinanceLists();
+  const church = useChurch();
+  const logExport = useExportLog();
   const params = useParams();
   const navigate = useNavigate();
   const { roleId, role } = useAuthRole();
@@ -114,18 +115,18 @@ export function WeeklyReportPage() {
   const income = fig.inWeek.filter((e) => e.type === 'Income');
   const expenses = fig.inWeek.filter((e) => e.type === 'Expense');
   const cell = (cat: string, m?: string) => income.filter((e) => e.category === cat && (!m || e.method === m)).reduce((a, e) => a + e.amount, 0);
-  const incomeCats = INCOME_CATEGORIES.filter((c) => cell(c) !== 0);
-  const expenseRows = EXPENSE_CATEGORIES.map((c) => ({ c, list: expenses.filter((e) => e.category === c) })).filter((r) => r.list.length);
+  const incomeCats = incomeAll.filter((c) => cell(c) !== 0);
+  const expenseRows = expenseAll.map((c) => ({ c, list: expenses.filter((e) => e.category === c) })).filter((r) => r.list.length);
   const weekSheets = sheets.filter((s) => s.ledgerId === ledgerId && weekOf(s.date) === week).sort((a, b) => a.date.localeCompare(b.date));
   const transfers = fig.inWeek.filter((e) => e.type === 'Transfer');
 
   const download = () => {
     const rows = [
-      ['Gracefields Chapel', ledgerName(ledgerId), weekLabel(week)],
+      [church.name, ledgerName(ledgerId), weekLabel(week)],
       [],
-      ['Income category', ...METHODS, 'Total'],
-      ...incomeCats.map((c) => [c, ...METHODS.map((m) => (cell(c, m) / 100).toFixed(2)), (cell(c) / 100).toFixed(2)]),
-      ['Total income', ...METHODS.map((m) => (income.filter((e) => e.method === m).reduce((a, e) => a + e.amount, 0) / 100).toFixed(2)), (fig.income / 100).toFixed(2)],
+      ['Income category', ...methodsAll, 'Total'],
+      ...incomeCats.map((c) => [c, ...methodsAll.map((m) => (cell(c, m) / 100).toFixed(2)), (cell(c) / 100).toFixed(2)]),
+      ['Total income', ...methodsAll.map((m) => (income.filter((e) => e.method === m).reduce((a, e) => a + e.amount, 0) / 100).toFixed(2)), (fig.income / 100).toFixed(2)],
       [],
       ['Expense category', 'Entries', 'Amount'],
       ...expenseRows.map((r) => [r.c, String(r.list.length), (r.list.reduce((a, e) => a + e.amount, 0) / 100).toFixed(2)]),
@@ -135,6 +136,7 @@ export function WeeklyReportPage() {
       ['Closing cash', (fig.closing / 100).toFixed(2)],
     ];
     downloadCsv(`${ledgerName(ledgerId).replace(/\W+/g, '-')}-week-${week}.csv`, rows);
+    logExport(`Finance · ${ledgerName(ledgerId)} week ${week} report`, rows.length);
     logAudit('Export', `${ledgerName(ledgerId)} · Week ${week} report · Excel`, role.personaName);
     showToast('Excel file downloaded · export logged');
   };
@@ -276,7 +278,7 @@ export function WeeklyReportPage() {
               <thead>
                 <tr className="text-left text-[12px] font-bold text-[#5C636B]">
                   <th className="px-6 py-2">Category</th>
-                  {METHODS.map((m) => <th key={m} className="px-3 py-2 text-right whitespace-nowrap">{m}</th>)}
+                  {methodsAll.map((m) => <th key={m} className="px-3 py-2 text-right whitespace-nowrap">{m}</th>)}
                   <th className="px-6 py-2 text-right">Total</th>
                 </tr>
               </thead>
@@ -284,13 +286,13 @@ export function WeeklyReportPage() {
                 {incomeCats.map((c) => (
                   <tr key={c} className="h-14 border-t border-[#EEF1F6]">
                     <td className="px-6 font-semibold text-[#1B2A4E]">{c}</td>
-                    {METHODS.map((m) => <td key={m} className="px-3 text-right whitespace-nowrap text-[#363F48] tabular-nums">{cell(c, m) ? fmtGhs(cell(c, m)) : '—'}</td>)}
+                    {methodsAll.map((m) => <td key={m} className="px-3 text-right whitespace-nowrap text-[#363F48] tabular-nums">{cell(c, m) ? fmtGhs(cell(c, m)) : '—'}</td>)}
                     <td className="px-6 text-right font-bold whitespace-nowrap text-[#1B2A4E] tabular-nums">{fmtGhs(cell(c))}</td>
                   </tr>
                 ))}
                 <tr className="h-14 border-t-2 border-[#DDE0E6] font-bold text-[#1B2A4E]">
                   <td className="px-6">Total</td>
-                  {METHODS.map((m) => <td key={m} className="px-3 text-right whitespace-nowrap tabular-nums">{fmtGhs(income.filter((e) => e.method === m).reduce((a, e) => a + e.amount, 0))}</td>)}
+                  {methodsAll.map((m) => <td key={m} className="px-3 text-right whitespace-nowrap tabular-nums">{fmtGhs(income.filter((e) => e.method === m).reduce((a, e) => a + e.amount, 0))}</td>)}
                   <td className="px-6 text-right whitespace-nowrap tabular-nums">{fmtGhs(fig.income)}</td>
                 </tr>
               </tbody>

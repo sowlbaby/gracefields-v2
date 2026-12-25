@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Check, Copy, MapPin, Printer, QrCode, Smartphone } from 'lucide-react';
 import { ASSIM_BRANCHES } from '../../data/assimilationData';
 import { SERVICE_QR_OPTIONS, buildQrMatrix } from '../../data/akwaabaData';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 
 interface AkwaabaQrPanelProps {
   defaultBranch: string;

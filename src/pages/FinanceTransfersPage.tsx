@@ -10,7 +10,7 @@ import { useFinanceLevel } from '../components/finance/useFinanceLevel';
 import { EmptyState, Modal } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
-import { DEMO_TODAY, Transfer, fmtDate, fmtGhs, ledgerName, monthLabel, parseGhs, transferFlag } from '../data/financeData';
+import { FINANCE_RULES, DEMO_TODAY, Transfer, fmtDate, fmtGhs, ledgerName, monthLabel, parseGhs, transferFlag } from '../data/financeData';
 
 export function FlagPill({ t }: { t: Transfer }) {
   const f = transferFlag(t);
@@ -18,7 +18,7 @@ export function FlagPill({ t }: { t: Transfer }) {
     ok: ['Confirmed', 'bg-[#3BA776]/12 text-[#246E4C]'],
     pending: ['Awaiting confirmation', 'bg-[#F0A23B]/15 text-[#8A5A12]'],
     mismatch: ['Amount mismatch', 'bg-[#E5534B]/12 text-[#B03A33]'],
-    overdue: ['Not confirmed in 7 days', 'bg-[#E5534B]/12 text-[#B03A33]'],
+    overdue: [`Not confirmed in ${FINANCE_RULES.transferFlagDays} days`, 'bg-[#E5534B]/12 text-[#B03A33]'],
   } as const;
   const [label, cls] = map[f];
   return (
@@ -69,7 +69,7 @@ export function FinanceTransfersPage() {
         title="Transfers"
         chip={`${mine.length} transfers`}
         subtitle="Remittances to HQ and disbursements to branches. Excluded from income, expenses and church totals."
-        tooltip="The sending ledger records the transfer. The receiving ledger confirms it. A different amount, or no confirmation within 7 days, is flagged red on both sides."
+        tooltip={`The sending ledger records the transfer. The receiving ledger confirms it. A different amount, or no confirmation within ${FINANCE_RULES.transferFlagDays} days, is flagged red on both sides.`}
         toolbar={access.views.length > 1 ? <LevelSwitcher views={access.views} value={view} onChange={setView} /> : <LedgerChip v={view} />}
         actions={
           <>

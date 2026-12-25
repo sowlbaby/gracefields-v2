@@ -27,7 +27,7 @@ export function activeReport(reports: WeeklyReport[], ledgerId: LedgerId) {
 }
 export const daysLate = (r: WeeklyReport) => {
   if (r.status !== 'Draft' && r.status !== 'Returned') return 0;
-  const late = Math.floor((Date.parse(DEMO_NOW) - reportDue(r.week).getTime()) / 86400000);
+  const late = Math.floor((Date.parse(DEMO_NOW) - reportDue(r.week, r.ledgerId).getTime()) / 86400000);
   return late > 0 ? late : 0;
 };
 export const dueLabel = (w: number) => reportDue(w).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Accra' });

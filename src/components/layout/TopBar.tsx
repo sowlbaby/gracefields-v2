@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Clock,
   HeartHandshake,
+  KeyRound,
   LogIn,
   Menu,
   Plus,
@@ -22,6 +23,9 @@ import { financeAccess } from '../finance/financeAccess';
 import { ALL_NAV_ITEMS, ROLES } from '../../config/roles';
 import { SAMPLE_NOTIFICATIONS } from '../../data/mockData';
 import { useAuthRole } from '../../context/AuthRoleContext';
+import { Modal } from '../ui';
+import { ChangePasswordForm } from '../settings/SystemPanels';
+import { endSession } from '../../settings/session';
 import { NotificationItem, UserRoleId } from '../../types';
 
 const QUICK_ADD_ITEMS = [
@@ -59,7 +63,12 @@ function getNextServiceCountdown(): { dateLabel: string; countdown: string } {
   return { dateLabel, countdown };
 }
 
-export function TopBar() {
+interface TopBarProps {
+  /** Replaces the people search, e.g. "Search settings". */
+  searchSlot?: ReactNode;
+}
+
+export function TopBar({ searchSlot }: TopBarProps = {}) {
   const {
     roleId,
     role,
@@ -75,6 +84,11 @@ export function TopBar() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  // "Used in" links from Settings > Security open the change password box directly.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('password') === 'change') setPasswordOpen(true);
+  }, [location.search]);
   const [notifications, setNotifications] = useState<NotificationItem[]>(
     SAMPLE_NOTIFICATIONS,
   );
@@ -173,6 +187,7 @@ export function TopBar() {
         </div>
 
         {/* Centre: Search pill */}
+        {searchSlot ?? (
         <div className="relative hidden flex-1 justify-center md:flex md:max-w-[240px] lg:max-w-[320px] xl:max-w-[380px]">
           <div className="relative w-full">
             <Search
@@ -192,6 +207,7 @@ export function TopBar() {
             />
           </div>
         </div>
+        )}
 
         {/* Right: Role switcher + Quick Add (+) + Bell with count + Avatar */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
@@ -444,6 +460,18 @@ export function TopBar() {
                   type="button"
                   onClick={() => {
                     setUserMenuOpen(false);
+                    setPasswordOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 text-left text-[13px] font-semibold text-[#1B2A4E] hover:bg-[#F2F4F8]"
+                >
+                  <KeyRound className="h-4 w-4 text-[#2B4373]" />
+                  Change password
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    endSession();
                     navigate('/login');
                   }}
                   className="flex w-full items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 text-left text-[13px] font-semibold text-[#1B2A4E] hover:bg-[#F2F4F8]"
@@ -456,6 +484,9 @@ export function TopBar() {
           </div>
         </div>
       </div>
+      <Modal open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Change password" size="sm">
+        <ChangePasswordForm />
+      </Modal>
     </header>
   );
 }

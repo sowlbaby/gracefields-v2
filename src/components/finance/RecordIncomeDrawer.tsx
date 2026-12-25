@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Search, UserRound, X } from 'lucide-react';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { useFinance } from '../../context/FinanceContext';
 import { usePeople } from '../../context/PeopleContext';
 import {
   Attachment,
   DEMO_TODAY,
-  INCOME_CATEGORIES,
   INDIVIDUAL_CATEGORIES,
   IncomeCategory,
   LedgerId,
@@ -21,6 +20,7 @@ import {
   weekOf,
 } from '../../data/financeData';
 import { AmountInput, AttachmentField, FinanceDrawer, LedgerField, MethodPicker, errorText, ghostButton, inputClass, labelClass, primaryButton, secondaryButton } from './financeForm';
+import { useFinanceLists } from '../../settings/useProcessRules';
 
 export interface Giver {
   id: string;
@@ -55,6 +55,7 @@ interface Props {
 }
 
 export function RecordIncomeDrawer({ open, onClose, ledgerId, canChangeLedger, by, onSaved }: Props) {
+  const { income } = useFinanceLists();
   const { entries, addEntry, isLocked, pledges, campaigns } = useFinance();
 
   const [ledger, setLedger] = useState<LedgerId>(ledgerId);
@@ -117,7 +118,7 @@ export function RecordIncomeDrawer({ open, onClose, ledgerId, canChangeLedger, b
     method: method ? '' : 'Choose a method',
     amount: pesewas ? '' : 'Enter an amount above 0, up to 2 decimals',
     giver: individual && !anonymous && !giver ? 'Pick the giver or mark as anonymous' : '',
-    reference: method && method !== 'Cash' && !ref ? `${REFERENCE_LABEL[method]} is required` : '',
+    reference: method && method !== 'Cash' && !ref ? `${(REFERENCE_LABEL[method] ?? 'Reference')} is required` : '',
   };
   const valid = Object.values(errors).every((e) => !e);
   const show = (k: keyof typeof errors) => errorText(tried && errors[k]);
@@ -197,7 +198,7 @@ export function RecordIncomeDrawer({ open, onClose, ledgerId, canChangeLedger, b
         <label htmlFor="ri-category" className={labelClass}>Category</label>
         <select id="ri-category" value={category} onChange={(e) => setCategory(e.target.value as IncomeCategory)} className={inputClass}>
           <option value="">Choose a category</option>
-          {INCOME_CATEGORIES.map((c) => (
+          {income.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
@@ -295,7 +296,7 @@ export function RecordIncomeDrawer({ open, onClose, ledgerId, canChangeLedger, b
       </div>
 
       <div>
-        <label htmlFor="ri-ref" className={labelClass}>{method ? REFERENCE_LABEL[method] : 'Reference'}</label>
+        <label htmlFor="ri-ref" className={labelClass}>{method ? (REFERENCE_LABEL[method] ?? 'Reference') : 'Reference'}</label>
         <input id="ri-ref" value={reference} onChange={(e) => setReference(e.target.value)} placeholder={method === 'MoMo' ? 'e.g. 3245678901' : ''} className={`${inputClass} tabular-nums`} />
         {show('reference')}
         {duplicate && (

@@ -8,6 +8,7 @@ import { EmptyState, Modal } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
 import { CURRENT_WEEK, CollectionSheet, DEMO_TODAY, LedgerId, SERVICE_OPTIONS, fmtDate, fmtGhs, ledgerName, sheetTotal, weekOf } from '../data/financeData';
+import { useSettingValue } from '../settings/useProcessRules';
 
 const STATUS_STYLE: Record<CollectionSheet['status'], string> = {
   Counting: 'bg-[#F0A23B]/15 text-[#8A5A12]',
@@ -37,6 +38,7 @@ export function CollectionsPage() {
   // Church wide is not a ledger, so sheets always belong to one location.
   const views = (access?.views ?? []).filter((v) => v !== 'church');
   const ledger = (view === 'church' ? views[0] : view) as LedgerId | undefined;
+  const twoCounters = useSettingValue<boolean>('finance.twoCounters', ledger);
   const canCreate = !!access && (access.countOnly || access.recordLedger === ledger);
 
   useEffect(() => {
@@ -74,7 +76,7 @@ export function CollectionsPage() {
       <FinanceHeroCard
         title="Collection sheets"
         chip={`${mine.length} sheets`}
-        subtitle={`${ledgerName(ledger)} · two counters sign before anything posts to the ledger`}
+        subtitle={`${ledgerName(ledger)} · ${twoCounters ? 'two counters sign' : 'a counter signs'} before anything posts to the ledger`}
         tooltip="F1: counters enter amounts, check the cash against the denominations, both sign with their PIN, then Treasury posts."
         toolbar={views.length > 1 ? <LevelSwitcher views={views} value={ledger} onChange={setView} /> : <LedgerChip v={ledger} />}
         actions={
@@ -143,7 +145,7 @@ export function CollectionsPage() {
                   <td className="px-5 whitespace-nowrap text-[#363F48]">{fmtDate(s.date)}</td>
                   <td className="px-3 font-semibold text-[#1B2A4E]">{s.service}</td>
                   <td className="px-3"><SheetStatus status={s.status} /></td>
-                  <td className="px-3 text-[#5C636B]">{s.counters.filter(Boolean).length} of 2 signed</td>
+                  <td className="px-3 text-[#5C636B]">{s.counters.filter(Boolean).length} of {twoCounters ? 2 : 1} signed</td>
                   <td className="px-3 text-right font-bold text-[#1B2A4E] tabular-nums">{fmtGhs(sheetTotal(s.grid))}</td>
                   <td className="px-5 text-right"><ChevronRight className="ml-auto h-4 w-4 text-[#8A919A]" /></td>
                 </tr>

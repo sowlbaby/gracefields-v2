@@ -17,13 +17,15 @@ import {
   FUNNEL_METRICS_BY_PERIOD,
   UPCOMING_SCHEDULE,
 } from '../../data/assimilationData';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { StatusPill } from '../ui';
 import {
   AutomationStrip,
   STAGE_ICON_MAP,
   StageIconTile,
 } from './AssimilationPrimitives';
+import { useSettings } from '../../context/SettingsContext';
+import { processesOf } from '../../settings/processes';
 
 interface AssimilationOverviewProps {
   period: 'month' | 'quarter' | 'year';
@@ -40,6 +42,8 @@ export function AssimilationOverview({
   onReviewStalled,
   onSelectPerson,
 }: AssimilationOverviewProps) {
+  const { state: settingsState } = useSettings();
+  const ownerOf: Partial<Record<string, string>> = Object.fromEntries(Object.entries(processesOf(settingsState).stages).map(([id, d]) => [id, d.owner]));
   const periodData = FUNNEL_METRICS_BY_PERIOD[period];
 
   // Scale overview numbers softly when a single branch is chosen
@@ -90,7 +94,7 @@ export function AssimilationOverview({
     const filtered = people.filter((p) => {
       if (branch !== 'All branches' && p.branch !== branch) return false;
       const cfg = ASSIM_STAGE_MAP[p.stage];
-      return p.daysInStage > cfg.stallLimitDays;
+      return p.daysInStage > (p.stallLimit ?? cfg.stallLimitDays);
     });
 
     return ASSIM_STAGES.map((stage) => ({
@@ -194,7 +198,7 @@ export function AssimilationOverview({
                       {stage.shortLabel}
                     </p>
                     <p className="mt-0.5 text-center text-[10px] font-medium text-[#8A919A]">
-                      {stage.owner.split('/')[0].trim()}
+                      {(ownerOf[stage.id] ?? stage.owner).split('/')[0].trim()}
                     </p>
                   </div>
 

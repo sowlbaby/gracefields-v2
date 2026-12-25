@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Clock, Inbox, MapPin, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { GroupsHeroCard } from '../components/groups/GroupsHeroCard';
-import { GROUP_TYPE_THEME, GroupCover, GroupIconBadge, GroupTypePill, MemberAvatar, scheduleLabel } from '../components/groups/groupUi';
+import { themeOf, GroupCover, GroupIconBadge, GroupTypePill, MemberAvatar, scheduleLabel } from '../components/groups/groupUi';
 import { EmptyState, Modal } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useGroups } from '../context/GroupsContext';
 import { usePeople } from '../context/PeopleContext';
-import { GROUP_TYPES, Group, GroupRequest, GroupType } from '../data/groupsData';
+import { Group, GroupRequest, GroupType } from '../data/groupsData';
+import { useGroupTypesHere, useSettingValue } from '../settings/useProcessRules';
 
 const STATUS_STYLE: Record<GroupRequest['status'], string> = {
   Pending: 'bg-[#F0A23B]/15 text-[#945B12]',
@@ -21,6 +22,9 @@ export function JoinRequestsPage() {
   const { people } = usePeople();
   const { role, roleId } = useAuthRole();
   const canReview = roleId !== 'member';
+  const groupTypes = useGroupTypesHere();
+  const joinApproval = useSettingValue<boolean>('groups.joinApproval');
+  const oneHomecell = useSettingValue<boolean>('groups.oneHomecell');
 
   const [mode, setMode] = useState<'browse' | 'review'>('browse');
   const [type, setType] = useState<GroupType | 'All'>('All');
@@ -38,7 +42,7 @@ export function JoinRequestsPage() {
   const open = groups.filter((g) => g.status !== 'Closed');
   const q = query.trim().toLowerCase();
   const shown = open.filter((g) => (type === 'All' || g.type === type) && (!q || g.name.toLowerCase().includes(q) || g.locality.toLowerCase().includes(q)));
-  const counts = useMemo(() => Object.fromEntries(GROUP_TYPES.map((t) => [t, open.filter((g) => g.type === t).length])), [open]);
+  const counts = useMemo(() => Object.fromEntries(groupTypes.map((t) => [t, open.filter((g) => g.type === t).length])), [open, groupTypes]);
 
   const myRequests = groups
     .flatMap((g) => g.requests.filter((r) => r.name === requester.name && r.kind !== 'Leave').map((r) => ({ g, r })))
@@ -56,9 +60,11 @@ export function JoinRequestsPage() {
 
   const submit = () => {
     if (!asking) return;
-    const transferFrom = asking.type === 'Homecell' && myHomecell && myHomecell.id !== asking.id ? myHomecell.name : undefined;
-    requestJoin(asking.id, { ...requester, note: note.trim() || (transferFrom ? `Moving from ${transferFrom}.` : 'I would like to join.'), otherGroup: transferFrom });
-    showToast(`${transferFrom ? 'Transfer' : 'Join'} request sent to ${asking.name} · the leader will review it`);
+    const transferFrom = oneHomecell && asking.type === 'Homecell' && myHomecell && myHomecell.id !== asking.id ? myHomecell.name : undefined;
+    const reqId = requestJoin(asking.id, { ...requester, note: note.trim() || (transferFrom ? `Moving from ${transferFrom}.` : 'I would like to join.'), otherGroup: transferFrom });
+    // Without join approval (Settings > Groups) the request is accepted straight away.
+    if (!joinApproval) decideRequest(asking.id, reqId, true, 'Automatic (no approval needed)');
+    showToast(joinApproval ? `${transferFrom ? 'Transfer' : 'Join'} request sent to ${asking.name} · the leader will review it` : `${requester.name} joined ${asking.name}`);
     setAsking(null);
     setNote('');
   };
@@ -73,7 +79,7 @@ export function JoinRequestsPage() {
     <div className="space-y-6 pb-10">
       <GroupsHeroCard
         title="Join requests"
-        subtitle={canReview ? 'Browse groups, request on behalf of a member, and review pending requests' : 'Find a group and ask to join. The leader approves your request.'}
+        subtitle={canReview ? 'Browse groups, request on behalf of a member, and review pending requests' : joinApproval ? 'Find a group and ask to join. The leader approves your request.' : 'Find a group and join it straight away.'}
         hideStandardActions
       />
 
@@ -166,7 +172,7 @@ export function JoinRequestsPage() {
       ) : (
         <>
           <div className="gf-no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Group type">
-            {(['All', ...GROUP_TYPES.filter((t) => counts[t])] as const).map((t) => (
+            {(['All', ...groupTypes.filter((t) => counts[t])]).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -177,8 +183,8 @@ export function JoinRequestsPage() {
                   type === t ? 'bg-[#1B2A4E] text-white' : 'bg-white text-[#1B2A4E] ring-1 ring-[#E6EAF2] hover:bg-[#F7F8FB]'
                 }`}
               >
-                {t !== 'All' && <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: GROUP_TYPE_THEME[t].cover }} />}
-                {t === 'All' ? 'All' : GROUP_TYPE_THEME[t].plural}
+                {t !== 'All' && <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: themeOf(t).cover }} />}
+                {t === 'All' ? 'All' : themeOf(t).plural}
                 <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${type === t ? 'bg-white/20' : 'bg-[#F2F4F8]'}`}>{t === 'All' ? open.length : counts[t]}</span>
               </button>
             ))}

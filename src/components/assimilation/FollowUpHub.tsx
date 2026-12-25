@@ -20,10 +20,12 @@ import {
   LEAD_BOARD_COLUMNS,
   OUTREACH_TEAM,
 } from '../../data/followUpData';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { StatusPill } from '../ui';
 import { StagePill } from './AssimilationPrimitives';
 import { FollowUpTaskDetailModal } from './FollowUpTaskDetailModal';
+import { useSettings } from '../../context/SettingsContext';
+import { followUpRules, scopeOfName } from '../../settings/processes';
 
 interface FollowUpHubProps {
   tasks: FollowUpTask[];
@@ -57,6 +59,9 @@ export function FollowUpHub({
   const [hoverCol, setHoverCol] = useState<FollowUpColumnId | null>(null);
   const [hoverMember, setHoverMember] = useState<string | null>(null);
 
+  const { state: settingsState } = useSettings();
+  const attemptsFor = (t: FollowUpTask) => followUpRules(settingsState, scopeOfName(t.branch)).attempts;
+
   const visibleTasks = useMemo(
     () =>
       branch === 'All branches'
@@ -82,7 +87,7 @@ export function FollowUpHub({
   }, [visibleTasks]);
 
   const quickAutoLog = (task: FollowUpTask, method: FollowUpMethod) => {
-    if (task.attempts.length >= 3 || task.column === 'closed') {
+    if (task.attempts.length >= attemptsFor(task) || task.column === 'closed') {
       setActiveTaskId(task.id);
       return;
     }
@@ -212,7 +217,7 @@ export function FollowUpHub({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <StagePill stageId={task.stage} />
                     <span className="rounded-full bg-[#F2F4F8] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[#1B2A4E]">
-                      {task.attempts.length} of 3
+                      {task.attempts.length} of {attemptsFor(task)}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-bold ${esc.bg} ${esc.text}`}
@@ -220,7 +225,7 @@ export function FollowUpHub({
                       {task.escalation === 'resident-pastor' && (
                         <ShieldAlert className="h-3 w-3" />
                       )}
-                      {esc.label}
+                      {task.escalationLabel ?? esc.label}
                     </span>
                     {task.homecellHandedOff && (
                       <StatusPill label="Homecell" variant="accent" />
@@ -380,7 +385,7 @@ export function FollowUpHub({
                                     {task.name}
                                   </p>
                                   <p className="truncate text-[11px] text-[#8A919A]">
-                                    {task.branch} · {task.attempts.length}/3
+                                    {task.branch} · {task.attempts.length}/{attemptsFor(task)}
                                   </p>
                                 </div>
                                 <span
@@ -398,7 +403,7 @@ export function FollowUpHub({
                                 <span
                                   className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${esc.bg} ${esc.text}`}
                                 >
-                                  {esc.label}
+                                  {task.escalationLabel ?? esc.label}
                                 </span>
                                 {task.closedOutcome && (
                                   <StatusPill

@@ -9,7 +9,10 @@ import { useServices } from '../../context/ServicesContext';
 import { useGroups } from '../../context/GroupsContext';
 import { usePeople } from '../../context/PeopleContext';
 import { UserRoleId } from '../../types';
-import { AUDIENCES, AttendanceMethod, Audience, SVC_TODAY, ServiceClass, ServiceOccurrence, Session, SessionType, fmtTime, toMin } from '../../data/servicesData';
+import { AUDIENCES, AttendanceMethod, Audience, SVC_TODAY, ServiceClass, ServiceOccurrence, Session, SessionType, countsForAbsentee, fmtTime, toMin } from '../../data/servicesData';
+import { useSettingValue } from '../../settings/useProcessRules';
+import { useSettings } from '../../context/SettingsContext';
+import { integrationOf } from '../../settings/system';
 
 const SESSION_TYPES: SessionType[] = ['Main service', 'Bible study', 'Children church', 'Breakout', 'Workshop', 'Prayer', 'Meal', 'Other'];
 const METHODS: AttendanceMethod[] = ['Roll call', 'Self check in', 'Usher desk', 'Headcount'];
@@ -22,6 +25,7 @@ export function SessionsManager({ service, onToast }: { service: ServiceOccurren
   const navigate = useNavigate();
   const { roleId, role } = useAuthRole();
   const { removeSession } = useServices();
+  const bibleStudyCounts = useSettingValue<boolean>('services.bibleStudyAbsent', service.branch);
   const [editing, setEditing] = useState<Session | 'new' | null>(null);
   const [classEdit, setClassEdit] = useState<{ session: Session; index: number | null } | null>(null);
   const [roll, setRoll] = useState<{ session: Session; cls: ServiceClass } | null>(null);
@@ -55,7 +59,7 @@ export function SessionsManager({ service, onToast }: { service: ServiceOccurren
                   <h4 className="text-[15px] font-bold text-[#1B2A4E]">{x.name}</h4>
                   <span className="rounded-full bg-[#E8ECF5] px-2.5 py-0.5 text-[11.5px] font-bold text-[#2B4373]">{x.type}</span>
                   <span className="rounded-full bg-[#F2F4F8] px-2.5 py-0.5 text-[11.5px] font-bold text-[#5C636B]">{x.audience}</span>
-                  {x.countsAbsentee && <span className="rounded-full bg-[#FDF1E1] px-2.5 py-0.5 text-[11.5px] font-bold text-[#945B12]">Counts for absentee</span>}
+                  {countsForAbsentee(x, bibleStudyCounts) && <span className="rounded-full bg-[#FDF1E1] px-2.5 py-0.5 text-[11.5px] font-bold text-[#945B12]">Counts for absentee</span>}
                 </div>
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-[#5C636B]">
                   <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5 text-[#2B4373]" />{fmtTime(x.start)} to {fmtTime(x.end)}</span>
@@ -151,10 +155,12 @@ export function SessionsManager({ service, onToast }: { service: ServiceOccurren
 function SessionDrawer({ service, session, onClose, onSaved }: { service: ServiceOccurrence; session: Session | 'new' | null; onClose: () => void; onSaved: (m: string) => void }) {
   const { role } = useAuthRole();
   const { saveSession } = useServices();
+  const bibleStudyCounts = useSettingValue<boolean>('services.bibleStudyAbsent', service.branch);
   const [d, setD] = useState<Session | null>(null);
   const [facilitators, setFacilitators] = useState('');
   const [online, setOnline] = useState(false);
   const [error, setError] = useState('');
+  const zoomConnected = integrationOf(useSettings().state, 'zoom').connected;
   useEffect(() => {
     if (!session) return;
     const main = service.sessions.find((x) => x.type === 'Main service') ?? service.sessions[0];
@@ -211,7 +217,10 @@ function SessionDrawer({ service, session, onClose, onSaved }: { service: Servic
           ))}
         </div>
         {online ? (
-          <input aria-label="Online link" value={d.online ?? ''} onChange={(e) => set('online', e.target.value)} placeholder="Zoom link" className={inputClass} />
+          <>
+            <input aria-label="Online link" value={d.online ?? ''} onChange={(e) => set('online', e.target.value)} placeholder="Zoom link" className={inputClass} />
+            <p className="text-[12px] text-[#5C636B]">{zoomConnected ? 'Zoom is connected. Paste the meeting link, or leave the host to create one.' : 'Zoom is not connected, so no meeting can be created here. Paste a link from another account.'}</p>
+          </>
         ) : (
           <input aria-label="Venue or room" value={d.venue} onChange={(e) => set('venue', e.target.value)} className={inputClass} />
         )}
@@ -235,9 +244,9 @@ function SessionDrawer({ service, session, onClose, onSaved }: { service: Servic
       <label className="flex items-center justify-between gap-4 rounded-[14px] border border-[#DDE0E6] p-4">
         <span>
           <span className="block text-[13px] font-bold text-[#1B2A4E]">Counts towards absentee rules</span>
-          <span className="block text-[12.5px] text-[#5C636B]">Off for Bible study by default, so missing it alone does not flag someone.</span>
+          <span className="block text-[12.5px] text-[#5C636B]">{`Bible study is ${bibleStudyCounts ? 'on' : 'off'} by default (Settings > Services), so missing it alone ${bibleStudyCounts ? 'flags' : 'does not flag'} someone.`}</span>
         </span>
-        <input type="checkbox" checked={d.countsAbsentee} onChange={(e) => set('countsAbsentee', e.target.checked)} className="h-5 w-5 accent-[#A6CE39]" />
+        <input type="checkbox" checked={countsForAbsentee(d, bibleStudyCounts)} onChange={(e) => set('countsAbsentee', e.target.checked)} className="h-5 w-5 accent-[#A6CE39]" />
       </label>
       {errorText(error)}
     </FinanceDrawer>

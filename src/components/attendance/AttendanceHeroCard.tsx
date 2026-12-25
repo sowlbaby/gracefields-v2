@@ -12,7 +12,7 @@ import {
   Upload,
   UserX,
 } from 'lucide-react';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { SampleDataBadge } from '../ui';
 import { SERVICE_INSTANCES } from '../../data/attendanceData';
 import { useAttendanceOps } from '../../context/AttendanceOpsContext';

@@ -14,9 +14,7 @@ import {
   CollectionSheet,
   DEMO_NOW,
   DENOMINATIONS,
-  METHODS,
   Method,
-  SHEET_ROWS,
   SheetRow,
   UNALLOCATED,
   denominationTotal,
@@ -28,6 +26,8 @@ import {
   sheetTotal,
   weekOf,
 } from '../data/financeData';
+import { useSettingValue } from '../settings/useProcessRules';
+import { useFinanceLists } from '../settings/useProcessRules';
 
 const SHORT: Record<Method, string> = { Cash: 'Cash', MoMo: 'MoMo', POS: 'POS', 'Bank transfer': 'Bank', 'Payment link': 'Link' };
 const toText = (p?: number) => (p ? (p / 100).toFixed(2).replace(/\.00$/, '') : '');
@@ -39,6 +39,8 @@ export function CollectionSheetPage() {
   const access = financeAccess(roleId);
   const { sheets, entries, updateSheet, postSheet, isLocked } = useFinance();
   const sheet = sheets.find((s) => s.id === id);
+  const twoCounters = useSettingValue<boolean>('finance.twoCounters', sheet?.ledgerId);
+  const { methodsAll: sheetMethods } = useFinanceLists(sheet?.ledgerId);
   const [toast, showToast] = useToast();
   const [confirmPost, setConfirmPost] = useState(false);
 
@@ -62,7 +64,7 @@ export function CollectionSheetPage() {
   };
 
   const postBlock =
-    sheet.status !== 'Signed' ? 'Both counters must sign first' : unallocated > 0 ? `Allocate ${fmtGhs(unallocated)} to a category before posting` : locked ? `Week ${weekOf(sheet.date)} is locked` : '';
+    sheet.status !== 'Signed' ? (twoCounters ? 'Both counters must sign first' : 'The counter must sign first') : unallocated > 0 ? `Allocate ${fmtGhs(unallocated)} to a category before posting` : locked ? `Week ${weekOf(sheet.date)} is locked` : '';
 
   return (
     <div className="pb-10">
@@ -117,13 +119,14 @@ export function CollectionSheetPage() {
           <DenominationsCard sheet={sheet} cash={cash} editable={editable} onChange={(d) => updateSheet(sheet.id, { denominations: d })} />
           <SignOffCard
             sheet={sheet}
+            twoCounters={twoCounters}
             ownDesk={ownDesk}
             persona={role.personaName}
             blockReason={total === 0 ? 'Enter the amounts first' : cashMismatch ? 'Cash column must match the denomination count' : ''}
             onSign={(slot, name) => {
               const counters: CollectionSheet['counters'] = [...sheet.counters];
               counters[slot] = { name, at: new Date(Math.max(Date.now(), Date.parse(DEMO_NOW))).toISOString() };
-              updateSheet(sheet.id, { counters, status: counters.every(Boolean) ? 'Signed' : 'Counting' });
+              updateSheet(sheet.id, { counters, status: (twoCounters ? counters.every(Boolean) : counters.some(Boolean)) ? 'Signed' : 'Counting' });
               showToast(`${name} signed`);
             }}
             onClear={() => {
@@ -182,7 +185,7 @@ export function CollectionSheetPage() {
         }
       >
         <ul className="space-y-1.5 text-[13px]">
-          {METHODS.map((m) => {
+          {sheetMethods.map((m) => {
             const v = sheetTotal(sheet.grid, m);
             return v ? (
               <li key={m} className="flex justify-between"><span className="text-[#5C636B]">{m}</span><span className="font-bold text-[#1B2A4E] tabular-nums">{fmtGhs(v)}</span></li>
@@ -219,8 +222,19 @@ function CellInput({ value, onCommit, label, disabled }: { value?: number; onCom
   );
 }
 
+/** Columns are the ledger's payment methods and rows the income categories from Settings, plus anything already entered on this sheet. */
+function useSheetLists(sheet: CollectionSheet) {
+  const { income, methods } = useFinanceLists(sheet.ledgerId);
+  const used = Object.entries(sheet.grid).filter(([, v]) => v && Object.values(v).some(Boolean));
+  return {
+    methods: [...new Set([...methods, ...used.flatMap(([, v]) => Object.keys(v!).filter((m) => v![m]))])],
+    rows: [...new Set([...income, ...used.map(([r]) => r).filter((r) => r !== UNALLOCATED), UNALLOCATED])] as SheetRow[],
+  };
+}
+
 function SheetGrid({ sheet, editable, onCell }: { sheet: CollectionSheet; editable: boolean; onCell: (r: SheetRow, m: Method, p: number) => void }) {
-  const rowTotal = (r: SheetRow) => METHODS.reduce((a, m) => a + (sheet.grid[r]?.[m] ?? 0), 0);
+  const { methods, rows } = useSheetLists(sheet);
+  const rowTotal = (r: SheetRow) => methods.reduce((a, m) => a + (sheet.grid[r]?.[m] ?? 0), 0);
   return (
     <>
       {/* Desktop and tablet: the full grid */}
@@ -229,19 +243,19 @@ function SheetGrid({ sheet, editable, onCell }: { sheet: CollectionSheet; editab
           <thead>
             <tr className="bg-[#F7F8FB] text-[12px] font-bold text-[#5C636B]">
               <th className="px-6 py-2.5 text-left">Category</th>
-              {METHODS.map((m) => (
+              {methods.map((m) => (
                 <th key={m} className="px-1.5 py-2.5 text-right">
-                  <span className="inline-flex items-center gap-1"><MethodIcon method={m} className="h-3.5 w-3.5" />{SHORT[m]}</span>
+                  <span className="inline-flex items-center gap-1"><MethodIcon method={m} className="h-3.5 w-3.5" />{SHORT[m] ?? m}</span>
                 </th>
               ))}
               <th className="px-6 py-2.5 text-right">Total</th>
             </tr>
           </thead>
           <tbody>
-            {SHEET_ROWS.map((r) => (
+            {rows.map((r) => (
               <tr key={r} className={`border-t border-[#EEF1F6] ${r === UNALLOCATED ? 'bg-[#FBF7EF]' : ''}`}>
                 <td className="h-14 px-6 font-semibold whitespace-nowrap text-[#1B2A4E]">{r === 'Missions/outreaches/crusades' ? 'Missions' : r}</td>
-                {METHODS.map((m) => (
+                {methods.map((m) => (
                   <td key={m} className="w-[104px] px-1.5">
                     <CellInput value={sheet.grid[r]?.[m]} onCommit={(p) => onCell(r, m, p)} label={`${r} ${m}`} disabled={!editable} />
                   </td>
@@ -253,7 +267,7 @@ function SheetGrid({ sheet, editable, onCell }: { sheet: CollectionSheet; editab
           <tfoot>
             <tr className="h-14 border-t-2 border-[#1B2A4E]/20 font-bold text-[#1B2A4E]">
               <td className="px-6">Total</td>
-              {METHODS.map((m) => (
+              {methods.map((m) => (
                 <td key={m} className="px-2 text-right tabular-nums">{fmtGhs(sheetTotal(sheet.grid, m)).replace('GHS ', '')}</td>
               ))}
               <td className="px-6 text-right whitespace-nowrap tabular-nums">{fmtGhs(sheetTotal(sheet.grid))}</td>
@@ -264,16 +278,16 @@ function SheetGrid({ sheet, editable, onCell }: { sheet: CollectionSheet; editab
 
       {/* Phone: one card per category */}
       <ul className="space-y-3 md:hidden">
-        {SHEET_ROWS.map((r) => (
+        {rows.map((r) => (
           <li key={r} className={`rounded-xl border border-[#DDE0E6] p-3.5 ${r === UNALLOCATED ? 'bg-[#FBF7EF]' : ''}`}>
             <div className="mb-2.5 flex items-center justify-between">
               <span className="text-[13.5px] font-bold text-[#1B2A4E]">{r}</span>
               <span className="text-[13px] font-bold text-[#1B2A4E] tabular-nums">{fmtGhs(rowTotal(r))}</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {METHODS.map((m) => (
+              {methods.map((m) => (
                 <label key={m} className="text-[11.5px] font-semibold text-[#5C636B]">
-                  {SHORT[m]}
+                  {SHORT[m] ?? m}
                   <CellInput value={sheet.grid[r]?.[m]} onCommit={(p) => onCell(r, m, p)} label={`${r} ${m} (mobile)`} disabled={!editable} />
                 </label>
               ))}
@@ -363,6 +377,7 @@ function DenominationsCard({ sheet, cash, editable, onChange }: { sheet: Collect
 
 function SignOffCard({
   sheet,
+  twoCounters,
   ownDesk,
   persona,
   blockReason,
@@ -370,6 +385,7 @@ function SignOffCard({
   onClear,
 }: {
   sheet: CollectionSheet;
+  twoCounters: boolean;
   ownDesk: boolean;
   persona: string;
   blockReason: string;
@@ -379,9 +395,9 @@ function SignOffCard({
   const crew = COUNTERS[sheet.ledgerId];
   const hint = useMemo(() => crew.map((c) => `${c.name}: ${c.pin}`).join(' · '), [crew]);
   return (
-    <FinCard title={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#2B4373]" />Counter sign-off</span>} tooltip={`Two different counters must sign with their PIN. Sample PINs: ${hint}`}>
+    <FinCard title={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#2B4373]" />Counter sign-off</span>} tooltip={`${twoCounters ? 'Two different counters must sign' : 'One counter signs'} with their PIN (Settings > Finance > Two counter rule). Sample PINs: ${hint}`}>
       <div className="space-y-4">
-        {([0, 1] as const).map((slot) => (
+        {(twoCounters ? ([0, 1] as const) : ([0] as const)).map((slot) => (
           <CounterSlot
             key={slot}
             slot={slot}

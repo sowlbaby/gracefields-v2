@@ -10,12 +10,16 @@ import { downloadCsv } from '../components/finance/exportUtils';
 import { EmptyState, Modal } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
-import { EXPENSE_CATEGORIES, FinanceEntry, INCOME_CATEGORIES, LEDGERS, METHODS, MONTHS, fmtGhs, monthLabel } from '../data/financeData';
+import { FinanceEntry, LEDGERS, MONTHS, fmtGhs, monthLabel } from '../data/financeData';
+import { useChurch, useExportLog, useFinanceLists } from '../settings/useProcessRules';
 
 const sum = (l: FinanceEntry[]) => l.reduce((a, e) => a + e.amount, 0);
 const STEPS = ['Ledgers closed', 'Sent to GO', 'GO approved', 'With GEM accountant'];
 
 export function MonthlyReportPage() {
+  const { incomeAll, expenseAll, methodsAll } = useFinanceLists();
+  const church = useChurch();
+  const logExport = useExportLog();
   const navigate = useNavigate();
   const { roleId, role } = useAuthRole();
   const access = financeAccess(roleId);
@@ -57,15 +61,16 @@ export function MonthlyReportPage() {
   const totalIncome = sum(income);
   const totalExpenses = sum(expenses);
   const catCell = (list: FinanceEntry[], cat: string, ledger?: string) => sum(list.filter((e) => e.category === cat && (!ledger || e.ledgerId === ledger)));
-  const incomeCats = INCOME_CATEGORIES.filter((c) => catCell(income, c));
-  const expenseCats = EXPENSE_CATEGORIES.filter((c) => catCell(expenses, c));
+  const incomeCats = incomeAll.filter((c) => catCell(income, c));
+  const expenseCats = expenseAll.filter((c) => catCell(expenses, c));
 
   const act = status === 'Open' && who.isChurchTreasurer ? { label: 'Send to GO', ready: closedLedgers === LEDGERS.length } : status === 'Awaiting GO' && who.isGO ? { label: 'Approve and send to GEM', ready: true } : null;
 
   const exportExcel = () => {
+    logExport(`Finance · Consolidated monthly report ${monthLabel(month)}`, byLedger.length);
     const money = (n: number) => (n / 100).toFixed(2);
     downloadCsv(`gracefields-consolidated-${month}.csv`, [
-      ['Gracefields Chapel · Consolidated monthly report', monthLabel(month), status === 'Closed' ? 'Final' : 'Draft'],
+      [`${church.name} · Consolidated monthly report`, monthLabel(month), status === 'Closed' ? 'Final' : 'Draft'],
       [],
       ['Ledger', 'Income', 'Expenses', 'Net', 'Transfers in', 'Transfers out'],
       ...byLedger.map((r) => [r.l.name, money(r.income), money(r.expenses), money(r.net), money(r.tin), money(r.tout)]),
@@ -76,7 +81,7 @@ export function MonthlyReportPage() {
       ...incomeCats.map((c) => [c, ...LEDGERS.map((l) => money(catCell(income, c, l.id))), money(catCell(income, c))]),
       [],
       ['Method', 'Amount'],
-      ...METHODS.map((m) => [m, money(sum(income.filter((e) => e.method === m)))]),
+      ...methodsAll.map((m) => [m, money(sum(income.filter((e) => e.method === m)))]),
       [],
       ['Expense category', ...LEDGERS.map((l) => l.name), 'Total'],
       ...expenseCats.map((c) => [c, ...LEDGERS.map((l) => money(catCell(expenses, c, l.id))), money(catCell(expenses, c))]),
@@ -227,7 +232,7 @@ export function MonthlyReportPage() {
           <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[360px_1fr]">
             <FinCard title="Income by method">
               <ul className="space-y-3">
-                {METHODS.map((m) => {
+                {methodsAll.map((m) => {
                   const v = sum(income.filter((e) => e.method === m));
                   const pct = totalIncome ? (v / totalIncome) * 100 : 0;
                   return (

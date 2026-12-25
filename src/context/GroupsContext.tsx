@@ -1,4 +1,6 @@
 import { ReactNode, createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useSettings } from './SettingsContext';
+import { groupShown } from '../settings/impact';
 import { Frequency, Group, GroupMember, GroupRequest, GroupType, INITIAL_GROUPS, LeaderRole, MeetingDay, initialsOf } from '../data/groupsData';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -103,7 +105,11 @@ export function GroupsProvider({ children }: { children: ReactNode }) {
     setGroups((prev) => prev.map((g) => (g.id === id ? fn(g) : g)));
   }, []);
 
-  const getGroup = useCallback((id: string | undefined) => groups.find((g) => g.id === id), [groups]);
+  // Groups whose feature is off in their branch drop out of every list, count and picker.
+  // They stay in state, so they come back unchanged when the feature is turned on again.
+  const { state: settingsState } = useSettings();
+  const shown = useMemo(() => groups.filter((g) => groupShown(settingsState, g)), [groups, settingsState]);
+  const getGroup = useCallback((id: string | undefined) => shown.find((g) => g.id === id), [shown]);
 
   const addMembers = useCallback<GroupsValue['addMembers']>(
     (groupId, people, by) =>
@@ -384,7 +390,7 @@ export function GroupsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      groups,
+      groups: shown,
       getGroup,
       addMembers,
       removeMember,
@@ -400,7 +406,7 @@ export function GroupsProvider({ children }: { children: ReactNode }) {
       createGroup,
       requestJoin,
     }),
-    [groups, getGroup, addMembers, removeMember, transferMember, appointLeader, endAppointment, decideRequest, assignRoster, unassignRoster, updateSettings, mergeGroup, recordMeeting, createGroup, requestJoin],
+    [shown, getGroup, addMembers, removeMember, transferMember, appointLeader, endAppointment, decideRequest, assignRoster, unassignRoster, updateSettings, mergeGroup, recordMeeting, createGroup, requestJoin],
   );
 
   return <GroupsContext.Provider value={value}>{children}</GroupsContext.Provider>;

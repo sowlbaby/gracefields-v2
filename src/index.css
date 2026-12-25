@@ -793,10 +793,117 @@ button:not(:disabled):active {
     opacity: 1 !important;
     animation: none !important;
   }
+  /* The app scrolls inside fixed-height panels; on paper everything flows onto pages. */
+  .h-\[100dvh\],
+  .gf-scroll,
+  [data-analytics-scroll] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .gf-page-enter {
+    animation: none !important;
+    transform: none !important;
+  }
+  /* Reports: plain white A4 with the frame removed; charts scale to the page width. */
+  .gf-report {
+    max-width: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  .gf-report > div:last-child {
+    padding: 0 !important;
+  }
+  .h-\[100dvh\],
+  [data-analytics-scroll] {
+    background: #fff !important;
+  }
+  .gf-report-block,
+  .gf-report-table tr {
+    break-inside: avoid;
+  }
+  .gf-report-table thead {
+    display: table-header-group;
+  }
+  .gf-report-table tfoot {
+    display: table-row-group;
+  }
+  .gf-report h2,
+  .gf-report h3 {
+    break-after: avoid;
+  }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .gf-print-only {
+    display: block !important;
+  }
+}
+
+.gf-print-only {
+  display: none;
 }
 
 /* Group pins (Homecells map, wizard location) */
 .gf-pin-cell {
   background-color: #A6CE39;
   color: #1B2A4E;
+}
+
+/* Report charts are drawn at a set size and scale to the column, on screen and on paper. */
+.gf-report .recharts-wrapper,
+.gf-report .recharts-surface {
+  width: 100% !important;
+  height: auto !important;
+}
+
+@layer components {
+  /* Settings tables: framed, with a shaded header and a line between every row. */
+  .gf-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid #d3d8e0;
+    border-radius: 14px;
+  }
+  .gf-table thead th {
+    background: #f7f8fb;
+    border-bottom: 1px solid #d3d8e0;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    vertical-align: bottom;
+  }
+  .gf-table thead tr:first-child > :first-child {
+    border-top-left-radius: 13px;
+  }
+  .gf-table thead tr:first-child > :last-child {
+    border-top-right-radius: 13px;
+  }
+  .gf-table th:first-child,
+  .gf-table td:first-child {
+    padding-left: 16px;
+  }
+  .gf-table th:last-child,
+  .gf-table td:last-child {
+    padding-right: 16px;
+  }
+  .gf-table tbody tr > * {
+    border-bottom: 1px solid #dfe3ea;
+  }
+  .gf-table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .gf-table tbody tr:hover > * {
+    background-color: #fafbfc;
+  }
+
+  /* Settings lists: a frame around the list and a line between every item. */
+  .gf-list {
+    border: 1px solid #d8dde5;
+    border-radius: 14px;
+  }
+  .gf-list > * {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }

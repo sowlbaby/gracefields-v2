@@ -11,7 +11,8 @@ import { Modal } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
 import { usePeople } from '../context/PeopleContext';
-import { DEMO_TODAY, LedgerId, METHODS, Method, fmtGhs, ledgerName, parseGhs, weekOf } from '../data/financeData';
+import { DEMO_TODAY, LedgerId, Method, fmtGhs, ledgerName, parseGhs, weekOf } from '../data/financeData';
+import { useFinanceLists, useIndividualGiving } from '../settings/useProcessRules';
 
 interface Row {
   key: number;
@@ -36,9 +37,11 @@ const isEmpty = (r: Row) => !r.giver && !r.anonymous && !r.amount.trim() && !r.q
 const cellId = (key: number, col: Col) => `bt-${key}-${col}`;
 
 export function BulkTithePage() {
+  const { methods } = useFinanceLists();
   const navigate = useNavigate();
   const { roleId, role } = useAuthRole();
   const access = financeAccess(roleId);
+  const individual = useIndividualGiving();
   const { entries, addEntries, isLocked } = useFinance();
   const { people } = usePeople();
   const [rows, setRows] = useState<Row[]>(() => [blank(), blank(), blank()]);
@@ -49,7 +52,7 @@ export function BulkTithePage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const ledger = access?.recordLedger;
-  if (!access || !ledger || !access.individual) return <Navigate to="/finance" replace />;
+  if (!access || !ledger || !individual) return <Navigate to="/finance" replace />;
 
   const patch = (key: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
   const focus = (key: number, col: Col) => window.setTimeout(() => document.getElementById(cellId(key, col))?.focus(), 0);
@@ -128,7 +131,7 @@ export function BulkTithePage() {
         const name = get(cells, 'Name').toLowerCase();
         // Deceased members are left unmatched so the treasurer sees and resolves the row.
         const p = people.find((x) => x.membershipStatus !== 'Deceased' && ((no && x.membershipNo.toLowerCase() === no) || (name && x.fullName.toLowerCase() === name)));
-        const m = METHODS.find((x) => x.toLowerCase().startsWith(get(cells, 'Method').toLowerCase() || 'cash')) ?? 'Cash';
+        const m = methods.find((x) => x.toLowerCase().startsWith(get(cells, 'Method').toLowerCase() || 'cash')) ?? 'Cash';
         const d = get(cells, 'Date');
         return {
           ...blank(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : DEMO_TODAY, m),
@@ -230,7 +233,7 @@ export function BulkTithePage() {
                     </td>
                     <td className="px-2 py-2">
                       <select id={cellId(r.key, 'method')} aria-label={`Row ${i + 1} method`} value={r.method} onChange={(e) => patch(r.key, { method: e.target.value as Method })} onKeyDown={(e) => onEnter(e, r)} className={cell()}>
-                        {METHODS.map((m) => <option key={m}>{m}</option>)}
+                        {methods.map((m) => <option key={m}>{m}</option>)}
                       </select>
                     </td>
                     <td className="px-2 py-2">
@@ -299,7 +302,7 @@ export function BulkTithePage() {
         }
       >
         <ul className="space-y-1.5 text-[13px]">
-          {METHODS.map((m) => {
+          {methods.map((m) => {
             const list = filled.filter((r) => r.method === m);
             return list.length ? (
               <li key={m} className="flex justify-between">

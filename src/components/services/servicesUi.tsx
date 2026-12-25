@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Briefcase, CalendarDays, CheckCircle2, Church, ClipboardList, Clock, Cross, ExternalLink, Flame, Globe, Hash, HeartHandshake, Home, Layers, LucideIcon, MapPin, Moon, Music, PartyPopper, Plus, QrCode, Star, Sunrise, UserCheck, Users, Video } from 'lucide-react';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { Modal, ProgressRing, SampleDataBadge } from '../ui';
 import { OfflineBanner } from '../finance/financeUi';
 import { FinanceDrawer, errorText, ghostButton, inputClass, labelClass, primaryButton } from '../finance/financeForm';

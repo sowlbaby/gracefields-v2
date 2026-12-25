@@ -16,9 +16,7 @@ import { usePeople } from '../context/PeopleContext';
 import { useVisitors, VisitorRegistrationResult } from '../context/VisitorsContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import {
-  HOW_HEARD_OPTIONS,
   INVITING_MEMBERS,
-  KUMASI_LOCALITIES,
   SERVICE_QR_OPTIONS,
   normalizePhone,
 } from '../data/akwaabaData';
@@ -26,8 +24,12 @@ import { BRANCHES } from '../data/mockData';
 import { formatGhanaPhone } from '../components/people/personVisuals';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
 import { FormField, GfToggle, inputBaseClasses } from '../components/ui';
+import { useSettingValue } from '../settings/useProcessRules';
+import { ConsentNote, useConsentVersion } from '../components/settings/SystemPanels';
 
 export function VisitorRegisterPage() {
+  const localities = useSettingValue<string[]>('lists.localities');
+  const referrals = useSettingValue<string[]>('lists.referral');
   const navigate = useNavigate();
   const { people } = usePeople();
   const {
@@ -57,6 +59,7 @@ export function VisitorRegisterPage() {
   const [prayerOpen, setPrayerOpen] = useState(false);
   const [prayerRequest, setPrayerRequest] = useState('');
   const [consent, setConsent] = useState(true);
+  const consentVersion = useConsentVersion();
   const [result, setResult] = useState<VisitorRegistrationResult | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
@@ -80,8 +83,8 @@ export function VisitorRegisterPage() {
 
   const filteredLocalities = useMemo(() => {
     const q = locQuery.trim().toLowerCase();
-    return q ? KUMASI_LOCALITIES.filter((l) => l.toLowerCase().includes(q)) : KUMASI_LOCALITIES;
-  }, [locQuery]);
+    return q ? localities.filter((l) => l.toLowerCase().includes(q)) : localities;
+  }, [locQuery, localities]);
 
   const memberOptions = useMemo(() => {
     const combined = Array.from(
@@ -111,6 +114,7 @@ export function VisitorRegisterPage() {
         invitedBy,
         prayerRequest,
         consent,
+        consentVersion,
         source: 'Registration',
       },
       role.personaName,
@@ -412,7 +416,7 @@ export function VisitorRegisterPage() {
             <div className="space-y-2">
               <p className="text-[12.5px] font-bold text-[#1B2A4E]">How heard</p>
               <div className="flex flex-wrap gap-1.5">
-                {HOW_HEARD_OPTIONS.map((opt) => (
+                {referrals.map((opt) => (
                   <button
                     key={opt}
                     type="button"
@@ -497,6 +501,7 @@ export function VisitorRegisterPage() {
               label="Consent to contact"
               description="SMS & WhatsApp · Required"
             />
+            <ConsentNote className="-mt-2" />
 
             <button
               type="submit"

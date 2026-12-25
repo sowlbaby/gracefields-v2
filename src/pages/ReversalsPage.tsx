@@ -11,6 +11,8 @@ import { EmptyState, Modal } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
 import { APPROVAL_LIMITS, CURRENT_WEEK, FinanceEntry, LedgerId, ReversalRequest, fmtDate, fmtDateTime, fmtGhs, ledgerName, weekLabel, weekOf } from '../data/financeData';
+import { useSettings } from '../context/SettingsContext';
+import { expenseSteps } from '../settings/approvals';
 
 type Tab = ReversalRequest['status'];
 const TABS: Tab[] = ['Pending', 'Approved', 'Rejected'];
@@ -22,6 +24,7 @@ export function ReversalsPage() {
   const { roleId, role } = useAuthRole();
   const { access, view, setView } = useFinanceLevel();
   const { entries, reversals, decideReversal, decideExpense } = useFinance();
+  const { state: settingsState } = useSettings();
   const [tab, setTab] = useState<Tab>('Pending');
   const [open, setOpen] = useState<FinanceEntry | null>(null);
   const [deciding, setDeciding] = useState<{ kind: 'reversal' | 'expense'; id: string; approve: boolean } | null>(null);
@@ -33,6 +36,8 @@ export function ReversalsPage() {
 
   const inView = (l: LedgerId) => view === 'church' || l === view;
   const canDecide = (l: LedgerId) => (l === 'hq' ? who.isGO : who.isChurchTreasurer);
+  // Over limit expenses follow their chain: only the person at the waiting step decides.
+  const canDecideExpense = (e: FinanceEntry) => !!expenseSteps(settingsState, e)[e.approvals?.length ?? 0]?.people.includes(role.personaName);
   const list = reversals.filter((r) => inView(r.ledgerId)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   const rows = list.filter((r) => r.status === tab);
   const pendingExpenses = entries.filter((e) => e.status === 'Pending approval' && inView(e.ledgerId));
@@ -49,7 +54,7 @@ export function ReversalsPage() {
           ? `Reversal approved · posted in week ${CURRENT_WEEK}`
           : 'Reversal rejected'
         : deciding.approve
-          ? 'Expense approved and posted'
+          ? 'Expense approved'
           : 'Expense rejected',
     );
     setDeciding(null);
@@ -95,7 +100,7 @@ export function ReversalsPage() {
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF1F6] pt-4">
                   <span className="text-[12px] font-semibold text-[#5C636B]">Recorded by {e.recordedBy} · needs {approverFor(e.ledgerId)}</span>
-                  {canDecide(e.ledgerId) && (
+                  {canDecideExpense(e) && (
                     <div className="flex gap-2">
                       <button type="button" onClick={() => ask('expense', e.id, false)} className={`${secondaryButton} !h-9 !text-[#B03A33]`}>Reject</button>
                       <button type="button" onClick={() => ask('expense', e.id, true)} className={`${primaryButton} !h-9`}>Approve</button>

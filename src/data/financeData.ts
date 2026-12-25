@@ -42,7 +42,8 @@ export const INCOME_CATEGORIES = [
   'Welfare income',
   'Sundry income',
 ] as const;
-export type IncomeCategory = (typeof INCOME_CATEGORIES)[number];
+/** Offered categories come from Settings > Finance; posted entries keep the name they were given. */
+export type IncomeCategory = string;
 
 export const EXPENSE_CATEGORIES = [
   'Administrative and general',
@@ -60,13 +61,14 @@ export const EXPENSE_CATEGORIES = [
   'Sundry payments',
   'Capital expenditure',
 ] as const;
-export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export type ExpenseCategory = string;
 
 /** Categories that are individual giving and should link to a person. */
 export const INDIVIDUAL_CATEGORIES: IncomeCategory[] = ['Tithes', 'Thanksgiving', 'Pledges'];
 
 export const METHODS = ['Cash', 'MoMo', 'POS', 'Bank transfer', 'Payment link'] as const;
-export type Method = (typeof METHODS)[number];
+/** Offered methods come from Settings > Finance > Payment methods. */
+export type Method = string;
 export const MOMO_NETWORKS = ['MTN', 'Telecel', 'AirtelTigo'] as const;
 export type MomoNetwork = (typeof MOMO_NETWORKS)[number];
 
@@ -134,9 +136,26 @@ export const fmtDate = (isoDate: string) =>
 export const fmtDateTime = (isoTs: string) =>
   new Date(isoTs).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' });
 /** Report for week w is due on the Tuesday after it ends. */
-export const reportDue = (w: number) => {
+/**
+ * Rules from Settings > Finance. FinanceProvider copies the published values in here on every
+ * settings change, so the plain helpers below follow them without each caller passing them in.
+ */
+export const FINANCE_RULES = {
+  /** Day after the week ends when the report is due, per ledger (falls back to `church`). */
+  reportDueDay: { church: 'Tuesday' } as Record<string, string>,
+  remittancePct: 10,
+  remittanceDay: 5,
+  transferFlagDays: 7,
+  /** Expense approval limit in pesewas per ledger; `church` is the branch default, `hq` is HQ Central. */
+  limits: { church: 1000000, hq: 5000000 } as Record<string, number>,
+};
+export const setFinanceRules = (r: typeof FINANCE_RULES) => Object.assign(FINANCE_RULES, r);
+const DUE_OFFSET: Record<string, number> = { Monday: 0, Tuesday: 1, Wednesday: 2 };
+
+export const reportDue = (w: number, ledgerId?: string) => {
   const d = weekStart(w + 1);
-  d.setUTCDate(d.getUTCDate() + 1);
+  const day = (ledgerId && FINANCE_RULES.reportDueDay[ledgerId]) || FINANCE_RULES.reportDueDay.church;
+  d.setUTCDate(d.getUTCDate() + (DUE_OFFSET[day] ?? 1));
   return d;
 };
 
@@ -190,6 +209,8 @@ export interface FinanceEntry {
   welfareRef?: string;
   status: EntryStatus;
   recordedBy: string;
+  /** Steps of the expense approval chain already approved, in order. */
+  approvals?: { position: string; by: string; at: string }[];
   recordedAt: string;
 }
 
@@ -261,7 +282,7 @@ export const UNALLOCATED = 'Unallocated';
 export type SheetRow = IncomeCategory | typeof UNALLOCATED;
 export const SHEET_ROWS: SheetRow[] = [...INCOME_CATEGORIES, UNALLOCATED];
 /** Amounts in pesewas by row then method. */
-export type SheetGrid = Partial<Record<SheetRow, Partial<Record<Method, number>>>>;
+export type SheetGrid = Partial<Record<SheetRow, Record<Method, number>>>;
 
 export const DENOMINATIONS = [200, 100, 50, 20, 10, 5, 2, 1] as const;
 export interface Signature {
@@ -284,8 +305,9 @@ export interface CollectionSheet {
   postedAt?: string;
 }
 
+/** Every row on the sheet counts, including categories added in Settings. */
 export const sheetTotal = (grid: SheetGrid, method?: Method) =>
-  SHEET_ROWS.reduce((a, r) => a + (method ? grid[r]?.[method] ?? 0 : Object.values(grid[r] ?? {}).reduce((x, v) => x + (v ?? 0), 0)), 0);
+  Object.values(grid).reduce((a, row) => a + (method ? row?.[method] ?? 0 : Object.values(row ?? {}).reduce((x, v) => x + (v ?? 0), 0)), 0);
 export const denominationTotal = (d: NonNullable<CollectionSheet['denominations']>) =>
   DENOMINATIONS.reduce((a, v) => a + (d.notes[v] ?? 0) * v * 100, 0) + d.coins;
 
@@ -588,7 +610,84 @@ function generateEntries(): { entries: FinanceEntry[]; sheets: CollectionSheet[]
 }
 
 const GENERATED = generateEntries();
-const BASE_ENTRIES = GENERATED.entries;
+
+/** First week of the 18 months of history: Monday 30 Jun 2025. */
+export const HISTORY_START_WEEK = -25;
+
+/**
+ * Earlier books (Jul 2025 to Sep 2026), brought forward so analytics has 18 months. Same rates
+ * and mixes as the live weeks, with Easter and Christmas higher and August lower. These weeks
+ * count as closed (see isLocked) and carry no collection sheets. Ids start with "fh-" so the
+ * live entries keep their numbers.
+ */
+function generateHistory(): FinanceEntry[] {
+  const out: FinanceEntry[] = [];
+  let n = 0;
+  const push = (e: Omit<FinanceEntry, 'id' | 'status'>) => e.date >= '2025-07-01' && out.push({ status: 'Posted', ...e, id: `fh-${++n}` });
+  const august = (w: number) => (w >= -22 && w <= -18) || (w >= 31 && w <= 35);
+  const season = (w: number) => (w === 14 ? 1.3 : w === 0 ? 1.25 : w === 1 ? 1.1 : august(w) ? 0.9 : 1);
+  for (const ledger of LEDGERS) {
+    for (let w = HISTORY_START_WEEK; w < CURRENT_WEEK - 11; w++) {
+      const rand = seeded(`hist-${ledger.id}-${w}`);
+      const monday = weekStart(w);
+      const day = (k: number) => {
+        const d = new Date(monday);
+        d.setUTCDate(d.getUTCDate() + k);
+        return iso(d);
+      };
+      const growth = 0.9 + ((w - HISTORY_START_WEEK) / (CURRENT_WEEK - 11 - HISTORY_START_WEEK)) * 0.1;
+      const weekly = WEEKLY_BASE[ledger.id] * season(w) * growth * (0.9 + rand() * 0.2);
+      const by = ledger.treasurer;
+      const note = 'Brought forward from the books';
+      if (ledger.kind === 'branch') {
+        const services = ledger.id === 'ahodwo' ? [['Sunday First Service', 6, 0.33], ['Sunday Second Service', 6, 0.42], ['Midweek Service', 2, 0.1]] as const : [['Sunday First Service', 6, 0.72], ['Midweek Service', 2, 0.12]] as const;
+        for (const [service, d, share] of services) {
+          for (const [category, cShare] of CATEGORY_MIX) {
+            const catTotal = weekly * share * cShare * (category === 'Tithes' ? 0.45 : 1);
+            for (const [method, mShare] of METHOD_MIX.slice(0, 2)) {
+              const amount = cedis(catTotal * (mShare / 0.8) * (0.85 + rand() * 0.3), rand);
+              if (amount >= 500) push({ ledgerId: ledger.id, type: 'Income', date: day(d), category, method, network: method === 'MoMo' ? 'MTN' : undefined, amount, service, note, source: 'Manual', recordedBy: by, recordedAt: timeOn(day(d), 15, 0) });
+            }
+          }
+        }
+        const named = (ledger.id === 'ahodwo' ? 14 : 6) + Math.floor(rand() * 4);
+        const tithePool = weekly * 0.43 * 0.55 + weekly * 0.12 * 0.3;
+        for (let i = 0; i < named; i++) {
+          const weekday = rand() < 0.65 ? 6 : Math.floor(rand() * 5);
+          const method: Method = weekday === 6 ? pick(rand, [['Cash', 0.5], ['MoMo', 0.3], ['Bank transfer', 0.2]]) : pick(rand, [['MoMo', 0.6], ['Bank transfer', 0.4]]);
+          const giver = GIVERS[Math.floor(rand() * GIVERS.length)];
+          push({ ledgerId: ledger.id, type: 'Income', date: day(weekday), category: rand() < 0.85 ? 'Tithes' : 'Thanksgiving', method, network: method === 'MoMo' ? 'MTN' : undefined, amount: cedis((tithePool / named) * (0.4 + rand() * 1.2), rand, method !== 'Cash'), giverName: giver, giverId: `giver-${giver.toLowerCase().replace(/\s+/g, '-')}`, reference: refFor(method, rand), note, source: 'Manual', recordedBy: by, recordedAt: timeOn(day(weekday), 16, 0) });
+        }
+      } else {
+        for (const [category, share] of [['Sundry income', 0.35], ['Missions/outreaches/crusades', 0.3], ['General offerings', 0.2]] as const) {
+          push({ ledgerId: 'hq', type: 'Income', date: day(3 + Math.floor(rand() * 3)), category, method: 'Bank transfer', amount: cedis(weekly * share, rand, true), reference: refFor('Bank transfer', rand), note, source: 'Manual', recordedBy: 'Ms. Abena Nyarko', recordedAt: timeOn(day(3), 14, 5) });
+        }
+      }
+      const target = weekly * (0.55 + rand() * 0.25);
+      let spent = 0;
+      for (let k = 0; spent < target && k < 8; k++) {
+        const date = day(Math.floor(rand() * 7));
+        if (ledger.kind === 'hq') {
+          const x = HQ_EXPENSES[Math.floor(rand() * HQ_EXPENSES.length)];
+          const amount = cedis(x.min + rand() * (x.max - x.min), rand, true);
+          spent += amount / 100;
+          push({ ledgerId: 'hq', type: 'Expense', date, category: x.category, method: 'Bank transfer', amount, payee: x.payee, department: 'General', reference: refFor('Bank transfer', rand), note, source: 'Manual', recordedBy: 'Ms. Abena Nyarko', recordedAt: timeOn(date, 11, 20) });
+          continue;
+        }
+        const totalWeight = EXPENSES.reduce((a, e) => a + e.weight, 0);
+        let r = rand() * totalWeight;
+        const x = EXPENSES.find((e) => (r -= e.weight) <= 0) ?? EXPENSES[0];
+        const amount = cedis((x.min + rand() * (x.max - x.min)) * (ledger.id === 'ahodwo' ? 1 : 0.45), rand, true);
+        spent += amount / 100;
+        const method: Method = amount > 150000 ? 'Bank transfer' : rand() < 0.55 ? 'Cash' : 'MoMo';
+        push({ ledgerId: ledger.id, type: 'Expense', date, category: x.category, method, network: method === 'MoMo' ? 'MTN' : undefined, amount, payee: x.payees[Math.floor(rand() * x.payees.length)], department: 'General', reference: refFor(method, rand), note, source: 'Manual', recordedBy: by, recordedAt: timeOn(date, 13, 40) });
+      }
+    }
+  }
+  return out;
+}
+
+const BASE_ENTRIES = [...GENERATED.entries, ...generateHistory()];
 
 /* ---------------- months and periods ---------------- */
 
@@ -606,12 +705,11 @@ export const monthOfWeek = (w: number) => {
 export const MONTHS = ['2026-10', '2026-11', '2026-12'];
 export const monthLabel = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 export const weeksOfMonth = (m: string) => Array.from({ length: 12 }, (_, i) => 41 + i).filter((w) => monthOfWeek(w) === m);
-/** Remittance for a month is due on the 5th of the next month. */
+/** Remittance for a month is due on the set day of the next month (Settings > Finance). */
 export const remittanceDue = (m: string) => {
   const [y, mo] = m.split('-').map(Number);
-  return iso(new Date(Date.UTC(mo === 12 ? y + 1 : y, mo === 12 ? 0 : mo, REMITTANCE_DAY)));
+  return iso(new Date(Date.UTC(mo === 12 ? y + 1 : y, mo === 12 ? 0 : mo, FINANCE_RULES.remittanceDay)));
 };
-const REMITTANCE_DAY = 5;
 
 export type MonthStatus = 'Open' | 'Closed';
 export type ChurchMonthStatus = 'Open' | 'Awaiting GO' | 'Closed';
@@ -680,7 +778,7 @@ const tithesIn = (ledgerId: LedgerId, m: string) =>
 /** Expected remittance for a branch and month under the sample basis. */
 export const expectedRemittance = (ledgerId: LedgerId, m: string, list: FinanceEntry[] = BASE_ENTRIES) =>
   Math.round(
-    (list.filter((e) => e.ledgerId === ledgerId && e.type === 'Income' && e.category === 'Tithes' && e.date.startsWith(m) && e.status === 'Posted').reduce((a, e) => a + e.amount, 0) * REMITTANCE_BASIS_RATE) / 100,
+    (list.filter((e) => e.ledgerId === ledgerId && e.type === 'Income' && e.category === 'Tithes' && e.date.startsWith(m) && e.status === 'Posted').reduce((a, e) => a + e.amount, 0) * FINANCE_RULES.remittancePct) / 10000,
   ) * 100;
 const REMITTANCE_BASIS_RATE = 0.1;
 
@@ -773,18 +871,27 @@ export const INITIAL_SHEETS: CollectionSheet[] = [
   ...GENERATED.sheets,
 ];
 
-/** Remittance basis is still to be confirmed by the church; the sample uses 10% of tithes. */
-export const REMITTANCE_BASIS = { label: '10% of tithes', rate: REMITTANCE_BASIS_RATE, toConfirm: true, dueDay: REMITTANCE_DAY };
-/** Expense approval limits per level, in pesewas. */
-export const APPROVAL_LIMITS = { branch: 1000000, hq: 5000000 };
+/** Remittance basis is still to be confirmed by the church; the rate and day come from Settings > Finance. */
+export const remittanceBasis = () => ({ label: `${FINANCE_RULES.remittancePct}% of tithes`, rate: FINANCE_RULES.remittancePct / 100, toConfirm: true, dueDay: FINANCE_RULES.remittanceDay });
+/** Expense approval limits per level, in pesewas, from Settings > Finance. */
+export const APPROVAL_LIMITS = {
+  get branch() {
+    return FINANCE_RULES.limits.church;
+  },
+  get hq() {
+    return FINANCE_RULES.limits.hq;
+  },
+};
+/** The limit for one ledger: a branch may have its own, otherwise the church default. */
+export const approvalLimit = (ledgerId: string) => FINANCE_RULES.limits[ledgerId] ?? (ledgerId === 'hq' ? FINANCE_RULES.limits.hq : FINANCE_RULES.limits.church);
 /** Sample services a single income entry can link to. */
 export const SERVICE_OPTIONS = ['Sunday First Service', 'Sunday Second Service', 'Midweek Service', 'Christmas Service (25 Dec)', 'Watch Night (31 Dec)'];
 
 export type TransferFlag = 'ok' | 'pending' | 'mismatch' | 'overdue';
-/** Red flag when amounts differ, or when a transfer sits unconfirmed for more than 7 days. */
+/** Red flag when amounts differ, or when a transfer sits unconfirmed longer than the Settings limit. */
 export function transferFlag(t: Transfer, now = DEMO_NOW): TransferFlag {
   if (t.status === 'Confirmed') return t.confirmedAmount === t.amount ? 'ok' : 'mismatch';
-  return Date.parse(now) - Date.parse(t.sentAt) > 7 * 86400000 ? 'overdue' : 'pending';
+  return Date.parse(now) - Date.parse(t.sentAt) > FINANCE_RULES.transferFlagDays * 86400000 ? 'overdue' : 'pending';
 }
 /** Day within the ISO week, 0 = Monday. */
 export const dayOfWeek = (isoDate: string) => (new Date(`${isoDate}T12:00:00Z`).getUTCDay() + 6) % 7;

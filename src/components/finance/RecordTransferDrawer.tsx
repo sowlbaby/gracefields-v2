@@ -60,7 +60,7 @@ export function RecordTransferDrawer({ open, onClose, from, by, draft, onSaved }
   const errors = {
     amount: pesewas ? '' : 'Enter an amount above 0',
     method: method ? '' : 'Choose a method',
-    reference: method && method !== 'Cash' && !reference.trim() ? `${REFERENCE_LABEL[method]} is required` : '',
+    reference: method && method !== 'Cash' && !reference.trim() ? `${(REFERENCE_LABEL[method] ?? 'Reference')} is required` : '',
   };
   const valid = Object.values(errors).every((e) => !e);
 
@@ -122,7 +122,7 @@ export function RecordTransferDrawer({ open, onClose, from, by, draft, onSaved }
         {errorText(tried && errors.method)}
       </div>
       <div>
-        <label htmlFor="tr-ref" className={labelClass}>{method ? REFERENCE_LABEL[method] : 'Reference'}</label>
+        <label htmlFor="tr-ref" className={labelClass}>{method ? (REFERENCE_LABEL[method] ?? 'Reference') : 'Reference'}</label>
         <input id="tr-ref" value={reference} onChange={(e) => setReference(e.target.value)} className={`${inputClass} tabular-nums`} />
         {errorText(tried && errors.reference)}
       </div>

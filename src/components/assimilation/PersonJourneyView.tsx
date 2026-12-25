@@ -22,7 +22,7 @@ import {
   JourneyOverrides,
   buildPersonJourney,
 } from '../../data/assimilationJourneyData';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { StatusPill } from '../ui';
 import { STAGE_ICON_MAP, StagePill } from './AssimilationPrimitives';
 
@@ -62,7 +62,7 @@ export function PersonJourneyView({
 
   const currentIdx = ASSIM_STAGES.findIndex((s) => s.id === person.stage);
   const currentStage = ASSIM_STAGE_MAP[person.stage];
-  const isStalled = person.daysInStage > currentStage.stallLimitDays;
+  const isStalled = person.daysInStage > (person.stallLimit ?? currentStage.stallLimitDays);
 
   const visibleEvents = useMemo(
     () =>

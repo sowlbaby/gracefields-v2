@@ -9,6 +9,10 @@ import {
 } from 'lucide-react';
 import { BRANCHES } from '../data/mockData';
 import { FormField, StatusPill, inputBaseClasses } from '../components/ui';
+import { useSettingValue } from '../settings/useProcessRules';
+import { useSettings } from '../context/SettingsContext';
+import { integrationOf } from '../settings/system';
+import { inQuietHours } from '../settings/modules';
 
 type CommTab = 'compose' | 'templates' | 'history';
 
@@ -32,7 +36,7 @@ interface SentSmsRecord {
   preview: string;
   recipients: number;
   costGhs: number;
-  status: 'Delivered' | 'Scheduled' | 'Sending';
+  status: 'Delivered' | 'Scheduled' | 'Sending' | 'Awaiting approval';
 }
 
 const SMS_RATE_GHS = 0.4;
@@ -126,6 +130,14 @@ export function CommunicationPage() {
     AUDIENCES.find((a) => a.id === audienceId) || AUDIENCES[0];
   const recipientCount =
     audienceId === 'branch' ? selectedBranch.membersCount : currentAudience.count;
+  // Settings > Communication: large sends wait for approval; sends in quiet hours wait until they end.
+  const settingBranch = audienceId === 'branch' ? selectedBranch.id : undefined;
+  const approvalAbove = useSettingValue<number>('comm.bulkApproval', settingBranch);
+  const quietStart = useSettingValue<string>('comm.quietStart', settingBranch);
+  const quietEnd = useSettingValue<string>('comm.quietEnd', settingBranch);
+  const needsApproval = recipientCount > approvalAbove;
+  const nowTime = new Date().toTimeString().slice(0, 5);
+  const quietNow = inQuietHours(nowTime, quietStart, quietEnd);
   const segments = Math.max(1, Math.ceil(message.length / 160));
   const estimatedCost = recipientCount * segments * SMS_RATE_GHS;
 
@@ -144,23 +156,32 @@ export function CommunicationPage() {
     showToast(`Loaded "${tpl.title}" template.`);
   };
 
+  const { state: settingsState } = useSettings();
+  const smsConnected = integrationOf(settingsState, 'mnotify').connected;
+
   const handleSend = (e: FormEvent) => {
     e.preventDefault();
-    if (!message.trim()) return;
+    if (!message.trim() || !smsConnected) return;
     const label =
       audienceId === 'branch' ? selectedBranch.name : currentAudience.label;
     const record: SentSmsRecord = {
       id: `sms-${Date.now()}`,
-      date: '22 Dec 2026 · Just now',
+      date: quietNow && !needsApproval ? `Goes out at ${quietEnd}` : '22 Dec 2026 · Just now',
       audience: label,
       preview: message.trim().slice(0, 72) + (message.length > 72 ? '...' : ''),
       recipients: recipientCount,
       costGhs: estimatedCost,
-      status: 'Delivered',
+      status: needsApproval ? 'Awaiting approval' : quietNow ? 'Scheduled' : 'Delivered',
     };
     setHistory((prev) => [record, ...prev]);
     setActiveTab('history');
-    showToast(`Queued SMS to ${recipientCount.toLocaleString('en-GH')} recipients.`);
+    showToast(
+      needsApproval
+        ? `More than ${approvalAbove.toLocaleString('en-GH')} recipients, so this SMS waits for approval.`
+        : quietNow
+          ? `Quiet hours until ${quietEnd}. The SMS goes out then.`
+          : `Queued SMS to ${recipientCount.toLocaleString('en-GH')} recipients.`,
+    );
   };
 
   return (
@@ -387,12 +408,25 @@ export function CommunicationPage() {
               </div>
             </div>
 
+            {!smsConnected && (
+              <p role="alert" className="mt-5 rounded-[12px] bg-[#E5534B]/25 px-3.5 py-2.5 text-[12.5px] font-semibold leading-relaxed text-white">
+                SMS is not connected, so nothing can be sent. Add the Mnotify key in Settings, Integrations.
+              </p>
+            )}
+            {smsConnected && (needsApproval || quietNow) && (
+              <p role="status" className="mt-5 rounded-[12px] bg-white/12 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-white/90">
+                {needsApproval
+                  ? `More than ${approvalAbove.toLocaleString('en-GH')} recipients. This send needs approval before it goes out.`
+                  : `Quiet hours (${quietStart} to ${quietEnd}). The SMS will go out at ${quietEnd}.`}
+              </p>
+            )}
             <button
               type="submit"
-              className="mt-6 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#A6CE39] px-5 text-[14px] font-bold text-[#1B2A4E] transition-colors hover:bg-[#97be2f]"
+              disabled={!smsConnected}
+              className="mt-6 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#A6CE39] px-5 text-[14px] font-bold text-[#1B2A4E] transition-colors hover:bg-[#97be2f] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
-              Send SMS campaign
+              {needsApproval ? 'Send for approval' : quietNow ? 'Schedule SMS' : 'Send SMS campaign'}
             </button>
           </aside>
         </form>

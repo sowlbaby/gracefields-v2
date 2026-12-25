@@ -4,6 +4,7 @@ import { useFinance } from './FinanceContext';
 import { ChurchEvent, PayMethod, SVC_TODAY, Scope, addDays, eventSetup } from '../data/servicesData';
 import { Registration, SmsLog, balanceOf, holdsPlace, paidOf, regNoFor, regPrefix } from '../data/eventRegData';
 import { LedgerId } from '../data/financeData';
+import { useSettingValue } from '../settings/useProcessRules';
 
 /** One person in a booking, from the registration page. */
 export interface NewRegistrant {
@@ -46,6 +47,9 @@ const ledgerFor = (scope: Scope): LedgerId => (scope === 'Church wide' ? 'hq' : 
 export function EventRegProvider({ children }: { children: ReactNode }) {
   const { regs, setRegs, events } = useServices();
   const { addEntry, reverseEntry } = useFinance();
+  // Read through a ref so the memoised actions always use the current setting.
+  const waitlistDays = useRef(0);
+  waitlistDays.current = useSettingValue<number>('events.waitlistDays');
   const [sms, setSms] = useState<SmsLog[]>([]);
   const live = useRef({ regs, events });
   live.current = { regs, events };
@@ -193,7 +197,7 @@ export function EventRegProvider({ children }: { children: ReactNode }) {
     const queue = live.current.regs.filter((r) => r.eventId === eventId && r.status === 'Waitlist').sort((a, b) => (a.waitPos ?? 0) - (b.waitPos ?? 0));
     const next = specific ? queue.find((r) => r.id === specific) : queue[0];
     if (!next) return undefined;
-    const deadline = addDays(SVC_TODAY, 3);
+    const deadline = addDays(SVC_TODAY, waitlistDays.current);
     patch([next.id], (v) => {
       const moved: Registration = { ...v, status: 'Pending payment', waitPos: undefined, promoteDeadline: next.amount ? deadline : undefined, history: [...v.history, { at: now(), by, action: `Promoted from the waitlist${next.amount ? `; pay by ${deadline}` : ''}` }] };
       return { ...moved, status: settle(moved, e) };

@@ -26,13 +26,12 @@ import { useAuthRole } from '../context/AuthRoleContext';
 import { useServiceSession } from '../context/AttendanceContext';
 import { useAttendanceOps } from '../context/AttendanceOpsContext';
 import {
-  CORRECTION_WINDOW_DAYS,
-  EXCUSE_REASONS,
   ExcuseReason,
   ExpectedMember,
   ServiceInstance,
   serviceById,
 } from '../data/attendanceData';
+import { useSettingValue } from '../settings/useProcessRules';
 
 type SessionTab = 'overview' | 'checked-in' | 'not-checked-in' | 'visitors' | 'headcount' | 'edits';
 
@@ -85,6 +84,8 @@ export function ServiceAttendancePage() {
 
   const session = useServiceSession(svc);
   const { addHeadcount } = useAttendanceOps();
+  const windowDays = useSettingValue<number>('attendance.correctionDays', svc?.branch);
+  const excuseReasons = useSettingValue<string[]>('attendance.excuseReasons', svc?.branch);
   const { closed, counts, present, checkIns, notCheckedIn, edits, freshId } = session;
 
   const [headcount, setHeadcount] = useState(EMPTY_HEADCOUNT);
@@ -236,7 +237,7 @@ export function ServiceAttendancePage() {
             <button
               type="button"
               onClick={handleReopen}
-              title={`Allowed within ${CORRECTION_WINDOW_DAYS} days`}
+              title={`Allowed within ${windowDays} days`}
               className={heroGhostButtonClass}
             >
               <Unlock className="h-4 w-4" />
@@ -332,7 +333,7 @@ export function ServiceAttendancePage() {
       {closed && (
         <div className="flex flex-wrap items-center gap-3 rounded-[16px] border border-[#DDE0E6] bg-white px-5 py-3 text-[13px] font-semibold text-[#1B2A4E]">
           <Lock className="h-4 w-4 text-[#5C636B]" />
-          Record locked. Reopen within {CORRECTION_WINDOW_DAYS} days to make changes.
+          Record locked. Reopen within {windowDays} days to make changes.
         </div>
       )}
 
@@ -588,7 +589,7 @@ export function ServiceAttendancePage() {
                     </div>
                     {excusingId === m.id && (
                       <div className="gf-feed-in mt-2 ml-8 flex flex-wrap gap-2 pb-1">
-                        {EXCUSE_REASONS.map((r) => (
+                        {excuseReasons.map((r) => (
                           <button
                             key={r}
                             type="button"
@@ -683,7 +684,7 @@ export function ServiceAttendancePage() {
         open={closeOpen}
         onClose={() => setCloseOpen(false)}
         title="Close session?"
-        description={`Locks ${svc.name}. You can reopen within ${CORRECTION_WINDOW_DAYS} days.`}
+        description={`Locks ${svc.name}. You can reopen within ${windowDays} days.`}
         icon={<Lock className="h-5 w-5" />}
         size="sm"
         footer={

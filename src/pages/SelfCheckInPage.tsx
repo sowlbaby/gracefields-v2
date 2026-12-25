@@ -22,6 +22,8 @@ import {
   qrToken,
   serviceById,
 } from '../data/attendanceData';
+import { useChurch, useSettingValue } from '../settings/useProcessRules';
+import { LogoBadge } from '../components/settings/SystemPanels';
 
 type Step = 'tips' | 'phone' | 'code' | 'service' | 'locating' | 'done';
 type Blocker = 'expired' | 'outside' | 'closed' | 'already' | 'far' | 'unknown';
@@ -70,6 +72,8 @@ function SelfCheckInFlow() {
   const svc = serviceById(serviceId);
   const session = useServiceSession(svc);
   const { people } = usePeople();
+  const qrSeconds = useSettingValue<number>('attendance.qrSeconds');
+  const church = useChurch();
 
   const [step, setStep] = useState<Step>(() => (readTipsSeen() ? 'phone' : 'tips'));
   const [tipIndex, setTipIndex] = useState(0);
@@ -86,7 +90,7 @@ function SelfCheckInFlow() {
   // The token is checked once, when the link is opened.
   const [tokenOk] = useState(() => {
     const t = searchParams.get('t');
-    return !svc?.rotatingQr || !t || isQrTokenValid(svc.id, t);
+    return !svc?.rotatingQr || !t || isQrTokenValid(svc.id, t, Date.now(), qrSeconds);
   });
   const forceFar = searchParams.get('far') === '1';
 
@@ -222,10 +226,8 @@ function SelfCheckInFlow() {
         )}
 
         <header className="gf-hero-gradient px-6 pt-8 pb-12 text-center text-white">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#A6CE39] text-[15px] font-extrabold text-[#1B2A4E]">
-            GF
-          </span>
-          <h1 className="mt-3 text-[19px] font-bold text-white">Gracefields Chapel</h1>
+          <LogoBadge size={48} className="mx-auto" />
+          <h1 className="mt-3 text-[19px] font-bold text-white">{church.name}</h1>
           <p className="mt-1 text-[12.5px] text-white/70">Self check in</p>
         </header>
 

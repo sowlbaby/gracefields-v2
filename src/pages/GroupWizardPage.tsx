@@ -5,17 +5,15 @@ import { GroupCard } from '../components/groups/GroupCard';
 import { GroupsHeroCard, heroGhostButtonClass } from '../components/groups/GroupsHeroCard';
 import { GroupsMap } from '../components/groups/GroupsMap';
 import { Candidate, HomecellClashAlert, MemberPicker, searchCandidates, useMemberCandidates } from '../components/groups/MemberPicker';
-import { ACCENT_OPTIONS, GROUP_ICONS, GROUP_TYPE_THEME, MemberAvatar, scheduleLabel } from '../components/groups/groupUi';
+import { ACCENT_OPTIONS, GROUP_ICONS, themeOf, MemberAvatar, scheduleLabel } from '../components/groups/groupUi';
 import { EmptyState } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useGroups } from '../context/GroupsContext';
 import {
   BRANCH_OPTIONS,
   Frequency,
-  GROUP_TYPES,
   Group,
   GroupType,
-  LEADER_ROLES,
   LOCALITIES,
   LOCALITY_NAMES,
   LeaderRole,
@@ -24,6 +22,7 @@ import {
   initialsOf,
   upcomingMeetings,
 } from '../data/groupsData';
+import { useGroupTypesHere, useSettingValue } from '../settings/useProcessRules';
 
 type StepId = 'basics' | 'schedule' | 'leaders' | 'members' | 'review';
 
@@ -71,8 +70,8 @@ interface Draft {
   members: Candidate[];
 }
 
-const blankDraft = (): Draft => ({
-  type: 'Homecell',
+const blankDraft = (type: string = 'Homecell'): Draft => ({
+  type,
   name: '',
   branch: 'Ahodwo (Main)',
   description: '',
@@ -118,8 +117,10 @@ export function GroupWizardPage() {
   const { role, roleId } = useAuthRole();
   const editing = id ? getGroup(id) : undefined;
   const isEdit = !!id;
+  // A new group starts on a type this branch uses; Homecell is left out where Homecells is off.
+  const typesHere = useGroupTypesHere();
 
-  const [draft, setDraft] = useState<Draft>(() => (editing ? fromGroup(editing) : blankDraft()));
+  const [draft, setDraft] = useState<Draft>(() => (editing ? fromGroup(editing) : blankDraft(typesHere.includes('Homecell') ? 'Homecell' : typesHere[0])));
   const [step, setStep] = useState<StepId>('basics');
   const [createdId, setCreatedId] = useState<string | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
@@ -220,7 +221,7 @@ export function GroupWizardPage() {
     const newId = createGroup(
       {
         ...base,
-        leaders: LEADER_ROLES.filter((r) => draft.leaders[r]).map((r) => ({ role: r, ...draft.leaders[r]!, start: monthYear(draft.leaders[r]!.start) })),
+        leaders: Object.keys(draft.leaders).filter((r) => draft.leaders[r]).map((r) => ({ role: r, ...draft.leaders[r]!, start: monthYear(draft.leaders[r]!.start) })),
         members: draft.members.map((m) => ({ name: m.name, phone: m.phone })),
       },
       role.personaName,
@@ -273,7 +274,7 @@ export function GroupWizardPage() {
               type="button"
               onClick={() => {
                 setCreatedId(null);
-                setDraft(blankDraft());
+                setDraft(blankDraft(typesHere.includes('Homecell') ? 'Homecell' : typesHere[0]));
                 setStep('basics');
               }}
               className="min-h-[44px] rounded-full border border-[#DDE0E6] bg-white px-5 text-[13px] font-semibold text-[#1B2A4E]"
@@ -412,14 +413,15 @@ export function GroupWizardPage() {
 type SetFn = <K extends keyof Draft>(k: K, v: Draft[K]) => void;
 
 function BasicsStep({ draft, set, setDraft, nameTaken }: { draft: Draft; set: SetFn; setDraft: (fn: (d: Draft) => Draft) => void; nameTaken: boolean }) {
-  const theme = GROUP_TYPE_THEME[draft.type];
+  const groupTypes = useGroupTypesHere();
+  const theme = themeOf(draft.type);
   return (
     <div className="space-y-6">
       <fieldset>
         <legend className="mb-3 text-[15px] font-bold text-[#1B2A4E]">What kind of group?</legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Group type">
-          {GROUP_TYPES.map((t) => {
-            const th = GROUP_TYPE_THEME[t];
+          {(groupTypes.includes(draft.type) ? groupTypes : [...groupTypes, draft.type]).map((t) => {
+            const th = themeOf(t);
             const Icon = th.icon;
             const on = draft.type === t;
             return (
@@ -643,6 +645,7 @@ function ScheduleStep({ draft, set }: { draft: Draft; set: SetFn }) {
 }
 
 function LeadersStep({ draft, set }: { draft: Draft; set: SetFn }) {
+  const leaderRoles = useSettingValue<string[]>('groups.leaderRoles');
   const taken = Object.values(draft.leaders).map((l) => l!.name);
   const candidates = useMemberCandidates(draft.type, { groupName: draft.name, excludeNames: taken });
   const [searching, setSearching] = useState<LeaderRole | null>('Leader');
@@ -662,7 +665,7 @@ function LeadersStep({ draft, set }: { draft: Draft; set: SetFn }) {
         <p className="mt-0.5 text-[12.5px] text-[#5C636B]">Only the leader is required. Everyone appointed here gets leader access for this group automatically.</p>
       </div>
       <ul className="space-y-3">
-        {LEADER_ROLES.map((r) => {
+        {leaderRoles.map((r) => {
           const l = draft.leaders[r];
           return (
             <li key={r} className="rounded-[16px] border border-[#E6EAF2] p-4">
@@ -776,7 +779,7 @@ function MembersStep({ draft, set, leaderNames }: { draft: Draft; set: SetFn; le
 }
 
 function ReviewStep({ draft, isEdit, onEdit }: { draft: Draft; isEdit: boolean; onEdit: (s: StepId) => void }) {
-  const leaders = LEADER_ROLES.filter((r) => draft.leaders[r]);
+  const leaders = Object.keys(draft.leaders).filter((r) => draft.leaders[r]);
   const total = new Set([...leaders.map((r) => draft.leaders[r]!.name), ...draft.members.map((m) => m.name)]).size;
   const Section = ({ step, title, children }: { step: StepId; title: string; children: ReactNode }) => (
     <div className="rounded-[16px] bg-[#F7F8FB] p-4">

@@ -28,15 +28,13 @@ import { useFinance } from '../context/FinanceContext';
 import {
   DEMO_TODAY,
   DEPARTMENTS,
-  EXPENSE_CATEGORIES,
   FinanceEntry,
-  INCOME_CATEGORIES,
-  METHODS,
   SERVICE_OPTIONS,
   fmtDate,
   fmtGhs,
   ledgerName,
 } from '../data/financeData';
+import { useFinanceLists, useIndividualGiving } from '../settings/useProcessRules';
 
 type Kind = 'Income' | 'Expense';
 
@@ -97,6 +95,7 @@ const counted = (e: FinanceEntry) => e.status === 'Posted';
 const sum = (l: FinanceEntry[]) => l.reduce((a, e) => a + e.amount, 0);
 
 export function FinanceLedgerPage({ kind }: { kind: Kind }) {
+  const { incomeAll, expenseAll, methodsAll } = useFinanceLists();
   const navigate = useNavigate();
   const { access, view, setView } = useFinanceLevel();
   const { entries, isLocked } = useFinance();
@@ -129,7 +128,7 @@ export function FinanceLedgerPage({ kind }: { kind: Kind }) {
   }, [kind]);
   useEffect(() => setLimit(PAGE), [tab, filters, query, sort, view, sheetId]);
 
-  const individual = !!access?.individual;
+  const individual = useIndividualGiving();
   const inLevel = useMemo(() => entries.filter((e) => e.type === kind && (view === 'church' || e.ledgerId === view)), [entries, kind, view]);
   const recorders = useMemo(() => [...new Set(inLevel.map((e) => e.recordedBy))].sort(), [inLevel]);
   const payees = useMemo(() => [...new Set(inLevel.map((e) => e.payee).filter(Boolean) as string[])].sort(), [inLevel]);
@@ -196,7 +195,7 @@ export function FinanceLedgerPage({ kind }: { kind: Kind }) {
         <KpiTile float icon={<ArrowUpRight className="h-5 w-5" />} value={fmtGhs(sum(kpiLive))} label={`Expenses · ${entriesLabel(kpiLive.length)}`} />
         <KpiTile float icon={<FileWarning className="h-5 w-5" />} value={String(filtered.filter((e) => !e.attachment && e.status !== 'Reversed').length)} label="Missing receipts" />
         <KpiTile float icon={<Hourglass className="h-5 w-5" />} value={String(filtered.filter((e) => e.status === 'Pending approval').length)} label="Awaiting approval" />
-        <KpiTile float icon={<Tags className="h-5 w-5" />} value={fmtGhs(Math.max(0, ...EXPENSE_CATEGORIES.map((c) => sum(kpiLive.filter((e) => e.category === c)))))} label="Largest category" />
+        <KpiTile float icon={<Tags className="h-5 w-5" />} value={fmtGhs(Math.max(0, ...expenseAll.map((c) => sum(kpiLive.filter((e) => e.category === c)))))} label="Largest category" />
       </>
     );
 
@@ -324,13 +323,13 @@ export function FinanceLedgerPage({ kind }: { kind: Kind }) {
             <FilterField label="Category">
               <select value={filters.category} onChange={(e) => setF({ category: e.target.value })} className={fieldClass}>
                 <option value="">All categories</option>
-                {(kind === 'Income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => <option key={c}>{c}</option>)}
+                {(kind === 'Income' ? incomeAll : expenseAll).map((c) => <option key={c}>{c}</option>)}
               </select>
             </FilterField>
             <FilterField label="Method">
               <select value={filters.method} onChange={(e) => setF({ method: e.target.value })} className={fieldClass}>
                 <option value="">All methods</option>
-                {METHODS.map((m) => <option key={m}>{m}</option>)}
+                {methodsAll.map((m) => <option key={m}>{m}</option>)}
               </select>
             </FilterField>
             {kind === 'Income' ? (
@@ -515,8 +514,9 @@ function StatusCell({ e, locked }: { e: FinanceEntry; locked: boolean }) {
 }
 
 function TopCategories({ list }: { list: FinanceEntry[] }) {
+  const { expenseAll } = useFinanceLists();
   const total = sum(list);
-  const rows = EXPENSE_CATEGORIES.map((c) => ({ c, v: sum(list.filter((e) => e.category === c)) }))
+  const rows = expenseAll.map((c) => ({ c, v: sum(list.filter((e) => e.category === c)) }))
     .filter((r) => r.v > 0)
     .sort((a, b) => b.v - a.v)
     .slice(0, 6);

@@ -12,15 +12,15 @@ import {
 import { BRANCHES } from '../../data/mockData';
 import {
   ACTIVITY_STATUSES,
-  AGE_BANDS,
   BIRTHDAY_MONTHS,
   DEPARTMENTS,
   HOMECELLS,
-  MARITAL_STATUSES,
   MEMBERSHIP_STATUSES,
   PERSON_CATEGORIES,
   SavedPeopleView,
 } from '../../data/peopleData';
+import { useSettingValue } from '../../settings/useProcessRules';
+import { sortBands } from '../../settings/modules';
 
 export type SummaryChipId =
   | 'all'
@@ -116,6 +116,8 @@ export function PeopleFilterBar({
   onViewModeChange,
   lockBranchId,
 }: PeopleFilterBarProps) {
+  const ageBands = useSettingValue<string[]>('people.ageBands');
+  const maritalStatuses = useSettingValue<string[]>('lists.marital');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [savePopoverOpen, setSavePopoverOpen] = useState(false);
   const [viewName, setViewName] = useState('');
@@ -449,7 +451,7 @@ export function PeopleFilterBar({
               style={chevronBg}
             >
               <option value="all">Age band: All</option>
-              {AGE_BANDS.map((a) => (
+              {sortBands(ageBands).map((a) => (
                 <option key={a} value={a}>
                   {a}
                 </option>
@@ -504,7 +506,7 @@ export function PeopleFilterBar({
               style={chevronBg}
             >
               <option value="all">Marital: All</option>
-              {MARITAL_STATUSES.map((m) => (
+              {maritalStatuses.map((m) => (
                 <option key={m} value={m}>
                   {m}
                 </option>

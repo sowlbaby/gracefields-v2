@@ -4,12 +4,12 @@ import { Briefcase, CheckCircle2, Home, Layers, LayoutGrid, List, Search, Users,
 import { GroupCard, GroupCardAction } from '../components/groups/GroupCard';
 import { GroupsHeroCard } from '../components/groups/GroupsHeroCard';
 import { MessageGroupModal } from '../components/groups/MessageGroupModal';
-import { GROUP_TYPE_THEME, GroupIconBadge, GroupStatusPill, GroupTypePill, MemberAvatar, scheduleLabel } from '../components/groups/groupUi';
+import { themeOf, GroupIconBadge, GroupStatusPill, GroupTypePill, MemberAvatar, scheduleLabel } from '../components/groups/groupUi';
 import { EmptyState } from '../components/ui';
 import { useGroups } from '../context/GroupsContext';
 import { GROUP_TOTALS, Group, GroupStatus, GroupType, MEETING_DAYS } from '../data/groupsData';
+import { useGroupTypesHere, useTerms } from '../settings/useProcessRules';
 
-const TABS: (GroupType | 'All')[] = ['All', 'Homecell', 'Department', 'Ministry', 'Prayer', 'Committee', 'Class'];
 const VIEW_KEY = 'gf-groups-view';
 
 function readView(): 'grid' | 'list' {
@@ -21,6 +21,9 @@ function readView(): 'grid' | 'list' {
 }
 
 export function GroupsPage() {
+  const groupTypes = useGroupTypesHere();
+  const { term } = useTerms();
+  const TABS: (GroupType | 'All')[] = ['All', ...groupTypes];
   const navigate = useNavigate();
   const { groups } = useGroups();
   const [params, setParams] = useSearchParams();
@@ -88,7 +91,7 @@ export function GroupsPage() {
     <div className="space-y-6 pb-10">
       <GroupsHeroCard
         title="Groups"
-        subtitle="Homecells, departments, ministries, prayer groups, committees and classes"
+        subtitle={term('Homecells, departments, ministries, prayer groups, committees and classes')}
         tooltip="Every group has members, leaders, attendance and reports. A person can be in many groups but only one Homecell."
         overlapBelow
       />
@@ -111,7 +114,7 @@ export function GroupsPage() {
       <div className="gf-no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Group type">
         {TABS.map((t) => {
           const on = tab === t;
-          const count = t === 'All' ? GROUP_TOTALS.total : GROUP_TOTALS.byType[t];
+          const count = t === 'All' ? GROUP_TOTALS.total : (GROUP_TOTALS.byType[t] ?? groups.filter((g) => g.type === t).length);
           return (
             <button
               key={t}
@@ -123,8 +126,8 @@ export function GroupsPage() {
                 on ? 'bg-[#1B2A4E] text-white' : 'bg-white text-[#363F48] ring-1 ring-[#E6EAF2] hover:ring-[#C3CCD9]'
               }`}
             >
-              {t !== 'All' && <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: GROUP_TYPE_THEME[t].cover }} />}
-              {t === 'All' ? 'All' : GROUP_TYPE_THEME[t].plural}
+              {t !== 'All' && <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: themeOf(t).cover }} />}
+              {t === 'All' ? 'All' : term(themeOf(t).plural)}
               <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${on ? 'bg-white/20' : 'bg-[#F2F4F8] text-[#5C636B]'}`}>{count}</span>
             </button>
           );

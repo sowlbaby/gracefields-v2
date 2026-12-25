@@ -364,9 +364,13 @@ export interface Session {
   audience: Audience;
   capacity?: number;
   online?: string;
-  /** Missing this session counts towards absentee rules. */
-  countsAbsentee: boolean;
+  /** Missing this session counts towards absentee rules. Unset on Bible study follows Settings > Services. */
+  countsAbsentee?: boolean;
 }
+
+/** Whether missing a session counts for absentees, with Bible study following the church setting unless the session says otherwise. */
+export const countsForAbsentee = (s: Session, bibleStudyCounts: boolean) => s.countsAbsentee ?? (s.type === 'Bible study' ? bibleStudyCounts : true);
+
 export interface ServiceOccurrence {
   id: string;
   typeId: string;
@@ -500,7 +504,7 @@ export function makeInstance(t: ServiceType, date: string, branch: Scope, start 
     audience: s.audience ?? (s.classes ? 'A class' : 'Everyone'),
     capacity: s.capacity,
     online: t.online,
-    countsAbsentee: s.countsAbsentee ?? (s.type === 'Main service' ? t.countsAbsentee : s.type === 'Bible study' ? false : t.countsAbsentee),
+    countsAbsentee: s.countsAbsentee ?? (s.type === 'Main service' ? t.countsAbsentee : s.type === 'Bible study' ? undefined : t.countsAbsentee),
   }));
   const endMin = Math.max(...t.sessions.map((s) => startMin + s.offset + s.duration));
   const expected = Math.round((EXPECTED[t.id] ?? 300) * branchFactor(branch) * (0.92 + rand() * 0.16));

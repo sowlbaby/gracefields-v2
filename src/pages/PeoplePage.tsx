@@ -49,6 +49,8 @@ import {
   formatGhanaPhone,
   getInitials,
 } from '../components/people/personVisuals';
+import { useSettingValue } from '../settings/useProcessRules';
+import { bandFor, formatMemberNo } from '../settings/modules';
 
 const PAGE_SIZE = 8;
 
@@ -103,6 +105,8 @@ export function PeoplePage() {
   };
 
   // Enforce role-based scoping first
+  const ageBands = useSettingValue<string[]>('people.ageBands');
+  const memberNoFormat = useSettingValue<string>('people.memberNoFormat');
   const scopedPeople = useMemo(() => {
     return people.filter((p) => {
       if (perms.branchScopeId === 'self') return p.id === perms.selfPersonId;
@@ -158,7 +162,7 @@ export function PeoplePage() {
         return false;
       }
       if (filters.activityStatus !== 'all' && p.status !== filters.activityStatus) return false;
-      if (filters.ageBand !== 'all' && p.ageBand !== filters.ageBand) return false;
+      if (filters.ageBand !== 'all' && bandFor(p.age, ageBands) !== filters.ageBand) return false;
       if (filters.gender !== 'all' && p.gender !== filters.gender) return false;
       if (filters.homecell !== 'all' && p.homecell !== filters.homecell) return false;
       if (
@@ -307,10 +311,10 @@ export function PeoplePage() {
     const lastName = parts.slice(1).join(' ') || 'Record';
     const branchObj = BRANCHES.find((b) => b.id === branchId) ?? BRANCHES[1];
     const formattedPhone = formatGhanaPhone(phone);
-    const seq = String(Math.floor(500 + Math.random() * 499)).padStart(4, '0');
+    const seq = people.filter((p) => p.branchId === branchObj.id && p.membershipNo).length + 1;
     const newRecord: PersonRecord = {
       id: `PER-${Date.now().toString().slice(-4)}`,
-      membershipNo: `GFC/${branchObj.code}/2027/${seq}`,
+      membershipNo: formatMemberNo(memberNoFormat, branchObj.code, 2027, seq),
       firstName,
       lastName,
       fullName: fullName.trim(),

@@ -10,14 +10,14 @@ import {
 import { AssimPersonCard } from '../../data/assimilationData';
 import {
   AkwaabaSubmission,
-  HOW_HEARD_OPTIONS,
   INVITING_MEMBERS,
-  KUMASI_LOCALITIES,
   normalizePhone,
   pickOutreachAssignee,
 } from '../../data/akwaabaData';
 import { MobilePreviewFrame } from '../mobile/MobilePreviewFrame';
 import { FormField, GfToggle, inputBaseClasses } from '../ui';
+import { useSettingValue } from '../../settings/useProcessRules';
+import { ConsentNote } from '../settings/SystemPanels';
 
 interface AkwaabaMobileFormProps {
   branch: string;
@@ -30,6 +30,8 @@ export function AkwaabaMobileForm({
   people,
   onSubmitVisitor,
 }: AkwaabaMobileFormProps) {
+  const localities = useSettingValue<string[]>('lists.localities');
+  const referrals = useSettingValue<string[]>('lists.referral');
   const effectiveBranch = branch === 'All branches' ? 'Ahodwo (Main)' : branch;
 
   const [name, setName] = useState('');
@@ -295,7 +297,7 @@ export function AkwaabaMobileForm({
                       onChange={(e) => setLocality(e.target.value)}
                       className={inputBaseClasses}
                     >
-                      {KUMASI_LOCALITIES.map((loc) => (
+                      {localities.map((loc) => (
                         <option key={loc} value={loc}>
                           {loc}
                         </option>
@@ -310,7 +312,7 @@ export function AkwaabaMobileForm({
                     How heard
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {HOW_HEARD_OPTIONS.map((item) => (
+                    {referrals.map((item) => (
                       <button
                         key={item}
                         type="button"
@@ -390,6 +392,7 @@ export function AkwaabaMobileForm({
                   label="Consent to contact"
                   description="SMS & WhatsApp · Required"
                 />
+                <ConsentNote className="-mt-2" />
 
                 <button
                   type="submit"

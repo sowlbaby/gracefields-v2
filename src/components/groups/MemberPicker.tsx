@@ -5,6 +5,7 @@ import { usePeople } from '../../context/PeopleContext';
 import { useGroups } from '../../context/GroupsContext';
 import { GroupType, initialsOf } from '../../data/groupsData';
 import { MemberAvatar } from './groupUi';
+import { useSettingValue } from '../../settings/useProcessRules';
 
 export interface Candidate {
   key: string;
@@ -22,13 +23,14 @@ export function useMemberCandidates(type: GroupType, opts: { excludeGroupId?: st
   const { people } = usePeople();
   const { groups } = useGroups();
   const { excludeGroupId, groupName, excludeNames = [] } = opts;
+  const oneHomecell = useSettingValue<boolean>('groups.oneHomecell');
   const excludeKey = excludeNames.join('|');
 
   return useMemo<Candidate[]>(() => {
     const homecellOf = (name: string) =>
       groups.find((g) => g.type === 'Homecell' && g.id !== excludeGroupId && g.status !== 'Closed' && g.members.some((m) => m.name === name))?.name;
     const clash = (name: string, directoryCell?: string) =>
-      type === 'Homecell' ? homecellOf(name) ?? (directoryCell && ![...NO_CELL, groupName].includes(directoryCell) ? directoryCell : undefined) : undefined;
+      oneHomecell && type === 'Homecell' ? homecellOf(name) ?? (directoryCell && ![...NO_CELL, groupName].includes(directoryCell) ? directoryCell : undefined) : undefined;
     const fromPeople = people
       .filter((p) => !p.categories.includes('Child'))
       .map((p) => ({
@@ -47,7 +49,7 @@ export function useMemberCandidates(type: GroupType, opts: { excludeGroupId?: st
     return [...fromPeople, ...fromGroups].filter((c) => !excluded.has(c.name));
     // excludeKey stands in for excludeNames so a fresh array each render doesn't recompute.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, excludeGroupId, groupName, excludeKey, groups, people]);
+  }, [type, excludeGroupId, groupName, excludeKey, groups, people, oneHomecell]);
 }
 
 export const searchCandidates = (list: Candidate[], query: string, limit = 8) => {

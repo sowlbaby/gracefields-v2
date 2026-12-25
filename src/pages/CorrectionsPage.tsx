@@ -10,7 +10,6 @@ import { useAttendanceOps } from '../context/AttendanceOpsContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import {
   ATTENDANCE_STATUSES,
-  CORRECTION_WINDOW_DAYS,
   MarkStatus,
   PAST_SERVICES,
   PastServiceRecord,
@@ -19,6 +18,7 @@ import {
   isWithinCorrectionWindow,
 } from '../data/attendanceData';
 import { UserRoleId } from '../types';
+import { useSettingValue } from '../settings/useProcessRules';
 
 const APPROVER_ROLES: UserRoleId[] = ['leadership', 'pastor', 'admin'];
 
@@ -41,7 +41,8 @@ export function CorrectionsPage() {
   const serviceId = PAST_SERVICES.some((s) => s.id === params.get('service')) ? params.get('service')! : PAST_SERVICES[0].id;
   const svc = PAST_SERVICES.find((s) => s.id === serviceId)!;
   const records = pastRecords[serviceId] ?? [];
-  const inWindow = isWithinCorrectionWindow(svc.date);
+  const windowDays = useSettingValue<number>('attendance.correctionDays', svc.branch);
+  const inWindow = isWithinCorrectionWindow(svc.date, windowDays);
   const canApprove = APPROVER_ROLES.includes(roleId);
 
   const [pending, setPending] = useState<{ record: PastServiceRecord; next: MarkStatus } | null>(null);
@@ -75,7 +76,7 @@ export function CorrectionsPage() {
 
   const openRequests = requests.filter((r) => r.status === 'Pending');
   const kpis = [
-    { label: 'Correction window', value: `${CORRECTION_WINDOW_DAYS} days`, icon: Clock, tint: 'bg-[#E8ECF5] text-[#1B2A4E]' },
+    { label: 'Correction window', value: `${windowDays} days`, icon: Clock, tint: 'bg-[#E8ECF5] text-[#1B2A4E]' },
     { label: 'Pending requests', value: openRequests.length, icon: FileClock, tint: 'bg-[#FDF1E1] text-[#945B12]' },
     { label: 'Edits logged', value: editLog.length, icon: History, tint: 'bg-[#F1F8E0] text-[#4A6114]' },
     {
@@ -90,7 +91,7 @@ export function CorrectionsPage() {
     <div className="space-y-6 pb-10">
       <AttendanceHeroCard
         title="Corrections"
-        subtitle={`Edit past services directly within ${CORRECTION_WINDOW_DAYS} days; after that, edits go to an approver`}
+        subtitle={`Edit past services directly within ${windowDays} days; after that, edits go to an approver`}
         tooltip="Every change is written to the edits log with who made it, the old and new value, and who approved it."
         overlapBelow
       />
@@ -256,7 +257,7 @@ export function CorrectionsPage() {
         title="Request a correction"
         description={
           pending
-            ? `${svc.name} on ${svc.date} is outside the ${CORRECTION_WINDOW_DAYS} day window, so this change needs an approver.`
+            ? `${svc.name} on ${svc.date} is outside the ${windowDays} day window, so this change needs an approver.`
             : undefined
         }
         icon={<FileClock className="h-5 w-5" />}

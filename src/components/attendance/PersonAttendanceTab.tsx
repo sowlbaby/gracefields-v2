@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Flame } from 'lucide-react';
 import { CardHeader } from '../dashboard/ZonePrimitives';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { ProgressRing, StatusPill } from '../ui';
 import { METHOD_ICONS } from './attendanceUi';
 import { useServiceSession } from '../../context/AttendanceContext';

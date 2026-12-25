@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Lock, Phone, ShieldCheck } from 'lucide-react';
 import {
   FormField,
@@ -7,10 +7,23 @@ import {
   inputBaseClasses,
 } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
+import { useSettings } from '../context/SettingsContext';
+import { LogoBadge } from '../components/settings/SystemPanels';
+import { needsTwoFactor } from '../settings/issues';
+import { clearFailures, failedAttempts, PREVIEW_MIN_PASSWORD, recordFailure, startSession } from '../settings/session';
+import { useChurch, useSettingValue } from '../settings/useProcessRules';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { role } = useAuthRole();
+  const { state, user } = useSettings();
+  const church = useChurch();
+  const lockAfter = useSettingValue<number>('security.lockout');
+  const [params] = useSearchParams();
+  const ended = params.get('ended');
+  const twoFactor = needsTwoFactor(user, state);
+  const [fails, setFails] = useState(failedAttempts);
+  const locked = fails >= lockAfter;
 
   const [step, setStep] = useState<'credentials' | 'twofactor'>('credentials');
   const [identifier, setIdentifier] = useState('024 412 8830');
@@ -24,8 +37,23 @@ export function LoginPage() {
       setError('Enter your registered Ghana phone number or email address.');
       return;
     }
+    if (locked) return;
+    if (password.length < PREVIEW_MIN_PASSWORD) {
+      const n = recordFailure();
+      setFails(n);
+      setError(n >= lockAfter ? '' : `Wrong password. ${lockAfter - n} ${lockAfter - n === 1 ? 'try' : 'tries'} left before the account is locked.`);
+      return;
+    }
+    clearFailures();
+    setFails(0);
     setError('');
-    setStep('twofactor');
+    if (twoFactor) setStep('twofactor');
+    else signIn();
+  };
+
+  const signIn = () => {
+    startSession();
+    navigate(role.defaultPath);
   };
 
   const handleTwoFactorSubmit = (e: React.FormEvent) => {
@@ -36,7 +64,7 @@ export function LoginPage() {
       return;
     }
     setError('');
-    navigate(role.defaultPath);
+    signIn();
   };
 
   return (
@@ -58,12 +86,10 @@ export function LoginPage() {
 
           <div className="relative">
             <div className="inline-flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[#A6CE39] text-[15px] font-extrabold text-[#1B2A4E]">
-                GF
-              </span>
+              <LogoBadge size={44} />
               <div>
                 <p className="text-lg font-bold tracking-tight text-white">
-                  Gracefields Chapel CMS
+                  {church.name} CMS
                 </p>
                 <p className="text-xs text-white/70">
                   Ahodwo, Nhyiaeso, Kumasi
@@ -88,7 +114,7 @@ export function LoginPage() {
           </div>
 
           <p className="relative text-xs text-white/55">
-            Gracefields Chapel · Ghana Data Protection Act, 2012 (Act 843)
+            {church.name} · Ghana Data Protection Act, 2012 (Act 843)
           </p>
         </div>
 
@@ -97,11 +123,9 @@ export function LoginPage() {
           <div className="w-full max-w-md">
             <div className="mb-8 flex items-center justify-between lg:hidden">
               <div className="inline-flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#1B2A4E] text-xs font-extrabold text-[#A6CE39]">
-                  GF
-                </span>
+                <LogoBadge size={36} />
                 <span className="text-base font-bold text-[#1B2A4E]">
-                  Gracefields Chapel
+                  {church.name}
                 </span>
               </div>
               <SampleDataBadge />
@@ -110,7 +134,7 @@ export function LoginPage() {
             <div className="mb-7 flex items-start justify-between gap-4">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#2B4373]">
-                  {step === 'credentials' ? 'Step 1 of 2' : 'Step 2 of 2'}
+                  {!twoFactor ? 'Sign in' : step === 'credentials' ? 'Step 1 of 2' : 'Step 2 of 2'}
                 </p>
                 <h2 className="mt-1 text-[26px] font-bold tracking-tight text-[#1B2A4E]">
                   {step === 'credentials'
@@ -135,15 +159,21 @@ export function LoginPage() {
               </span>
             </div>
 
+            {ended && (
+              <p role="status" className="mb-5 rounded-[12px] bg-[#F0A23B]/12 px-4 py-2.5 text-xs font-semibold text-[#945B12]">
+                {ended === 'idle' ? 'You were signed out after a period without activity. Sign in again.' : 'Your session reached its time limit. Sign in again.'}
+              </p>
+            )}
+
             {/* Progress bar indicator */}
-            <div className="mb-6 flex gap-2">
+            {twoFactor && <div className="mb-6 flex gap-2">
               <div className="h-1.5 flex-1 rounded-full bg-[#1B2A4E]" />
               <div
                 className={`h-1.5 flex-1 rounded-full transition-colors ${
                   step === 'twofactor' ? 'bg-[#A6CE39]' : 'bg-[#E8ECF5]'
                 }`}
               />
-            </div>
+            </div>}
 
             {step === 'credentials' ? (
               <form
@@ -185,7 +215,14 @@ export function LoginPage() {
                   </FormField>
                 </div>
 
-                {error && (
+                {locked ? (
+                  <div className="space-y-2 rounded-[12px] bg-[#E5534B]/10 px-4 py-3 text-xs font-semibold text-[#B42318]" role="alert">
+                    <p>This account is locked after {lockAfter} wrong passwords. Ask the branch administrator or Super Admin to unlock it.</p>
+                    <button type="button" onClick={() => { clearFailures(); setFails(0); }} className="font-bold text-[#1B2A4E] underline">
+                      Unlock (preview only)
+                    </button>
+                  </div>
+                ) : error && (
                   <p
                     className="rounded-[12px] bg-[#E5534B]/10 px-4 py-2.5 text-xs font-semibold text-[#B42318]"
                     role="alert"
@@ -196,10 +233,12 @@ export function LoginPage() {
 
                 <button
                   type="submit"
-                  className="min-h-[48px] w-full rounded-full bg-[#A6CE39] px-6 text-[14px] font-bold text-[#1B2A4E] shadow-[0_8px_20px_rgba(166,206,57,0.30)] transition-colors hover:bg-[#96BC2F]"
+                  disabled={locked}
+                  className="min-h-[48px] w-full rounded-full bg-[#A6CE39] px-6 text-[14px] font-bold text-[#1B2A4E] shadow-[0_8px_20px_rgba(166,206,57,0.30)] transition-colors hover:bg-[#96BC2F] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Continue to verification
+                  {twoFactor ? 'Continue to verification' : 'Sign in'}
                 </button>
+                <p className="text-center text-[11.5px] text-[#8A919A]">Preview: a password under {PREVIEW_MIN_PASSWORD} characters counts as wrong.</p>
               </form>
             ) : (
               <form onSubmit={handleTwoFactorSubmit} className="space-y-5">

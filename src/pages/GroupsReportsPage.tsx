@@ -7,7 +7,8 @@ import { GroupsHeroCard, heroGhostButtonClass } from '../components/groups/Group
 import { GROUP_TYPE_THEME } from '../components/groups/groupUi';
 import { useGroups } from '../context/GroupsContext';
 import { usePeople } from '../context/PeopleContext';
-import { BRANCH_OPTIONS, GROUP_TYPES, Group, GroupType } from '../data/groupsData';
+import { BRANCH_OPTIONS, Group, GroupType } from '../data/groupsData';
+import { useChurch, useExportLog, useGroupTypesHere } from '../settings/useProcessRules';
 
 type ReportId = 'membership' | 'attendance' | 'growth' | 'inactive' | 'leaders' | 'ungrouped';
 
@@ -40,6 +41,9 @@ interface ReportData {
 }
 
 export function GroupsReportsPage() {
+  const groupTypes = useGroupTypesHere();
+  const church = useChurch();
+  const logExport = useExportLog();
   const { groups } = useGroups();
   const { people } = usePeople();
   const [active, setActive] = useState<ReportId>('membership');
@@ -56,7 +60,7 @@ export function GroupsReportsPage() {
 
   const data = useMemo<Record<ReportId, ReportData>>(() => {
     const leaderOf = (g: Group) => g.leaders.find((l) => l.role === 'Leader' && !l.end)?.name ?? 'Vacant';
-    const types = GROUP_TYPES.filter((t) => filtered.some((g) => g.type === t));
+    const types = groupTypes.filter((t) => filtered.some((g) => g.type === t));
     const totalMembers = filtered.reduce((n, g) => n + g.memberCount, 0);
 
     const withMeetings = filtered.filter((g) => g.meetings.length).sort((a, b) => b.avgAttendance - a.avgAttendance);
@@ -137,7 +141,8 @@ export function GroupsReportsPage() {
   const filterLabel = `${branch} · ${type} · ${status === 'Open' ? 'Active and paused' : status}`;
 
   const exportExcel = () => {
-    const csv = `Gracefields Chapel · Groups · ${meta.title}\nFilters: ${filterLabel}\nAs of 23 Dec 2026\n\n${toCsv(report.columns, report.rows)}`;
+    logExport(`Groups · ${meta.title}`, report.rows.length);
+    const csv = `${church.name} · Groups · ${meta.title}\nFilters: ${filterLabel}\nAs of 23 Dec 2026\n\n${toCsv(report.columns, report.rows)}`;
     downloadFile(`groups-${active}-report.csv`, csv);
   };
 
@@ -176,7 +181,7 @@ export function GroupsReportsPage() {
         </select>
         <select aria-label="Group type" value={type} onChange={(e) => setType(e.target.value as GroupType | 'All types')} className={selectClass}>
           <option>All types</option>
-          {GROUP_TYPES.map((t) => (
+          {groupTypes.map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>

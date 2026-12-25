@@ -17,7 +17,11 @@ import { AttendanceHeroCard } from '../components/attendance/AttendanceHeroCard'
 import { Avatar } from '../components/attendance/attendanceUi';
 import { CardHeader } from '../components/dashboard/ZonePrimitives';
 import { useAttendanceOps } from '../context/AttendanceOpsContext';
-import { ABSENCE_THRESHOLD, Absentee, EXCUSE_REASONS, FOLLOW_UP_STATUSES, FollowUpStatus } from '../data/attendanceData';
+import { Absentee, ExcuseReason, FOLLOW_UP_STATUSES, FollowUpStatus } from '../data/attendanceData';
+import { useSettings } from '../context/SettingsContext';
+import { getSetting } from '../settings/resolver';
+import { scopeOfName } from '../settings/processes';
+import { useSettingValue } from '../settings/useProcessRules';
 
 const STATUS_STYLES: Record<FollowUpStatus, string> = {
   New: 'bg-[#E5534B]/12 text-[#A42E27]',
@@ -31,11 +35,19 @@ type TypeFilter = 'All' | Absentee['type'];
 export function AbsenteesPage() {
   const navigate = useNavigate();
   const { absentees, excuseAbsentee, restoreAbsentee, setFollowUp } = useAttendanceOps();
+  const excuseReasons = useSettingValue<string[]>('attendance.excuseReasons');
   const [type, setType] = useState<TypeFilter>('All');
   const [status, setStatus] = useState<FollowUpStatus | 'All'>('All');
   const [branch, setBranch] = useState('All');
   const [query, setQuery] = useState('');
   const [excusingId, setExcusingId] = useState<string | null>(null);
+  const { state: settingsState } = useSettings();
+  const limitScope = scopeOfName(branch === 'All' ? undefined : branch);
+  const worshipLimit = Number(getSetting(settingsState, 'attendance.absentWorship', limitScope).value);
+  const groupLimit = Number(getSetting(settingsState, 'attendance.absentSmallGroup', limitScope).value);
+  const notify = String(getSetting(settingsState, 'attendance.notify', limitScope).value);
+  /** Who gets the alert, from Settings > Attendance. The group's own leader when it is the Homecell leader. */
+  const alertTo = (a: Absentee) => (notify === 'Homecell leader' || (notify === 'HOD' && a.type === 'Small group') ? a.leader : notify);
   const [toast, setToast] = useState<{ msg: string; restore?: { absentee: Absentee; index: number } } | null>(null);
 
   const showToast = (msg: string, restore?: { absentee: Absentee; index: number }) => {
@@ -66,7 +78,7 @@ export function AbsenteesPage() {
     { label: 'Resolved', value: count('Resolved'), icon: CheckCircle2, tint: 'bg-[#F1F8E0] text-[#4A6114]' },
   ];
 
-  const handleExcuse = (a: Absentee, reason: (typeof EXCUSE_REASONS)[number]) => {
+  const handleExcuse = (a: Absentee, reason: ExcuseReason) => {
     const index = absentees.findIndex((x) => x.id === a.id);
     excuseAbsentee(a.id, reason);
     setExcusingId(null);
@@ -82,7 +94,7 @@ export function AbsenteesPage() {
     <div className="space-y-6 pb-10">
       <AttendanceHeroCard
         title="Absentees"
-        subtitle={`Flagged after ${ABSENCE_THRESHOLD.Worship} missed services or ${ABSENCE_THRESHOLD['Small group']} missed group meetings in a row`}
+        subtitle={`Flagged after ${worshipLimit} missed services or ${groupLimit} missed group meetings in a row`}
         tooltip="Headcounts never count toward absences. Excusing someone removes the flag and resets their streak."
         overlapBelow
       />
@@ -177,7 +189,7 @@ export function AbsenteesPage() {
                       <div>
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-[12.5px] font-extrabold tabular-nums ${
-                            a.weeksMissed >= 3 ? 'bg-[#E5534B]/12 text-[#A42E27]' : 'bg-[#F0A23B]/15 text-[#945B12]'
+                            a.weeksMissed > (a.type === 'Worship' ? worshipLimit : groupLimit) ? 'bg-[#E5534B]/12 text-[#A42E27]' : 'bg-[#F0A23B]/15 text-[#945B12]'
                           }`}
                         >
                           {a.weeksMissed} missed
@@ -185,7 +197,7 @@ export function AbsenteesPage() {
                         <p className="text-[11px] text-[#8A919A]">Last {a.lastAttended}</p>
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-[12.5px] font-semibold text-[#1B2A4E]">{a.leader}</p>
+                        <p className="truncate text-[12.5px] font-semibold text-[#1B2A4E]">{alertTo(a)}</p>
                         <select
                           aria-label={`Follow up status for ${a.name}`}
                           value={a.followUp}
@@ -240,7 +252,7 @@ export function AbsenteesPage() {
                   {excusingId === a.id && (
                     <div className="gf-feed-in mt-3 flex flex-wrap items-center gap-2 lg:pl-[54px]">
                       <span className="text-[12px] font-semibold text-[#5C636B]">Reason</span>
-                      {EXCUSE_REASONS.map((r) => (
+                      {excuseReasons.map((r) => (
                         <button
                           key={r}
                           type="button"

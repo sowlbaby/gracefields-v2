@@ -17,11 +17,9 @@ import {
   BaptismStatus,
   DEPARTMENTS,
   HOMECELLS,
-  KUMASI_LOCALITIES,
   MEMBERSHIP_STATUSES,
   MembershipStatus,
   PERSON_CATEGORIES,
-  PERSON_TITLES,
   PersonCategory,
   PersonRecord,
   PersonTitle,
@@ -30,9 +28,12 @@ import { usePeople } from '../context/PeopleContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { getPersonPermissions } from '../config/personPermissions';
 import { FormField, StatusPill, inputBaseClasses } from '../components/ui';
-import { InfoTooltip } from '../components/settings/SettingsPrimitives';
+import { InfoTooltip } from '../components/ui/InfoTooltip';
 import { matchDuplicate } from '../components/people/duplicateUtils';
 import { formatGhanaPhone, getInitials } from '../components/people/personVisuals';
+import { useList, useSettingValue } from '../settings/useProcessRules';
+import { ConsentNote, useConsentVersion } from '../components/settings/SystemPanels';
+import { formatMemberNo } from '../settings/modules';
 
 const STEPS = [
   { id: 0, label: 'Basics' },
@@ -112,6 +113,7 @@ export function PersonFormPage() {
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const { people, getPersonById, addPerson, updatePerson, logAudit } = usePeople();
+  const memberNoFormat = useSettingValue<string>('people.memberNoFormat');
   const { role, roleId } = useAuthRole();
   const perms = getPersonPermissions(roleId);
 
@@ -177,6 +179,11 @@ export function PersonFormPage() {
   );
   const [anniversaryIso, setAnniversaryIso] = useState(toIsoDate(existing?.weddingAnniversary));
   const [employmentStatus, setEmploymentStatus] = useState(existing?.employmentStatus ?? '');
+  const consentVersion = useConsentVersion();
+  const titleOptions = useList('lists.titles', title);
+  const maritalOptions = useList('lists.marital', maritalStatus);
+  const employmentOptions = useList('lists.employment', employmentStatus);
+  const localityOptions = useList('lists.localities', locality);
   const [occupation, setOccupation] = useState(existing?.occupation ?? '');
   const [education, setEducation] = useState(existing?.education ?? '');
   const [skills, setSkills] = useState<string[]>(existing?.skills ?? []);
@@ -194,7 +201,7 @@ export function PersonFormPage() {
   const membershipPreviewNo =
     existing?.membershipNo ||
     (membershipStatus === 'Member'
-      ? `GFC/${branchObj.code}/2027/${String(people.length + 1).padStart(4, '0')}`
+      ? formatMemberNo(memberNoFormat, branchObj.code, 2027, people.filter((p) => p.branchId === branchObj.id && p.membershipNo).length + 1)
       : 'Issued on becoming Member');
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -418,6 +425,7 @@ export function PersonFormPage() {
       consentWhatsapp,
       consentCall,
       consentDate: nowLabel,
+      consentVersion,
       optOuts: [
         ...(!consentSms ? ['SMS'] : []),
         ...(!consentWhatsapp ? ['WhatsApp'] : []),
@@ -534,7 +542,7 @@ export function PersonFormPage() {
                 className={inputBaseClasses}
               >
                 <option value="">None</option>
-                {PERSON_TITLES.map((t) => (
+                {titleOptions.map((t) => (
                   <option key={t} value={t}>
                     {t}
                   </option>
@@ -764,6 +772,7 @@ export function PersonFormPage() {
                 </label>
               ))}
             </div>
+            <ConsentNote className="mt-3" />
           </div>
         </div>
       );
@@ -795,7 +804,7 @@ export function PersonFormPage() {
                 onChange={(e) => setLocality(e.target.value)}
                 className={inputBaseClasses}
               >
-                {KUMASI_LOCALITIES.map((l) => (
+                {localityOptions.map((l) => (
                   <option key={l} value={l}>
                     {l}
                   </option>
@@ -1021,7 +1030,7 @@ export function PersonFormPage() {
                 }
                 className={inputBaseClasses}
               >
-                {['Single', 'Married', 'Widowed', 'Divorced', 'Unspecified'].map((m) => (
+                {maritalOptions.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -1038,14 +1047,19 @@ export function PersonFormPage() {
               />
             </FormField>
             <FormField id="pf-emp" label="Employment">
-              <input
+              <select
                 id="pf-emp"
-                type="text"
                 value={employmentStatus}
                 onChange={(e) => setEmploymentStatus(e.target.value)}
-                placeholder="Full-time"
                 className={inputBaseClasses}
-              />
+              >
+                <option value="">Not given</option>
+                {employmentOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
             </FormField>
           </div>
 

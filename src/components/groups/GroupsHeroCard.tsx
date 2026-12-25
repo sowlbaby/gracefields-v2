@@ -1,9 +1,10 @@
 import { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Home, LayoutGrid, Plus, Smartphone, Sparkles, Upload, UserPlus } from 'lucide-react';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { SampleDataBadge } from '../ui';
 import { useGroups } from '../../context/GroupsContext';
+import { useFeatureHere } from '../../context/SettingsContext';
 
 export const heroGhostButtonClass =
   'inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/14 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/22';
@@ -11,11 +12,12 @@ export const heroGhostButtonClass =
 function GroupsSubNav() {
   const navigate = useNavigate();
   const location = useLocation();
+  const homecellsOn = useFeatureHere('groups.homecells');
   const pendingRequests = useGroups().groups.reduce((n, g) => n + g.requests.filter((r) => r.status === 'Pending').length, 0);
 
   const items = [
     { label: 'All groups', path: '/groups', icon: LayoutGrid, count: 0 },
-    { label: 'Homecells', path: '/groups/homecells', icon: Home, count: 0 },
+    ...(homecellsOn ? [{ label: 'Homecells', path: '/groups/homecells', icon: Home, count: 0 }] : []),
     { label: 'Leader view', path: '/groups/leader', icon: Smartphone, count: 0 },
     { label: 'Join requests', path: '/groups/join', icon: UserPlus, count: pendingRequests },
     { label: 'Skills', path: '/groups/skills', icon: Sparkles, count: 0 },

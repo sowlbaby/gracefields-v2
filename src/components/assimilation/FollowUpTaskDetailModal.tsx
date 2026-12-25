@@ -12,7 +12,6 @@ import {
 import {
   ESCALATION_META,
   FOLLOW_UP_METHODS,
-  FOLLOW_UP_OUTCOMES,
   FollowUpAttempt,
   FollowUpMethod,
   FollowUpOutcome,
@@ -22,6 +21,7 @@ import {
 } from '../../data/followUpData';
 import { Modal, StatusPill, inputBaseClasses } from '../ui';
 import { StagePill } from './AssimilationPrimitives';
+import { useFollowUpRules, useOutcomeNames } from '../../settings/useProcessRules';
 
 interface FollowUpTaskDetailModalProps {
   task: FollowUpTask | null;
@@ -48,13 +48,15 @@ export function FollowUpTaskDetailModal({
   const [method, setMethod] = useState<FollowUpMethod>('Call');
   const [outcome, setOutcome] = useState<FollowUpOutcome>('Reached');
   const [note, setNote] = useState('');
+  const rules = useFollowUpRules(task?.branch);
+  const outcomeNames = useOutcomeNames();
 
   if (!task) return null;
 
   const esc = ESCALATION_META[task.escalation];
-  const closure = canCloseTask(task);
+  const closure = canCloseTask(task, rules);
   const nextSlot = task.attempts.length + 1;
-  const isFull = task.attempts.length >= 3;
+  const isFull = task.attempts.length >= rules.attempts;
   const homecell =
     HOMECELL_BY_LOCALITY[task.locality] ?? HOMECELL_BY_LOCALITY.Ahodwo;
 
@@ -123,7 +125,7 @@ export function FollowUpTaskDetailModal({
             <span
               className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${esc.bg} ${esc.text}`}
             >
-              Level: {esc.label}
+              Level: {task.escalationLabel ?? esc.label}
             </span>
             <StatusPill
               label={task.dueLabel}
@@ -139,12 +141,12 @@ export function FollowUpTaskDetailModal({
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h4 className="text-[13px] font-bold uppercase tracking-[0.05em] text-[#8A919A]">
-              Contact attempts ({task.attempts.length} of 3)
+              Contact attempts ({task.attempts.length} of {rules.attempts})
             </h4>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {[1, 2, 3].map((slot) => {
+            {Array.from({ length: rules.attempts }, (_, i) => i + 1).map((slot) => {
               const recorded = task.attempts.find((a) => a.slot === slot);
               if (recorded) {
                 const Icon = METHOD_ICON[recorded.method];
@@ -236,7 +238,7 @@ export function FollowUpTaskDetailModal({
 
             {/* Outcome chips */}
             <div className="flex flex-wrap gap-1.5">
-              {FOLLOW_UP_OUTCOMES.map((o) => {
+              {outcomeNames.map((o) => {
                 const active = outcome === o;
                 return (
                   <button

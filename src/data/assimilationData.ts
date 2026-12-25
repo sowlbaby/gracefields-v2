@@ -1,3 +1,4 @@
+import { BRANCH_REGISTRY } from '../settings/branches';
 export type AssimStageId =
   | 'first'
   | 'regular'
@@ -187,20 +188,11 @@ export interface AssimPersonCard {
   exceptionRequested?: boolean;
   automationChip?: string;
   missingRequirement?: string;
+  /** Days before stalled for this person's stage and branch, from Settings. */
+  stallLimit?: number;
 }
 
-export const ASSIM_BRANCHES = [
-  'All branches',
-  'Ahodwo (Main)',
-  'Branch 1',
-  'Branch 2',
-  'Branch 3',
-  'Branch 4',
-  'Branch 5',
-  'Branch 6',
-  'Branch 7',
-  'Branch 8',
-];
+export const ASSIM_BRANCHES = ['All branches', ...BRANCH_REGISTRY.map((b) => b.name)];
 
 export const ASSIM_COHORTS = [
   'All cohorts',

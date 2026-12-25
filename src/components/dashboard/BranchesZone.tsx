@@ -11,7 +11,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { INITIAL_RICH_BRANCHES } from '../../data/branchSettingsData';
+import { BRANCH_REGISTRY } from '../../settings/branches';
 import {
   BRANCH_PERFORMANCE,
   BranchPerformanceRow,
@@ -136,8 +136,8 @@ function BranchMiniMap({
     markersLayerRef.current = markersLayer;
 
     const bounds: [number, number][] = [];
-    INITIAL_RICH_BRANCHES.forEach((br) => {
-      const coords = parseCoords(br.mapPin);
+    BRANCH_REGISTRY.forEach((br) => {
+      const coords = parseCoords(br.gps);
       if (coords) bounds.push(coords);
     });
     if (bounds.length > 1) {
@@ -158,10 +158,10 @@ function BranchMiniMap({
     if (!layer || !mapRef.current) return;
     layer.clearLayers();
 
-    INITIAL_RICH_BRANCHES.forEach((br) => {
-      const coords = parseCoords(br.mapPin);
+    BRANCH_REGISTRY.forEach((br) => {
+      const coords = parseCoords(br.gps);
       if (!coords) return;
-      const isHq = Boolean(br.isMain);
+      const isHq = br.type === 'Main';
       const isSelected = selectedBranchId === br.id;
       const icon = L.divIcon({
         className: 'gf-leaflet-div-icon',
@@ -169,7 +169,7 @@ function BranchMiniMap({
           ${
             isHq
               ? `<div class="gf-pin-hq"><span class="gf-pin-hq-dot"></span>HQ</div>`
-              : `<div class="gf-pin-badge gf-pin-active">${br.code.replace('GFC', 'B')}</div>`
+              : `<div class="gf-pin-badge gf-pin-active">${br.code}</div>`
           }
           <span class="gf-pin-chip ${isHq ? 'gf-pin-chip-hq' : ''}">${br.name}</span>
         </div>`,
@@ -744,7 +744,7 @@ export function BranchesZone({
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {INITIAL_RICH_BRANCHES.map((br) => {
+            {BRANCH_REGISTRY.map((br) => {
               const active = selectedBranchId === br.id;
               return (
                 <button
@@ -762,7 +762,7 @@ export function BranchesZone({
                       <span className="truncate text-[14px] font-bold text-[#1B2A4E]">
                         {br.name}
                       </span>
-                      {br.isMain && (
+                      {br.type === 'Main' && (
                         <span className="rounded-full bg-[#A6CE39] px-2 py-0.5 text-[10px] font-extrabold text-[#1B2A4E]">
                           Main
                         </span>
@@ -773,11 +773,11 @@ export function BranchesZone({
                       {br.address}
                     </p>
                     <p className="mt-0.5 text-[11px] font-semibold text-[#8A919A]">
-                      {br.digitalAddress} · {br.zone}
+                      {br.ghanaPost} · {br.zone}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full border border-[#C9D2E0] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1B2A4E]">
-                    {br.membersCount}
+                    {br.members}
                   </span>
                 </button>
               );

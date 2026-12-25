@@ -7,7 +7,6 @@ import {
   Project,
   formatReceiptNo,
   ACCOUNTS,
-  APPROVAL_LIMITS,
   Campaign,
   INITIAL_CAMPAIGNS,
   INITIAL_PLEDGES,
@@ -35,11 +34,9 @@ import {
   LEDGERS,
   LedgerId,
   LevelView,
-  METHODS,
   MonthStatus,
   ReportStatus,
   ReversalRequest,
-  SHEET_ROWS,
   Transfer,
   UNALLOCATED,
   WeeklyReport,
@@ -49,7 +46,13 @@ import {
   weekEnded,
   weekOf,
   weeksOfMonth,
+  setFinanceRules,
+  approvalLimit,
 } from '../data/financeData';
+import { useSettings } from './SettingsContext';
+import { getSetting } from '../settings/resolver';
+import { ScopeId } from '../settings/types';
+import { expenseSteps, WithApprovals } from '../settings/approvals';
 
 export interface AuditEvent {
   id: string;
@@ -163,7 +166,7 @@ interface FinanceValue {
 const FinanceContext = createContext<FinanceValue | null>(null);
 
 const nowIso = () => new Date(Math.max(Date.now(), Date.parse(DEMO_NOW))).toISOString();
-const overLimit = (e: NewEntry) => e.type === 'Expense' && e.amount > (e.ledgerId === 'hq' ? APPROVAL_LIMITS.hq : APPROVAL_LIMITS.branch);
+const overLimit = (e: NewEntry) => e.type === 'Expense' && e.amount > approvalLimit(e.ledgerId);
 const isHq = (l: LedgerId) => l === 'hq';
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
@@ -185,6 +188,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
   const seq = useRef(0);
   // Mirrors for reading current values inside callbacks without stale closures.
+  const settingsLive = useRef<WithApprovals | null>(null);
   const live = useRef({ entries, sheets, reports, reversals, transfers, months, churchMonths, requisitions, reconciliations });
   live.current = { entries, sheets, reports, reversals, transfers, months, churchMonths, requisitions, reconciliations };
 
@@ -278,8 +282,17 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       const e = live.current.entries.find((x) => x.id === entryId);
       if (!e || e.status !== 'Pending approval') return 'Not waiting for approval';
       if (e.recordedBy === by) return 'You cannot approve an expense you recorded';
-      setEntries((all) => all.map((x) => (x.id === entryId ? { ...x, status: approve ? 'Posted' : 'Rejected' } : x)));
-      logAudit(approve ? 'Expense approved' : 'Expense rejected', `${e.payee ?? e.category}`, by, { entryId });
+      // Each step of the Expense above limit chain approves in turn (Settings > Approvals).
+      const steps = expenseSteps(settingsLive.current!, e);
+      const done = e.approvals ?? [];
+      const step = steps[done.length];
+      if (!step) return 'Already fully approved';
+      if (step.blocked) return step.blocked;
+      if (!step.people.includes(by)) return `Waiting for ${step.position}: ${step.people.join(' or ')}`;
+      const approvals = approve ? [...done, { position: step.position, by, at: nowIso() }] : done;
+      const last = approvals.length === steps.length;
+      setEntries((all) => all.map((x) => (x.id === entryId ? { ...x, approvals, status: !approve ? 'Rejected' : last ? 'Posted' : 'Pending approval' } : x)));
+      logAudit(!approve ? 'Expense rejected' : last ? 'Expense approved' : 'Approve', last || !approve ? `${e.payee ?? e.category}` : `${step.position} step · ${e.payee ?? e.category}`, by, { entryId });
       return '';
     },
     [logAudit],
@@ -301,8 +314,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       const sheet = live.current.sheets.find((s) => s.id === id);
       if (!sheet || sheet.status !== 'Signed') return 0;
       const list: NewEntry[] = [];
-      SHEET_ROWS.filter((r) => r !== UNALLOCATED).forEach((row) =>
-        METHODS.forEach((m) => {
+      Object.keys(sheet.grid).filter((r) => r !== UNALLOCATED).forEach((row) =>
+        Object.keys(sheet.grid[row] ?? {}).forEach((m) => {
           const amount = sheet.grid[row]?.[m] ?? 0;
           if (amount > 0)
             list.push({ ledgerId: sheet.ledgerId, type: 'Income', date: sheet.date, category: row as IncomeCategory, method: m, amount, service: sheet.service, source: 'Collection sheet', sheetId: id, recordedBy: by });
@@ -561,14 +574,35 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     [addEntries, logAudit, receipts],
   );
 
+  // Settings > Finance rules, copied where the shared finance helpers read them. Done during
+  // render so children see the new values in the same pass; the key makes consumers re-render.
+  const { state: settingsState } = useSettings();
+  settingsLive.current = settingsState;
+  const rules = {
+    reportDueDay: Object.fromEntries(['church', ...LEDGERS.map((l) => l.id)].map((id) => [id, String(getSetting(settingsState, 'finance.reportDeadline', id === 'church' ? 'church' : (id as ScopeId)).value)])),
+    remittancePct: Number(getSetting(settingsState, 'finance.remittancePct', 'church').value),
+    remittanceDay: Number(getSetting(settingsState, 'finance.remittanceDay', 'church').value),
+    transferFlagDays: Number(getSetting(settingsState, 'finance.transferFlagDays', 'church').value),
+    // Settings hold limits in GHS; entries are in pesewas.
+    limits: {
+      church: Number(getSetting(settingsState, 'finance.branchLimit', 'church').value) * 100,
+      hq: Number(getSetting(settingsState, 'finance.hqLimit', 'hq').value) * 100,
+      ...Object.fromEntries(LEDGERS.filter((l) => l.id !== 'hq').map((l) => [l.id, Number(getSetting(settingsState, 'finance.branchLimit', l.id as ScopeId).value) * 100])),
+    },
+  };
+  setFinanceRules(rules);
+  const rulesKey = JSON.stringify(rules);
+
   const value = useMemo(
     () => ({
+      rulesKey,
       entries, reports, transfers, reversals, sheets, months, churchMonths, audit, level, setLevel, isLocked, addEntry, addEntries, reverseEntry, decideReversal, decideExpense,
       createSheet, updateSheet, postSheet, actOnReport, updateReportNotes, recordTransfer, confirmTransfer, closeMonth, advanceChurchMonth, logAudit,
       campaigns, pledges, addCampaign, addPledge, remindPledgers, linkPledgePayment, requisitions, createRequisition, actOnRequisition,
       reconciliations, isReconciled, saveReconciliation, receipts, updateReceipts, budgets, setBudgets, projects, saveProject, giveOnline,
     }),
     [
+      rulesKey,
       entries, reports, transfers, reversals, sheets, months, churchMonths, audit, level, isLocked, addEntry, addEntries, reverseEntry, decideReversal, decideExpense,
       createSheet, updateSheet, postSheet, actOnReport, updateReportNotes, recordTransfer, confirmTransfer, closeMonth, advanceChurchMonth, logAudit,
       campaigns, pledges, addCampaign, addPledge, remindPledgers, linkPledgePayment, requisitions, createRequisition, actOnRequisition,

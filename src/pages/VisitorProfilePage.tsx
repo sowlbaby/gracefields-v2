@@ -16,7 +16,6 @@ import { useAuthRole } from '../context/AuthRoleContext';
 import {
   ESCALATION_META,
   FOLLOW_UP_METHODS,
-  FOLLOW_UP_OUTCOMES,
   FollowUpMethod,
   FollowUpOutcome,
   HOMECELL_BY_LOCALITY,
@@ -24,6 +23,7 @@ import {
 } from '../data/followUpData';
 import { toTelHref, toWhatsAppHref } from '../components/people/personVisuals';
 import { EmptyState, Modal, SampleDataBadge, StatusPill, inputBaseClasses } from '../components/ui';
+import { useFollowUpRules, useOutcomeNames } from '../settings/useProcessRules';
 
 export function VisitorProfilePage() {
   const { id } = useParams<{ id: string }>();
@@ -47,6 +47,8 @@ export function VisitorProfilePage() {
   const [outcome, setOutcome] = useState<FollowUpOutcome>('Reached');
   const [note, setNote] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const rules = useFollowUpRules(task?.branch);
+  const outcomeNames = useOutcomeNames();
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -73,7 +75,7 @@ export function VisitorProfilePage() {
 
   const visits = meta?.visitCount ?? 1;
   const esc = ESCALATION_META[task.escalation];
-  const closure = canCloseTask(task);
+  const closure = canCloseTask(task, rules);
   const homecell = HOMECELL_BY_LOCALITY[task.locality] ?? HOMECELL_BY_LOCALITY.Ahodwo;
   const isClosed = task.column === 'closed';
 
@@ -152,7 +154,7 @@ export function VisitorProfilePage() {
                     variant={isClosed ? 'active' : task.isOverdue ? 'danger' : 'warning'}
                   />
                   <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${esc.bg} ${esc.text}`}>
-                    {esc.label}
+                    {task.escalationLabel ?? esc.label}
                   </span>
                 </div>
               </div>
@@ -218,10 +220,10 @@ export function VisitorProfilePage() {
           <section className="gf-card space-y-4 p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-[16px] font-bold text-[#1B2A4E]">
-                Follow up attempts ({task.attempts.length} of 3)
+                Follow up attempts ({task.attempts.length} of {rules.attempts})
               </h3>
               <div className="flex items-center gap-2">
-                {!isClosed && task.attempts.length < 3 && (
+                {!isClosed && task.attempts.length < rules.attempts && (
                   <button
                     type="button"
                     onClick={() => setLogOpen(true)}
@@ -247,7 +249,7 @@ export function VisitorProfilePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {[1, 2, 3].map((slot) => {
+              {Array.from({ length: rules.attempts }, (_, i) => i + 1).map((slot) => {
                 const a = task.attempts.find((item) => item.slot === slot);
                 return a ? (
                   <div key={slot} className="space-y-2 rounded-[16px] bg-[#F4F6FA] p-4">
@@ -440,7 +442,7 @@ export function VisitorProfilePage() {
             ))}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {FOLLOW_UP_OUTCOMES.map((o) => (
+            {outcomeNames.map((o) => (
               <button
                 key={o}
                 type="button"

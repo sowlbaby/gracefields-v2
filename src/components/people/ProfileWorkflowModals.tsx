@@ -10,6 +10,7 @@ import {
 } from '../../data/peopleData';
 import { FormField, Modal, inputBaseClasses } from '../ui';
 import { formatGhanaPhone } from './personVisuals';
+import { useExemptionReasons } from '../../settings/useProcessRules';
 
 /* === P7. Activity Exemption Modal === */
 export function ExemptionModal({
@@ -31,7 +32,8 @@ export function ExemptionModal({
     approver: string;
   }) => void;
 }) {
-  const [reason, setReason] = useState<ExemptionReason>('Travelling');
+  const reasons = useExemptionReasons();
+  const [reason, setReason] = useState<ExemptionReason>(reasons[0] ?? 'Other');
   const [startDate, setStartDate] = useState('2026-12-23');
   const [endDate, setEndDate] = useState('2027-01-31');
   const [note, setNote] = useState('');
@@ -79,10 +81,9 @@ export function ExemptionModal({
             onChange={(e) => setReason(e.target.value as ExemptionReason)}
             className={inputBaseClasses}
           >
-            <option value="Travelling">Travelling</option>
-            <option value="Ill">Ill</option>
-            <option value="Studying abroad">Studying abroad</option>
-            <option value="Other">Other</option>
+            {reasons.map((r) => (
+              <option key={r} value={r}>{r}</option>
+            ))}
           </select>
         </FormField>
 

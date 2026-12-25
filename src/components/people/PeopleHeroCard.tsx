@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Upload } from 'lucide-react';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { SampleDataBadge } from '../ui';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { getPersonPermissions } from '../../config/personPermissions';

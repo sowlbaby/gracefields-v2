@@ -69,7 +69,7 @@ import { PastorDashboardPage } from './pages/PastorDashboardPage';
 import { PeoplePage } from './pages/PeoplePage';
 import { PersonFormPage } from './pages/PersonFormPage';
 import { PrayerCarePage } from './pages/PrayerCarePage';
-import { ReportsPage } from './pages/ReportsPage';
+import { AnalyticsLayout } from './pages/analytics/AnalyticsLayout';
 import ServicesHomePage from './pages/ServicesHomePage';
 import ServicesCalendarPage from './pages/ServicesCalendarPage';
 import ServiceTypesPage from './pages/ServiceTypesPage';
@@ -86,7 +86,19 @@ import EventRegisterPage from './pages/EventRegisterPage';
 import ServiceInstancePage from './pages/ServiceInstancePage';
 import { ServicesProvider } from './context/ServicesContext';
 import { EventRegProvider } from './context/EventRegContext';
-import { SettingsPage } from './pages/SettingsPage';
+import { SettingsProvider } from './context/SettingsContext';
+import { SettingsLayout } from './pages/settings/SettingsLayout';
+import { FeatureGate } from './components/settings/FeatureGate';
+import SettingsOverviewPage from './pages/settings/SettingsOverviewPage';
+import SettingsRegistryPage from './pages/settings/SettingsRegistryPage';
+import BranchWorkspacePage from './pages/settings/BranchWorkspacePage';
+import BranchesPage from './pages/settings/BranchesPage';
+import TemplatesPage from './pages/settings/TemplatesPage';
+import FeaturesPage from './pages/settings/FeaturesPage';
+import RolesPage from './pages/settings/RolesPage';
+import UsersPage from './pages/settings/UsersPage';
+import PositionsPage from './pages/settings/PositionsPage';
+import ApprovalsPage from './pages/settings/ApprovalsPage';
 import { FinanceTransfersPage } from './pages/FinanceTransfersPage';
 import { VisitorPaperPage } from './pages/VisitorPaperPage';
 import { VisitorProfilePage } from './pages/VisitorProfilePage';
@@ -101,6 +113,7 @@ import { OutreachTaskPage } from './pages/mobile/OutreachTaskPage';
 export default function App() {
   return (
     <AuthRoleProvider>
+      <SettingsProvider>
       <PeopleProvider>
         <VisitorsProvider>
           <AttendanceProvider>
@@ -121,22 +134,22 @@ export default function App() {
                       <Route path="/pastor" element={<PastorDashboardPage />} />
                       <Route path="/people" element={<PeoplePage />} />
                       <Route path="/people/new" element={<PersonFormPage />} />
-                      <Route path="/people/children" element={<ChildrenPage />} />
+                      <Route path="/people/children" element={<FeatureGate feature="children"><ChildrenPage /></FeatureGate>} />
                       <Route path="/people/duplicates" element={<DuplicatesMergePage />} />
                       <Route path="/people/households" element={<HouseholdsPage />} />
                       <Route path="/people/transfers" element={<TransfersPage />} />
                       <Route path="/people/import" element={<ImportPeoplePage />} />
                       <Route path="/people/:id/edit" element={<PersonFormPage />} />
                       <Route path="/people/:id" element={<MemberProfilePage />} />
-                      <Route path="/visitors" element={<VisitorsPage />} />
-                      <Route path="/visitors/register" element={<VisitorRegisterPage />} />
-                      <Route path="/visitors/qr" element={<VisitorQrPage />} />
-                      <Route path="/visitors/paper" element={<VisitorPaperPage />} />
-                      <Route path="/visitors/tasks" element={<FollowUpTasksPage />} />
-                      <Route path="/visitors/board" element={<OutreachBoardPage />} />
-                      <Route path="/visitors/hand-off" element={<HomecellHandOffPage />} />
-                      <Route path="/visitors/:id" element={<VisitorProfilePage />} />
-                      <Route path="/assimilation" element={<AssimilationPage />} />
+                      <Route path="/visitors" element={<FeatureGate feature="visitors"><VisitorsPage /></FeatureGate>} />
+                      <Route path="/visitors/register" element={<FeatureGate feature="visitors"><VisitorRegisterPage /></FeatureGate>} />
+                      <Route path="/visitors/qr" element={<FeatureGate feature="visitors.qr"><VisitorQrPage /></FeatureGate>} />
+                      <Route path="/visitors/paper" element={<FeatureGate feature="visitors.paper"><VisitorPaperPage /></FeatureGate>} />
+                      <Route path="/visitors/tasks" element={<FeatureGate feature="visitors"><FollowUpTasksPage /></FeatureGate>} />
+                      <Route path="/visitors/board" element={<FeatureGate feature="visitors"><OutreachBoardPage /></FeatureGate>} />
+                      <Route path="/visitors/hand-off" element={<FeatureGate feature="visitors.handoff"><HomecellHandOffPage /></FeatureGate>} />
+                      <Route path="/visitors/:id" element={<FeatureGate feature="visitors"><VisitorProfilePage /></FeatureGate>} />
+                      <Route path="/assimilation" element={<FeatureGate feature="assimilation"><AssimilationPage /></FeatureGate>} />
                       <Route path="/attendance" element={<AttendancePage />} />
                       <Route path="/attendance/services/:id" element={<ServiceAttendancePage />} />
                       <Route path="/attendance/usher" element={<UsherDeskPage />} />
@@ -145,19 +158,19 @@ export default function App() {
                       <Route path="/attendance/absentees" element={<AbsenteesPage />} />
                       <Route path="/attendance/import" element={<ImportAttendancePage />} />
                       <Route path="/attendance/corrections" element={<CorrectionsPage />} />
-                      <Route path="/attendance/children" element={<ChildrenCheckInPage />} />
+                      <Route path="/attendance/children" element={<FeatureGate feature="children"><ChildrenCheckInPage /></FeatureGate>} />
                       <Route path="/attendance/reports" element={<AttendanceReportsPage />} />
-                      <Route path="/groups" element={<GroupsPage />} />
-                      <Route path="/groups/new" element={<GroupWizardPage />} />
+                      <Route path="/groups" element={<FeatureGate feature="groups"><GroupsPage /></FeatureGate>} />
+                      <Route path="/groups/new" element={<FeatureGate feature="groups"><GroupWizardPage /></FeatureGate>} />
                       <Route path="/groups/import" element={<GroupsPhasePage title="Import groups" description="Bulk group import is not in the spec yet. To import a member list, use step 4 of the New group wizard or Add members on any group." />} />
-                      <Route path="/groups/homecells" element={<HomecellsPage />} />
-                      <Route path="/groups/leader" element={<LeaderViewPage />} />
-                      <Route path="/groups/join" element={<JoinRequestsPage />} />
-                      <Route path="/groups/skills" element={<SkillsPage />} />
-                      <Route path="/groups/reports" element={<GroupsReportsPage />} />
-                      <Route path="/groups/:id" element={<GroupDetailPage />} />
-                      <Route path="/groups/:id/edit" element={<GroupWizardPage />} />
-                      <Route path="/prayer" element={<PrayerCarePage />} />
+                      <Route path="/groups/homecells" element={<FeatureGate feature="groups.homecells"><HomecellsPage /></FeatureGate>} />
+                      <Route path="/groups/leader" element={<FeatureGate feature="groups"><LeaderViewPage /></FeatureGate>} />
+                      <Route path="/groups/join" element={<FeatureGate feature="groups"><JoinRequestsPage /></FeatureGate>} />
+                      <Route path="/groups/skills" element={<FeatureGate feature="groups"><SkillsPage /></FeatureGate>} />
+                      <Route path="/groups/reports" element={<FeatureGate feature="groups"><GroupsReportsPage /></FeatureGate>} />
+                      <Route path="/groups/:id" element={<FeatureGate feature="groups"><GroupDetailPage /></FeatureGate>} />
+                      <Route path="/groups/:id/edit" element={<FeatureGate feature="groups"><GroupWizardPage /></FeatureGate>} />
+                      <Route path="/prayer" element={<FeatureGate feature="prayer"><PrayerCarePage /></FeatureGate>} />
                       <Route path="/services" element={<ServicesHomePage />} />
                       <Route path="/services/calendar" element={<ServicesCalendarPage />} />
                       <Route path="/services/types" element={<ServiceTypesPage />} />
@@ -168,41 +181,53 @@ export default function App() {
                       <Route path="/services/my-duties" element={<MyDutiesPage />} />
                       <Route path="/services/approvals" element={<ApprovalsCentrePage />} />
                       <Route path="/services/planning" element={<ServicesPlanningPage />} />
-                      <Route path="/services/events" element={<EventsListPage />} />
-                      <Route path="/services/events/new" element={<EventWizardPage />} />
-                      <Route path="/services/events/:id/edit" element={<EventWizardPage />} />
-                      <Route path="/services/events/:id/form" element={<EventFormBuilderPage />} />
-                      <Route path="/services/events/:id/register" element={<EventRegisterPage />} />
-                      <Route path="/services/events/:id" element={<EventDashboardPage />} />
+                      <Route path="/services/events" element={<FeatureGate feature="events"><EventsListPage /></FeatureGate>} />
+                      <Route path="/services/events/new" element={<FeatureGate feature="events"><EventWizardPage /></FeatureGate>} />
+                      <Route path="/services/events/:id/edit" element={<FeatureGate feature="events"><EventWizardPage /></FeatureGate>} />
+                      <Route path="/services/events/:id/form" element={<FeatureGate feature="events"><EventFormBuilderPage /></FeatureGate>} />
+                      <Route path="/services/events/:id/register" element={<FeatureGate feature="events"><EventRegisterPage /></FeatureGate>} />
+                      <Route path="/services/events/:id" element={<FeatureGate feature="events"><EventDashboardPage /></FeatureGate>} />
                       {/* The GEM oversight accountant only reads the consolidated monthly report. */}
                       <Route element={<FinanceGate />}>
-                        <Route path="/finance" element={<FinancePage />} />
-                        <Route path="/finance/collections" element={<CollectionsPage />} />
-                        <Route path="/finance/collections/:id" element={<CollectionSheetPage />} />
-                        <Route path="/finance/income" element={<FinanceLedgerPage kind="Income" />} />
-                        <Route path="/finance/income/bulk" element={<BulkTithePage />} />
-                        <Route path="/finance/expenses" element={<FinanceLedgerPage kind="Expense" />} />
-                        <Route path="/finance/reports" element={<ReportsInboxPage />} />
-                        <Route path="/finance/reports/:ledger/:week" element={<WeeklyReportPage />} />
-                        <Route path="/finance/transfers" element={<FinanceTransfersPage />} />
-                        <Route path="/finance/remittances" element={<RemittancesPage />} />
-                        <Route path="/finance/periods" element={<PeriodsPage />} />
-                        <Route path="/finance/reversals" element={<ReversalsPage />} />
-                        <Route path="/finance/pledges" element={<PledgesPage />} />
-                        <Route path="/finance/reconcile" element={<ReconcilePage />} />
-                        <Route path="/finance/receipts" element={<ReceiptsPage />} />
-                        <Route path="/finance/budgets" element={<BudgetsPage />} />
-                        <Route path="/finance/projects" element={<ProjectsPage />} />
+                        <Route path="/finance" element={<FeatureGate feature="finance"><FinancePage /></FeatureGate>} />
+                        <Route path="/finance/collections" element={<FeatureGate feature="finance"><CollectionsPage /></FeatureGate>} />
+                        <Route path="/finance/collections/:id" element={<FeatureGate feature="finance"><CollectionSheetPage /></FeatureGate>} />
+                        <Route path="/finance/income" element={<FeatureGate feature="finance"><FinanceLedgerPage kind="Income" /></FeatureGate>} />
+                        <Route path="/finance/income/bulk" element={<FeatureGate feature="finance"><BulkTithePage /></FeatureGate>} />
+                        <Route path="/finance/expenses" element={<FeatureGate feature="finance"><FinanceLedgerPage kind="Expense" /></FeatureGate>} />
+                        <Route path="/finance/reports" element={<FeatureGate feature="finance"><ReportsInboxPage /></FeatureGate>} />
+                        <Route path="/finance/reports/:ledger/:week" element={<FeatureGate feature="finance"><WeeklyReportPage /></FeatureGate>} />
+                        <Route path="/finance/transfers" element={<FeatureGate feature="finance"><FinanceTransfersPage /></FeatureGate>} />
+                        <Route path="/finance/remittances" element={<FeatureGate feature="finance"><RemittancesPage /></FeatureGate>} />
+                        <Route path="/finance/periods" element={<FeatureGate feature="finance"><PeriodsPage /></FeatureGate>} />
+                        <Route path="/finance/reversals" element={<FeatureGate feature="finance"><ReversalsPage /></FeatureGate>} />
+                        <Route path="/finance/pledges" element={<FeatureGate feature="finance"><PledgesPage /></FeatureGate>} />
+                        <Route path="/finance/reconcile" element={<FeatureGate feature="finance"><ReconcilePage /></FeatureGate>} />
+                        <Route path="/finance/receipts" element={<FeatureGate feature="finance"><ReceiptsPage /></FeatureGate>} />
+                        <Route path="/finance/budgets" element={<FeatureGate feature="finance"><BudgetsPage /></FeatureGate>} />
+                        <Route path="/finance/projects" element={<FeatureGate feature="finance"><ProjectsPage /></FeatureGate>} />
                       </Route>
-                      <Route path="/finance/monthly" element={<MonthlyReportPage />} />
-                      <Route path="/finance/library" element={<ReportsLibraryPage />} />
-                      <Route path="/finance/requisitions" element={<RequisitionsPage />} />
-                      <Route path="/communication" element={<CommunicationPage />} />
-                      <Route path="/reports" element={<ReportsPage />} />
-                      <Route path="/settings" element={<SettingsPage />} />
-                      <Route path="/mobile/akwaaba" element={<AkwaabaCapturePage />} />
-                      <Route path="/mobile/outreach" element={<OutreachTaskPage />} />
-                      <Route path="/mobile/rollcall" element={<HomecellRollCallPage />} />
+                      <Route path="/finance/monthly" element={<FeatureGate feature="finance"><MonthlyReportPage /></FeatureGate>} />
+                      <Route path="/finance/library" element={<FeatureGate feature="finance"><ReportsLibraryPage /></FeatureGate>} />
+                      <Route path="/finance/requisitions" element={<FeatureGate feature="finance"><RequisitionsPage /></FeatureGate>} />
+                      <Route path="/communication" element={<FeatureGate feature="communication"><CommunicationPage /></FeatureGate>} />
+                      <Route path="/reports" element={<Navigate to="/analytics/reports" replace />} />
+                      <Route path="/analytics/*" element={<AnalyticsLayout />} />
+                      <Route path="/settings" element={<SettingsLayout />}>
+                        <Route index element={<SettingsOverviewPage />} />
+                        <Route path="branches" element={<BranchesPage />} />
+                        <Route path="branches/:branchId" element={<BranchWorkspacePage />} />
+                        <Route path="templates" element={<TemplatesPage />} />
+                        <Route path="features" element={<FeaturesPage />} />
+                        <Route path="roles" element={<RolesPage />} />
+                        <Route path="users" element={<UsersPage />} />
+                        <Route path="positions" element={<PositionsPage />} />
+                        <Route path="approvals" element={<ApprovalsPage />} />
+                        <Route path=":page" element={<SettingsRegistryPage />} />
+                      </Route>
+                      <Route path="/mobile/akwaaba" element={<FeatureGate feature="visitors"><AkwaabaCapturePage /></FeatureGate>} />
+                      <Route path="/mobile/outreach" element={<FeatureGate feature="visitors"><OutreachTaskPage /></FeatureGate>} />
+                      <Route path="/mobile/rollcall" element={<FeatureGate feature="groups.homecells"><HomecellRollCallPage /></FeatureGate>} />
                       <Route path="/mobile/member" element={<MemberHomePage />} />
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Route>
@@ -216,6 +241,7 @@ export default function App() {
           </AttendanceProvider>
         </VisitorsProvider>
       </PeopleProvider>
+      </SettingsProvider>
     </AuthRoleProvider>
   );
 }

@@ -1,6 +1,5 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ABSENCE_THRESHOLD,
   ABSENTEES,
   Absentee,
   AttendanceEdit,
@@ -20,6 +19,9 @@ import {
   RollCallGroup,
   RollMark,
 } from '../data/attendanceData';
+import { useSettings } from './SettingsContext';
+import { getSetting } from '../settings/resolver';
+import { scopeOfName } from '../settings/processes';
 
 export interface MemberMark {
   mark: RollMark;
@@ -78,7 +80,15 @@ const AttendanceOpsContext = createContext<AttendanceOpsValue | null>(null);
 /** Roll calls, absentee follow ups and headcounts: the records that outlive a single live session. */
 export function AttendanceOpsProvider({ children }: { children: ReactNode }) {
   const [rollCalls, setRollCalls] = useState<Record<string, SavedRollCall>>({});
-  const [absentees, setAbsentees] = useState<Absentee[]>(ABSENTEES);
+  const [rawAbsentees, setAbsentees] = useState<Absentee[]>(ABSENTEES);
+  const { state: settingsState } = useSettings();
+  /** Settings > Attendance: missed Sundays or small group meetings in a row before a flag, per branch. */
+  const absenceLimit = useCallback(
+    (type: Absentee['type'], branch: string) =>
+      Number(getSetting(settingsState, type === 'Worship' ? 'attendance.absentWorship' : 'attendance.absentSmallGroup', scopeOfName(branch)).value),
+    [settingsState],
+  );
+  const absentees = useMemo(() => rawAbsentees.filter((a) => a.weeksMissed >= absenceLimit(a.type, a.branch)), [rawAbsentees, absenceLimit]);
   const [headcounts, setHeadcounts] = useState<HeadcountEntry[]>(RECENT_HEADCOUNTS);
   const [pastRecords, setPastRecords] = useState<Record<string, PastServiceRecord[]>>(() =>
     Object.fromEntries(PAST_SERVICES.map((svc) => [svc.id, pastServiceRecords(svc.id)])),
@@ -104,7 +114,7 @@ export function AttendanceOpsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveRollCall = useCallback<AttendanceOpsValue['saveRollCall']>((group, meeting, marks, by) => {
-    const threshold = ABSENCE_THRESHOLD['Small group'];
+    const threshold = absenceLimit('Small group', group.branch);
     const flagged = group.members
       .filter((m) => marks[m.id]?.mark === 'Absent' && m.missedStreak + 1 >= threshold)
       .map((m) => ({ member: m, weeks: m.missedStreak + 1 }));
@@ -146,7 +156,7 @@ export function AttendanceOpsProvider({ children }: { children: ReactNode }) {
     };
     setRollCalls((prev) => ({ ...prev, [meeting.id]: saved }));
     return saved;
-  }, []);
+  }, [absenceLimit]);
 
   const excuseAbsentee = useCallback((id: string) => {
     setAbsentees((prev) => prev.filter((a) => a.id !== id));

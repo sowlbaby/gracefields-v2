@@ -1,9 +1,12 @@
+import { BRANCH_REGISTRY } from '../settings/branches';
 // Groups module sample data. "Today" is Wed 23 Dec 2026.
 
-export type GroupType = 'Homecell' | 'Bible study' | 'Department' | 'Ministry' | 'Prayer' | 'Committee' | 'Class';
+/** Offered types come from Settings > Groups > Group types; a group keeps its type if the type is later archived. */
+export type GroupType = string;
 export type GroupStatus = 'Active' | 'Paused' | 'Closed';
 export type Frequency = 'Weekly' | 'Fortnightly' | 'Monthly';
-export type LeaderRole = 'Leader' | 'Assistant' | 'Treasurer' | 'Secretary';
+/** Offered titles come from Settings > Groups > Leader roles. */
+export type LeaderRole = string;
 export type GroupMemberRole = LeaderRole | 'Member';
 
 export const GROUP_TYPES: GroupType[] = ['Homecell', 'Department', 'Ministry', 'Prayer', 'Committee', 'Class', 'Bible study'];
@@ -260,6 +263,7 @@ const SEEDS: Seed[] = [
   { id: 'grp-bantama', name: 'Bantama Cell', type: 'Homecell', branch: 'Branch 6', description: 'Homecell meeting near Komfo Anokye hospital.', day: 'Fri', time: '18:00', locality: 'Bantama', memberCount: 11, avg: 64, leader: 'Grace Twum' },
   { id: 'grp-ayeduase', name: 'Ayeduase Campus', type: 'Homecell', branch: 'Branch 3', description: 'Students homecell for KNUST and Ayeduase.', day: 'Thu', time: '19:00', locality: 'Ayeduase', memberCount: 22, avg: 81, leader: 'Kofi Agyemang' },
   { id: 'grp-atonsu', name: 'Atonsu Cell', type: 'Homecell', branch: 'Branch 7', description: 'Homecell for Atonsu and Kaase.', day: 'Wed', time: '18:30', locality: 'Atonsu', memberCount: 9, avg: 58, leader: 'Benjamin Kwarteng', status: 'Paused' },
+  { id: 'grp-daban', name: 'Daban Cell', type: 'Homecell', branch: 'Branch 4', description: 'Homecell for Daban and Atasomanso families.', day: 'Thu', time: '18:30', locality: 'Daban', memberCount: 10, avg: 70, leader: 'Comfort Owusu' },
   { id: 'grp-kwadaso', name: 'Kwadaso Cell', type: 'Homecell', branch: 'Branch 5', description: 'Homecell for Kwadaso Estate and Agric.', day: 'Tue', time: '18:00', locality: 'Kwadaso', memberCount: 13, avg: 77, leader: 'Vivian Addo' },
   { id: 'grp-praise', name: 'Praise & Worship', type: 'Department', branch: 'Ahodwo (Main)', description: 'Leads worship at every service; rehearsals on Saturdays.', day: 'Sat', time: '16:00', locality: 'Ahodwo', memberCount: 34, avg: 94, leader: 'Francis Boateng', assistant: 'Efua Mensah' },
   { id: 'grp-ushers', name: 'Ushers', type: 'Department', branch: 'Ahodwo (Main)', description: 'Welcome, seating, offering and the usher desk at every service.', day: 'Sat', time: '10:00', frequency: 'Fortnightly', locality: 'Ahodwo', memberCount: 42, avg: 88, leader: 'Grace Twum', assistant: 'Emmanuel Kusi' },
@@ -325,7 +329,7 @@ export const INITIAL_GROUPS: Group[] = SEEDS.map((seed) => {
   return g;
 });
 
-export const BRANCH_OPTIONS = ['Church wide', 'Ahodwo (Main)', 'Branch 1', 'Branch 2', 'Branch 3', 'Branch 4', 'Branch 5', 'Branch 6', 'Branch 7', 'Branch 8'];
+export const BRANCH_OPTIONS = ['Church wide', ...BRANCH_REGISTRY.map((b) => b.name)];
 
 /** Trend of average present per meeting, oldest first, for the Overview chart. */
 export function meetingTrend(g: Group) {

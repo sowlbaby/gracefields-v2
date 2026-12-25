@@ -1,16 +1,10 @@
 import { AssimStageId } from './assimilationData';
+import { closeCheck, FollowUpRules } from '../settings/processes';
 
 export type FollowUpMethod = 'Call' | 'WhatsApp' | 'Home visit' | 'In church';
 
-export type FollowUpOutcome =
-  | 'Reached'
-  | 'Not reachable'
-  | 'Wrong number'
-  | 'Prayer needed'
-  | 'Interested in membership'
-  | 'Attends another church'
-  | 'Not interested'
-  | 'Enrolled';
+/** Outcomes are a Settings list (Follow up page); these are the defaults. */
+export type FollowUpOutcome = string;
 
 export type FollowUpColumnId =
   | 'new'
@@ -22,7 +16,7 @@ export type FollowUpColumnId =
 export type EscalationLevel = 'assignee' | 'team-lead' | 'resident-pastor';
 
 export interface FollowUpAttempt {
-  slot: 1 | 2 | 3;
+  slot: number;
   date: string;
   method: FollowUpMethod;
   outcome: FollowUpOutcome;
@@ -47,6 +41,12 @@ export interface FollowUpTask {
   attempts: FollowUpAttempt[];
   homecellHandedOff?: boolean;
   closedOutcome?: FollowUpOutcome;
+  /** When the task opened (visitor first registered). Due times and escalation are worked out from it. */
+  openedAt?: string;
+  /** Who a late task has gone to, from the Settings escalation rule. */
+  escalationLabel?: string;
+  /** Why the task exists when it did not come from a visitor registration, e.g. an Analytics finding. */
+  reason?: string;
 }
 
 export const FOLLOW_UP_METHODS: FollowUpMethod[] = [
@@ -120,35 +120,24 @@ export const OUTREACH_TEAM = [
   { name: 'Samuel Osei', initials: 'SO' },
 ];
 
-export function canCloseTask(task: FollowUpTask): {
+/** Close rule. Pass the branch's rules from Settings (followUpRules); the defaults match the church defaults. */
+export function canCloseTask(task: FollowUpTask, rules: Pick<FollowUpRules, 'attempts' | 'closing' | 'unreachable'> = DEFAULT_CLOSE_RULES): {
   allowed: boolean;
   reason: string;
 } {
-  const outcomes = task.attempts.map((a) => a.outcome);
-  if (outcomes.includes('Enrolled')) {
-    return { allowed: true, reason: 'Enrolled outcome logged' };
-  }
-  if (outcomes.includes('Attends another church')) {
-    return { allowed: true, reason: 'Attends elsewhere' };
-  }
-  if (outcomes.includes('Not interested')) {
-    return { allowed: true, reason: 'Not interested' };
-  }
-  const unreachableCount = task.attempts.filter(
-    (a) => a.outcome === 'Not reachable' || a.outcome === 'Wrong number'
-  ).length;
-  if (task.attempts.length >= 3 && unreachableCount >= 3) {
-    return { allowed: true, reason: 'Unreachable after 3 attempts' };
-  }
-  return {
-    allowed: false,
-    reason: 'Needs Enrolled, Attends elsewhere, Not interested, or 3 unreachable attempts',
-  };
+  return closeCheck(task, rules as FollowUpRules);
 }
+
+const DEFAULT_CLOSE_RULES = {
+  attempts: 3,
+  closing: ['Enrolled', 'Attends another church', 'Not interested'],
+  unreachable: ['Not reachable', 'Wrong number'],
+};
 
 export const INITIAL_FOLLOW_UP_TASKS: FollowUpTask[] = [
   {
     id: 'fu1',
+    openedAt: '2026-12-21T17:00:00Z',
     personId: 'p1',
     name: 'Daniel Ofori',
     initials: 'DO',
@@ -166,6 +155,7 @@ export const INITIAL_FOLLOW_UP_TASKS: FollowUpTask[] = [
   },
   {
     id: 'fu2',
+    openedAt: '2026-12-13T07:00:00Z',
     personId: 'p3',
     name: 'Ama Serwaa',
     initials: 'AS',
@@ -191,6 +181,7 @@ export const INITIAL_FOLLOW_UP_TASKS: FollowUpTask[] = [
   },
   {
     id: 'fu3',
+    openedAt: '2026-12-02T22:00:00Z',
     personId: 'p4',
     name: 'Joseph Agyei',
     initials: 'JA',
@@ -223,6 +214,7 @@ export const INITIAL_FOLLOW_UP_TASKS: FollowUpTask[] = [
   },
   {
     id: 'fu4',
+    openedAt: '2026-12-01T10:00:00Z',
     personId: 'p2',
     name: 'Kwame Mensah',
     initials: 'KM',
@@ -262,6 +254,7 @@ export const INITIAL_FOLLOW_UP_TASKS: FollowUpTask[] = [
   },
   {
     id: 'fu5',
+    openedAt: '2026-12-05T12:00:00Z',
     personId: 'p5',
     name: 'Maame Yaa Asante',
     initials: 'MY',
@@ -294,6 +287,7 @@ export const INITIAL_FOLLOW_UP_TASKS: FollowUpTask[] = [
   },
   {
     id: 'fu6',
+    openedAt: '2026-12-12T21:00:00Z',
     personId: 'p6',
     name: 'Mercy Frimpong',
     initials: 'MF',
@@ -319,6 +313,7 @@ export const INITIAL_FOLLOW_UP_TASKS: FollowUpTask[] = [
   },
   {
     id: 'fu7',
+    openedAt: '2026-12-15T12:00:00Z',
     personId: 'p7',
     name: 'Kojo Boateng',
     initials: 'KB',
@@ -344,6 +339,7 @@ export const INITIAL_FOLLOW_UP_TASKS: FollowUpTask[] = [
   },
   {
     id: 'fu8',
+    openedAt: '2026-11-20T12:00:00Z',
     personId: 'p8',
     name: 'Samuel Adjei',
     initials: 'SA',

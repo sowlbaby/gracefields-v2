@@ -100,7 +100,8 @@ export function matchDuplicate(
   return matches.sort((a, b) => b.score - a.score);
 }
 
-export function detectDuplicatePairs(people: PersonRecord[]): DuplicatePair[] {
+/** Pairs scoring at least `threshold` (Settings > People > Match strength). */
+export function detectDuplicatePairs(people: PersonRecord[], threshold = 45): DuplicatePair[] {
   const pairs: DuplicatePair[] = [];
   for (let i = 0; i < people.length; i++) {
     for (let j = i + 1; j < people.length; j++) {
@@ -130,7 +131,7 @@ export function detectDuplicatePairs(people: PersonRecord[]): DuplicatePair[] {
       }
 
       // Require strong match or at least 2 signals (avoid household spouse phone-only collisions)
-      if (score >= 50 || (reasons.length >= 2 && score >= 40)) {
+      if (Math.min(99, score) >= threshold) {
         pairs.push({
           id: `${a.id}__${b.id}`,
           recordA: a,

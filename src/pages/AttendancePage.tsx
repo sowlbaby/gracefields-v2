@@ -39,6 +39,7 @@ import {
   TrendSeries,
   trendValue,
 } from '../data/attendanceData';
+import { useSettingValue } from '../settings/useProcessRules';
 
 const KPI_ICONS = {
   'last-sunday': { icon: Users, tint: 'bg-[#E8ECF5] text-[#1B2A4E]' },
@@ -108,6 +109,8 @@ function RecentServiceMenu({ service, onToast }: { service: RecentService; onToa
 
 export function AttendancePage() {
   const navigate = useNavigate();
+  const checkInBefore = useSettingValue<number>('attendance.checkInBefore');
+  const checkInAfter = useSettingValue<number>('attendance.checkInAfter');
   const openAbsentees = useAttendanceOps().absentees.filter((a) => a.followUp !== 'Resolved').length;
   const [loading, setLoading] = useState(true);
   const [series, setSeries] = useState<TrendSeries>('Worship');
@@ -133,7 +136,7 @@ export function AttendancePage() {
         title="Attendance"
         badge={`${SERVICE_INSTANCES.length} services this week`}
         subtitle="Individual records first · headcount only when needed"
-        tooltip="Check in window defaults to 30 minutes before and 60 minutes after the start time. One check in per person per service."
+        tooltip={`Check in window defaults to ${checkInBefore} minutes before and ${checkInAfter} minutes after the start time. One check in per person per service.`}
         overlapBelow
       />
 

@@ -8,13 +8,12 @@ import {
 import { AssimPersonCard } from '../../data/assimilationData';
 import {
   AkwaabaSubmission,
-  HOW_HEARD_OPTIONS,
-  KUMASI_LOCALITIES,
   normalizePhone,
   pickOutreachAssignee,
 } from '../../data/akwaabaData';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { StatusPill } from '../ui';
+import { useSettingValue } from '../../settings/useProcessRules';
 
 interface BulkRow {
   id: string;
@@ -74,6 +73,8 @@ export function AkwaabaBulkEntry({
   people,
   onSaveBulk,
 }: AkwaabaBulkEntryProps) {
+  const localities = useSettingValue<string[]>('lists.localities');
+  const referrals = useSettingValue<string[]>('lists.referral');
   const effectiveBranch = branch === 'All branches' ? 'Ahodwo (Main)' : branch;
   const [rows, setRows] = useState<BulkRow[]>([
     makeEmptyRow(1),
@@ -248,7 +249,7 @@ export function AkwaabaBulkEntry({
                       onChange={(e) => updateRow(row.id, 'locality', e.target.value)}
                       className="gf-input min-h-[38px] rounded-[10px] py-1.5 text-[12.5px]"
                     >
-                      {KUMASI_LOCALITIES.map((loc) => (
+                      {localities.map((loc) => (
                         <option key={loc} value={loc}>
                           {loc}
                         </option>
@@ -261,7 +262,7 @@ export function AkwaabaBulkEntry({
                       onChange={(e) => updateRow(row.id, 'howHeard', e.target.value)}
                       className="gf-input min-h-[38px] rounded-[10px] py-1.5 text-[12.5px]"
                     >
-                      {HOW_HEARD_OPTIONS.map((opt) => (
+                      {referrals.map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
                         </option>

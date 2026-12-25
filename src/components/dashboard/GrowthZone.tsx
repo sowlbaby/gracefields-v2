@@ -9,6 +9,9 @@ import {
 import { BRANCH_PERFORMANCE, DateRangeId } from '../../data/leadershipData';
 import { GROWTH_FUNNEL_BASE } from '../../data/growthPeopleData';
 import { ProgressRing } from '../ui';
+import { useSetting } from '../../context/SettingsContext';
+import { useDashboardAnalytics } from '../../analytics/useDashboardAnalytics';
+import { STATE_TEXT } from '../../analytics/rules';
 import { CardHeader, CardSkeleton } from './ZonePrimitives';
 
 interface GrowthZoneProps {
@@ -24,7 +27,12 @@ export function GrowthZone({
   loading,
   onNavigate,
 }: GrowthZoneProps) {
-  const { stages, stalledTotal, newMembers, passedOut, deptPlacements, targets } =
+  // Targets come from Settings > Targets and can differ by branch.
+  const targetFollowUp = useSetting<number>('targets.followUp', selectedBranchId);
+  const targetCheckIn = useSetting<number>('targets.checkIn', selectedBranchId);
+  const targetReports = useSetting<number>('targets.reportsOnTime', selectedBranchId);
+  const targetActive = useSetting<number>('targets.activeMembers', selectedBranchId);
+  const { stages, stalledTotal, newMembers, passedOut, deptPlacements } =
     useMemo(() => {
       const scoped =
         selectedBranchId === 'all'
@@ -61,43 +69,30 @@ export function GrowthZone({
               computedStages.reduce((s, st) => s + st.stalled, 0),
             );
 
-      const followUpAvg =
-        selectedBranchId === 'all'
-          ? 81
-          : Math.round(
-              scoped.reduce((s, b) => s + b.followUpCompletion, 0) /
-                Math.max(1, scoped.length),
-            );
-      const activeAvg =
-        selectedBranchId === 'all'
-          ? 74
-          : Math.round(
-              scoped.reduce((s, b) => s + b.activeRate, 0) /
-                Math.max(1, scoped.length),
-            );
-      const submittedCount = scoped.filter(
-        (b) => b.reportStatus === 'Submitted',
-      ).length;
-      const financePct =
-        selectedBranchId === 'all'
-          ? 67
-          : Math.round((submittedCount / Math.max(1, scoped.length)) * 100);
-      const checkInPct = selectedBranchId === 'all' ? 92 : Math.min(98, activeAvg + 15);
-
       return {
         stages: computedStages,
         stalledTotal: stalled,
         newMembers: Math.max(1, Math.round(65 * branchRatio)),
         passedOut: Math.max(1, Math.round(22 * branchRatio)),
         deptPlacements: Math.max(1, Math.round(18 * branchRatio)),
-        targets: [
-          { label: 'Follow up 72h', value: followUpAvg, target: '90%', color: '#A6CE39', path: '/visitors' },
-          { label: 'Sunday check in', value: checkInPct, target: '95%', color: '#1B2A4E', path: '/attendance' },
-          { label: 'Finance on time', value: financePct, target: '100%', color: '#F0A23B', path: '/finance' },
-          { label: 'Active members', value: activeAvg, target: '80%', color: '#3BA776', path: '/people' },
-        ],
       };
     }, [periodId, selectedBranchId]);
+
+  // Key targets come from the analytics service; targets from Settings > Targets.
+  const a = useDashboardAnalytics(periodId, selectedBranchId);
+  const ring = (label: string, key: string, target: number, color: string) => {
+    const r = a.metric(key);
+    const pct = r && r.state === 'ok' && r.value !== null ? Math.round(r.value * 100) : null;
+    return { label, value: pct, target, color, path: `/analytics/${r?.def.tab ?? 'summary'}/definitions${a.search}${a.search ? '&' : '?'}focus=${key}`, empty: r && r.state !== 'ok' ? STATE_TEXT[r.state] : '' };
+  };
+  const targets = a.loading
+    ? []
+    : [
+        ring('Follow up 72h', 'visitors.contacted72h', targetFollowUp, '#A6CE39'),
+        ring('Sunday check in', 'attendance.checkInRate', targetCheckIn, '#1B2A4E'),
+        ring('Finance on time', 'finance.reportsOnTime', targetReports, '#F0A23B'),
+        ring('Active members', 'people.active', targetActive, '#3BA776'),
+      ];
 
   const maxCount = stages[0]?.count || 1;
 
@@ -208,6 +203,7 @@ export function GrowthZone({
             <CardHeader title="Key targets" />
 
             <div className="grid grid-cols-2 gap-3">
+              {a.loading && <p className="col-span-2 text-[12.5px] text-[#5C636B]">Working out the figures…</p>}
               {targets.map((t) => (
                 <button
                   key={t.label}
@@ -216,7 +212,7 @@ export function GrowthZone({
                   className="gf-dash-tile flex flex-col items-center justify-center gap-2 px-2.5 py-4 text-center transition-colors hover:border-[#93A3BC] hover:bg-[#EFF2F8]"
                 >
                   <ProgressRing
-                    value={t.value}
+                    value={t.value ?? 0}
                     size={54}
                     strokeWidth={6}
                     progressColor={t.color}
@@ -224,13 +220,13 @@ export function GrowthZone({
                   />
                   <div>
                     <p className="text-[17px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
-                      {t.value}%
+                      {t.value === null ? '–' : `${t.value}%`}
                     </p>
                     <p className="mt-1 text-[11px] font-semibold leading-tight text-[#5C636B]">
                       {t.label}
                     </p>
                     <p className="mt-0.5 text-[10px] font-medium text-[#8A919A]">
-                      Target {t.target}
+                      {t.value === null ? t.empty : `Target ${t.target}% · ${t.value >= t.target ? 'on target' : 'below target'}`}
                     </p>
                   </div>
                 </button>

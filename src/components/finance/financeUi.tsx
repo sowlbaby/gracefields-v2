@@ -31,7 +31,7 @@ import {
   Smartphone,
   Wallet,
 } from 'lucide-react';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { SampleDataBadge } from '../ui';
 import { FinanceEntry, LEDGERS, LevelView, Method } from '../../data/financeData';
 import { useAuthRole } from '../../context/AuthRoleContext';

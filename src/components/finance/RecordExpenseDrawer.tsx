@@ -2,11 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, FileWarning, ShieldAlert } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import {
-  APPROVAL_LIMITS,
+  approvalLimit,
   Attachment,
   DEMO_TODAY,
   DEPARTMENTS,
-  EXPENSE_CATEGORIES,
   ExpenseCategory,
   LedgerId,
   Method,
@@ -20,6 +19,7 @@ import {
   weekOf,
 } from '../../data/financeData';
 import { AmountInput, AttachmentField, FinanceDrawer, LedgerField, MethodPicker, errorText, ghostButton, inputClass, labelClass, primaryButton, secondaryButton } from './financeForm';
+import { useFinanceLists } from '../../settings/useProcessRules';
 
 interface Props {
   open: boolean;
@@ -31,6 +31,7 @@ interface Props {
 }
 
 export function RecordExpenseDrawer({ open, onClose, ledgerId, canChangeLedger, by, onSaved }: Props) {
+  const { expense } = useFinanceLists();
   const { entries, addEntry, isLocked, requisitions } = useFinance();
   const [link, setLink] = useState('');
   const [ledger, setLedger] = useState<LedgerId>(ledgerId);
@@ -73,7 +74,7 @@ export function RecordExpenseDrawer({ open, onClose, ledgerId, canChangeLedger, 
   // Payees used before in this ledger, most recent first.
   const savedPayees = useMemo(() => [...new Set(entries.filter((e) => e.type === 'Expense' && e.ledgerId === ledger && e.payee).map((e) => e.payee!))].slice(0, 40), [entries, ledger]);
   const pesewas = parseGhs(amount);
-  const limit = ledger === 'hq' ? APPROVAL_LIMITS.hq : APPROVAL_LIMITS.branch;
+  const limit = approvalLimit(ledger);
   const over = !!pesewas && pesewas > limit;
   const ref = reference.trim();
   const duplicate = useMemo(
@@ -205,7 +206,7 @@ export function RecordExpenseDrawer({ open, onClose, ledgerId, canChangeLedger, 
         <label htmlFor="re-category" className={labelClass}>Category</label>
         <select id="re-category" value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)} className={inputClass}>
           <option value="">Choose a category</option>
-          {EXPENSE_CATEGORIES.map((c) => (
+          {expense.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
@@ -246,7 +247,7 @@ export function RecordExpenseDrawer({ open, onClose, ledgerId, canChangeLedger, 
       </div>
 
       <div>
-        <label htmlFor="re-ref" className={labelClass}>{method ? REFERENCE_LABEL[method] : 'Reference'} <span className="font-medium text-[#8A919A]">(optional)</span></label>
+        <label htmlFor="re-ref" className={labelClass}>{method ? (REFERENCE_LABEL[method] ?? 'Reference') : 'Reference'} <span className="font-medium text-[#8A919A]">(optional)</span></label>
         <input id="re-ref" value={reference} onChange={(e) => setReference(e.target.value)} className={`${inputClass} tabular-nums`} />
         {duplicate && (
           <p role="alert" className="mt-2 flex items-start gap-2 rounded-xl bg-[#F0A23B]/12 px-3 py-2 text-[12px] font-semibold text-[#8A5A12]">

@@ -9,6 +9,7 @@ import { PeopleHeroCard } from '../components/people/PeopleHeroCard';
 import { DuplicatePair, detectDuplicatePairs } from '../components/people/duplicateUtils';
 import { EmptyState, StatusPill } from '../components/ui';
 import { AVATAR_TONES } from '../components/people/personVisuals';
+import { useSettingValue } from '../settings/useProcessRules';
 
 type MergeFieldKey =
   | 'fullName'
@@ -35,7 +36,8 @@ export function DuplicatesMergePage() {
   const { role, roleId } = useAuthRole();
   const perms = getPersonPermissions(roleId);
 
-  const pairs = useMemo(() => detectDuplicatePairs(people), [people]);
+  const threshold = useSettingValue<number>('people.duplicateThreshold');
+  const pairs = useMemo(() => detectDuplicatePairs(people, threshold), [people, threshold]);
   const [activePairId, setActivePairId] = useState<string | null>(null);
   const [winnerChoice, setWinnerChoice] = useState<'A' | 'B'>('A');
   const [fieldChoices, setFieldChoices] = useState<Record<MergeFieldKey, 'A' | 'B'>>({

@@ -29,12 +29,13 @@ import { AssimPersonCard } from '../../data/assimilationData';
 import { PersonJourneyView } from '../assimilation/PersonJourneyView';
 import { PersonAttendanceTab } from '../attendance/PersonAttendanceTab';
 import { MemberGivingTab, useTithePaid } from '../finance/MemberGivingTab';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { ProgressRing, StatusPill } from '../ui';
 import {
   AVATAR_TONES,
   activityStatusVariant,
 } from './personVisuals';
+import { useIndividualGiving } from '../../settings/useProcessRules';
 
 export type ProfileTab =
   | 'overview'
@@ -124,6 +125,8 @@ export function PersonProfileTabs({
   onJourneyToast,
 }: PersonProfileTabsProps) {
   const navigate = useNavigate();
+  // Amounts need the individual giving grant; the check also needs a role that can view finance.
+  const givingGrant = useIndividualGiving();
   const [timelineFilter, setTimelineFilter] = useState<'All' | TimelineEventType>('All');
   const [noteText, setNoteText] = useState('');
 
@@ -610,7 +613,7 @@ export function PersonProfileTabs({
 
   /* === 8. GIVING (Strict Tithe Privacy!) === */
   if (activeTab === 'giving') {
-    if (!perms.canViewGivingAmounts && !perms.canViewTitheFlag) {
+    if (!givingGrant && !perms.canViewTitheFlag) {
       return (
         <RestrictedCard
           label="Giving restricted"
@@ -619,7 +622,7 @@ export function PersonProfileTabs({
       );
     }
 
-    if (!perms.canViewGivingAmounts) {
+    if (!givingGrant) {
       return (
         <section className="gf-card p-6">
           <CardTitle

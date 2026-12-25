@@ -33,12 +33,9 @@ import {
   monthLabel,
   pledgeProgress,
   DEPARTMENTS,
-  EXPENSE_CATEGORIES,
   FinanceEntry,
-  INCOME_CATEGORIES,
   LEDGERS,
   LedgerId,
-  METHODS,
   SERVICE_OPTIONS,
   fmtDate,
   fmtDateTime,
@@ -49,6 +46,7 @@ import {
   weekLabel,
   weekOf,
 } from '../data/financeData';
+import { useFinanceLists, useIndividualGiving, useSensitiveViewLog } from '../settings/useProcessRules';
 
 type ReportId =
   | 'income-category'
@@ -108,12 +106,14 @@ interface Column {
 type Cell = string | number;
 
 export function ReportsLibraryPage() {
+  const lists = useFinanceLists();
   const { roleId, role } = useAuthRole();
   const access = financeAccess(roleId);
+  const individual = useIndividualGiving();
   const who = financeRole(roleId);
   const { entries, reports, sheets, reversals, audit, logAudit, reconciliations, pledges, campaigns, budgets } = useFinance();
   const fixedLedger = access && !access.views.includes('church') ? (access.views[0] as LedgerId) : null;
-  const available = REPORTS.filter((r) => (who.isHeadAdmin ? r.id === 'weekly-history' : r.id !== 'tithe-summary' || !!access?.individual));
+  const available = REPORTS.filter((r) => (who.isHeadAdmin ? r.id === 'weekly-history' || (r.id === 'tithe-summary' && individual) : r.id !== 'tithe-summary' || individual));
   const [id, setId] = useState<ReportId>(available[0]?.id ?? 'income-category');
   const [from, setFrom] = useState('2026-12-01');
   const [to, setTo] = useState(DEMO_TODAY);
@@ -122,7 +122,9 @@ export function ReportsLibraryPage() {
   const def = available.find((r) => r.id === id) ?? available[0];
 
   // Tithe summary names individuals, so opening it is logged like any other view of individual giving.
+  const logView = useSensitiveViewLog();
   useEffect(() => {
+    if (id === 'tithe-summary') logView('Tithe summary report', `Named tithe givers · ${fmtDate(from)} to ${fmtDate(to)}`);
     if (id === 'tithe-summary') logAudit('View individual giving', `Tithe summary · ${fmtDate(from)} to ${fmtDate(to)}`, role.personaName);
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -141,8 +143,8 @@ export function ReportsLibraryPage() {
     [entries, from, to, f, def],
   );
   const table = useMemo(
-    () => (def ? build(def.id, pool, { from, to, branch: f.branch, service: f.service, department: f.department, reports, sheets, reversals, entries, reconciliations, pledges, campaigns, budgets }) : null),
-    [def, pool, from, to, f, reports, sheets, reversals, entries, reconciliations, pledges, campaigns, budgets],
+    () => (def ? build(def.id, pool, { lists, from, to, branch: f.branch, service: f.service, department: f.department, reports, sheets, reversals, entries, reconciliations, pledges, campaigns, budgets }) : null),
+    [def, pool, lists, from, to, f, reports, sheets, reversals, entries, reconciliations, pledges, campaigns, budgets],
   );
 
   if (!access || access.countOnly || access.summaryOnly || access.statusOnly || access.consolidatedOnly || !def || !table) return <Navigate to="/finance" replace />;
@@ -162,7 +164,7 @@ export function ReportsLibraryPage() {
     showToast('Excel file downloaded · export logged');
   };
   const exports = audit.filter((a) => a.action === 'Export').slice(0, 6);
-  const catList = def.kind === 'Expense' ? EXPENSE_CATEGORIES : def.kind === 'Income' ? INCOME_CATEGORIES : [...new Set<string>([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES])];
+  const catList = def.kind === 'Expense' ? lists.expenseAll : def.kind === 'Income' ? lists.incomeAll : [...new Set<string>([...lists.incomeAll, ...lists.expenseAll])];
 
   return (
     <div className="pb-10">
@@ -241,7 +243,7 @@ export function ReportsLibraryPage() {
                 <Select id="branch" label="Branch" value={f.branch} disabled={!!fixedLedger} onChange={(v) => setF({ ...f, branch: v })} options={LEDGERS.map((l) => [l.id, l.name])} all="All ledgers" />
               )}
               {def.filters.includes('category') && <Select id="category" label="Category" value={f.category} onChange={(v) => setF({ ...f, category: v })} options={catList.map((c) => [c, c])} all="All categories" />}
-              {def.filters.includes('method') && <Select id="method" label="Method" value={f.method} onChange={(v) => setF({ ...f, method: v })} options={METHODS.map((m) => [m, m])} all="All methods" />}
+              {def.filters.includes('method') && <Select id="method" label="Method" value={f.method} onChange={(v) => setF({ ...f, method: v })} options={lists.methodsAll.map((m) => [m, m])} all="All methods" />}
               {def.filters.includes('service') && <Select id="service" label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} options={SERVICE_OPTIONS.map((s) => [s, s])} all="All services" />}
               {def.filters.includes('department') && <Select id="department" label="Department" value={f.department} onChange={(v) => setF({ ...f, department: v })} options={DEPARTMENTS.map((d) => [d, d])} all="All departments" />}
             </div>
@@ -324,6 +326,8 @@ function Select({ id, label, value, onChange, options, all, disabled }: { id: st
 /* ---------------- report builders ---------------- */
 
 interface Ctx {
+  /** Category and method lists from Settings, with older names kept so past entries still total. */
+  lists: ReturnType<typeof useFinanceLists>;
   from: string;
   to: string;
   branch: string;
@@ -356,17 +360,17 @@ function build(id: ReportId, pool: FinanceEntry[], ctx: Ctx): Table {
   switch (id) {
     case 'income-category': {
       const total = sum(income);
-      const rows = INCOME_CATEGORIES.map((c) => income.filter((e) => e.category === c)).filter((l) => l.length).map((l): Cell[] => [l[0].category, l.length, sum(l), pct(sum(l), total)]);
+      const rows = ctx.lists.incomeAll.map((c) => income.filter((e) => e.category === c)).filter((l) => l.length).map((l): Cell[] => [l[0].category, l.length, sum(l), pct(sum(l), total)]);
       return { columns: [{ label: 'Category' }, { label: 'Entries', num: true }, { label: 'Amount', money: true }, { label: 'Share', num: true }], rows, total: ['Total', income.length, total, '100%'] };
     }
     case 'income-method': {
       const total = sum(income);
-      const rows = METHODS.map((m) => income.filter((e) => e.method === m)).filter((l) => l.length).map((l): Cell[] => [l[0].method, l.length, sum(l), pct(sum(l), total)]);
+      const rows = ctx.lists.methodsAll.map((m) => income.filter((e) => e.method === m)).filter((l) => l.length).map((l): Cell[] => [l[0].method, l.length, sum(l), pct(sum(l), total)]);
       return { columns: [{ label: 'Method' }, { label: 'Entries', num: true }, { label: 'Amount', money: true }, { label: 'Share', num: true }], rows, total: ['Total', income.length, total, '100%'] };
     }
     case 'expense-category': {
       const total = sum(expenses);
-      const rows = EXPENSE_CATEGORIES.map((c) => expenses.filter((e) => e.category === c)).filter((l) => l.length).map((l): Cell[] => [l[0].category, l.length, sum(l), pct(sum(l), total)]);
+      const rows = ctx.lists.expenseAll.map((c) => expenses.filter((e) => e.category === c)).filter((l) => l.length).map((l): Cell[] => [l[0].category, l.length, sum(l), pct(sum(l), total)]);
       return { columns: [{ label: 'Category' }, { label: 'Entries', num: true }, { label: 'Amount', money: true }, { label: 'Share', num: true }], rows, total: ['Total', expenses.length, total, '100%'] };
     }
     case 'branch-comparison': {
@@ -383,12 +387,12 @@ function build(id: ReportId, pool: FinanceEntry[], ctx: Ctx): Table {
       };
     }
     case 'weekly-history': {
-      const weeks = ctx.reports.filter((r) => weekOf(ctx.from) <= r.week && r.week <= weekOf(ctx.to) && reportDue(r.week).toISOString().slice(0, 10) <= DEMO_TODAY);
+      const weeks = ctx.reports.filter((r) => weekOf(ctx.from) <= r.week && r.week <= weekOf(ctx.to) && reportDue(r.week, r.ledgerId).toISOString().slice(0, 10) <= DEMO_TODAY);
       const rows = ledgers.map((l): Cell[] => {
         const mine = weeks.filter((r) => r.ledgerId === l.id);
         // Older weeks were approved before submission times were kept; they count as on time.
-        const onTime = mine.filter((r) => r.status !== 'Draft' && r.status !== 'Returned' && (!r.submittedAt || Date.parse(r.submittedAt) <= reportDue(r.week).getTime())).length;
-        const late = mine.filter((r) => r.submittedAt && Date.parse(r.submittedAt) > reportDue(r.week).getTime() && r.status !== 'Draft').length;
+        const onTime = mine.filter((r) => r.status !== 'Draft' && r.status !== 'Returned' && (!r.submittedAt || Date.parse(r.submittedAt) <= reportDue(r.week, r.ledgerId).getTime())).length;
+        const late = mine.filter((r) => r.submittedAt && Date.parse(r.submittedAt) > reportDue(r.week, r.ledgerId).getTime() && r.status !== 'Draft').length;
         const open = mine.filter((r) => r.status === 'Draft' || r.status === 'Returned').length;
         return [l.name, mine.length, onTime, late, open, pct(onTime, mine.length)];
       });
@@ -408,7 +412,7 @@ function build(id: ReportId, pool: FinanceEntry[], ctx: Ctx): Table {
     case 'anonymous-named': {
       const kindOf = (e: FinanceEntry) => (e.anonymous ? 'Anonymous' : e.giverName ? 'Named' : 'Service collection');
       const kinds = ['Named', 'Anonymous', 'Service collection'];
-      const rows = INCOME_CATEGORIES.map((c): Cell[] => {
+      const rows = ctx.lists.incomeAll.map((c): Cell[] => {
         const l = income.filter((e) => e.category === c);
         return [c, ...kinds.map((k) => sum(l.filter((e) => kindOf(e) === k))), pct(sum(l.filter((e) => kindOf(e) === 'Named')), sum(l))];
       }).filter((r) => (r[1] as number) + (r[2] as number) + (r[3] as number) > 0);
@@ -500,7 +504,7 @@ function build(id: ReportId, pool: FinanceEntry[], ctx: Ctx): Table {
           const [l, d, cat, m] = k.split('|');
           return ids.includes(l) && cat === c && months.includes(m) && (!ctx.department || d === ctx.department) ? a + v : a;
         }, 0);
-      const rows = EXPENSE_CATEGORIES.map((c): Cell[] => {
+      const rows = ctx.lists.expenseAll.map((c): Cell[] => {
         const b = budgetOf(c);
         const a = sum(expenses.filter((e) => e.category === c));
         return [c, b, a, b - a, b ? pct(a, b) : '—'];

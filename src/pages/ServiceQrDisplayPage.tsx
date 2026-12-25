@@ -4,16 +4,17 @@ import { Expand, RefreshCw, X } from 'lucide-react';
 import { QrCodeSvg } from '../components/attendance/QrCodeSvg';
 import { useServiceSession } from '../context/AttendanceContext';
 import {
-  QR_ROTATE_SECONDS,
   checkInPath,
   qrSlot,
   qrToken,
   serviceById,
   shortLink,
 } from '../data/attendanceData';
+import { useChurch, useSettingValue } from '../settings/useProcessRules';
+import { LogoBadge } from '../components/settings/SystemPanels';
 
 /** Small countdown ring showing time left before the code rotates. */
-function RotationRing({ secondsLeft }: { secondsLeft: number }) {
+function RotationRing({ secondsLeft, total }: { secondsLeft: number; total: number }) {
   const size = 44;
   const r = 18;
   const c = 2 * Math.PI * r;
@@ -30,7 +31,7 @@ function RotationRing({ secondsLeft }: { secondsLeft: number }) {
           strokeWidth={4}
           strokeLinecap="round"
           strokeDasharray={c}
-          strokeDashoffset={c - (secondsLeft / QR_ROTATE_SECONDS) * c}
+          strokeDashoffset={c - (secondsLeft / total) * c}
           style={{ transition: 'stroke-dashoffset 1s linear' }}
         />
       </svg>
@@ -46,6 +47,8 @@ export function ServiceQrDisplayPage() {
   const session = useServiceSession(svc);
   const [now, setNow] = useState(() => Date.now());
   const [rotating, setRotating] = useState(svc?.rotatingQr ?? false);
+  const qrSeconds = useSettingValue<number>('attendance.qrSeconds');
+  const church = useChurch();
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -69,10 +72,10 @@ export function ServiceQrDisplayPage() {
     );
   }
 
-  const slot = qrSlot(now);
+  const slot = qrSlot(now, qrSeconds);
   const token = rotating ? qrToken(svc.id, slot) : undefined;
   const url = `${window.location.origin}${window.location.pathname}#${checkInPath(svc.id, token)}`;
-  const secondsLeft = QR_ROTATE_SECONDS - Math.floor((now / 1000) % QR_ROTATE_SECONDS);
+  const secondsLeft = qrSeconds - Math.floor((now / 1000) % qrSeconds);
   const accepting = svc.status === 'Open' && !session.closed;
 
   const goFullscreen = () => {
@@ -85,11 +88,9 @@ export function ServiceQrDisplayPage() {
       {/* Top bar */}
       <header className="flex items-center justify-between gap-4 px-6 pt-6 sm:px-10">
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-[13px] bg-[#A6CE39] text-[14px] font-extrabold text-[#1B2A4E]">
-            GF
-          </span>
+          <LogoBadge size={44} />
           <div>
-            <p className="text-[18px] font-bold leading-tight">Gracefields Chapel</p>
+            <p className="text-[18px] font-bold leading-tight">{church.name}</p>
             <p className="text-[12px] font-medium text-white/60">Self check in</p>
           </div>
         </div>
@@ -144,7 +145,7 @@ export function ServiceQrDisplayPage() {
           </div>
           <div className="mt-6 flex items-center gap-4">
             <p className="text-[26px] font-extrabold tracking-tight tabular-nums">{shortLink(svc.id)}</p>
-            {rotating && accepting && <RotationRing secondsLeft={secondsLeft} />}
+            {rotating && accepting && <RotationRing secondsLeft={secondsLeft} total={qrSeconds} />}
           </div>
         </div>
 

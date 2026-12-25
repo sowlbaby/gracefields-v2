@@ -31,6 +31,8 @@ import {
   fmtDay,
   toMin,
 } from '../data/servicesData';
+import { useSettingValue } from '../settings/useProcessRules';
+import { reminderLabel } from '../settings/modules';
 
 type StepId = 'basics' | 'dates' | 'programme' | 'registration' | 'fees' | 'logistics' | 'comms' | 'review';
 const STEPS: StepId[] = ['basics', 'dates', 'programme', 'registration', 'fees', 'logistics', 'comms', 'review'];
@@ -46,11 +48,12 @@ const slug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 let seq = 0;
 const uid = (p: string) => `${p}-${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-function blank(coordinator: string): ChurchEvent {
+/** A new event starts with the reminder from Settings > Services and events. */
+function blank(coordinator: string, reminderDays: number): ChurchEvent {
   const start = addDays(SVC_TODAY, 45);
   const e: ChurchEvent = { id: '', name: '', type: 'Conference', start, end: start, startTime: '09:00', endTime: '13:00', venue: 'Main Auditorium, Ahodwo', scope: 'Church wide', color: EVENT_COLORS[0], status: 'Draft', coordinator, blurb: '' };
   const x = eventSetup(e);
-  return { ...e, setup: { ...x, coordinators: [coordinator], rooms: ['Main hall'], programme: [{ id: uid('p'), day: start, name: 'Opening session', start: '09:00', end: '11:00', room: 'Main hall', speaker: '', method: 'Self check in' }], reg: { ...x.reg, required: true, capacity: 300, opens: addDays(SVC_TODAY, 7), closes: addDays(start, -3) } } };
+  return { ...e, setup: { ...x, coordinators: [coordinator], rooms: ['Main hall'], programme: [{ id: uid('p'), day: start, name: 'Opening session', start: '09:00', end: '11:00', room: 'Main hall', speaker: '', method: 'Self check in' }], reg: { ...x.reg, required: true, capacity: 300, opens: addDays(SVC_TODAY, 7), closes: addDays(start, -3) }, comms: { ...x.comms, reminders: [reminderLabel(reminderDays)] } } };
 }
 /** Form fields that follow the logistics toggles. */
 const LOGISTIC_FIELDS: [keyof EventSetup['logistics'], FormField][] = [
@@ -79,11 +82,19 @@ export default function EventWizardPage() {
   const { events, plans, saveEvent, publishEvent } = useServices();
   const existing = id ? events.find((e) => e.id === id) : undefined;
   const isEdit = !!id;
-  const [draft, setDraft] = useState<ChurchEvent>(() => (existing ? { ...existing, setup: structuredClone(eventSetup(existing)) } : blank(role.personaName)));
+  const reminderDays = useSettingValue<number>('events.reminderDays');
+  const outreachApproval = useSettingValue<boolean>('events.outreachApproval');
+  const [draft, setDraft] = useState<ChurchEvent>(() => (existing ? { ...existing, setup: structuredClone(eventSetup(existing)) } : blank(role.personaName, reminderDays)));
   const [step, setStep] = useState<StepId>('basics');
   const [done, setDone] = useState<{ message: string; published: boolean; id: string } | null>(null);
   const x = draft.setup!;
-  const setE: SetE = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
+  const setE: SetE = (k, v) =>
+    setDraft((d) => {
+      const next = { ...d, [k]: v };
+      // Choosing Outreach on a new event applies the church rule for registration approval.
+      if (k === 'type' && v === 'Outreach' && !existing) next.setup = { ...next.setup!, reg: { ...next.setup!.reg, approval: outreachApproval } };
+      return next;
+    });
   const setX: SetX = (k, v) => setDraft((d) => ({ ...d, setup: { ...d.setup!, [k]: v } }));
 
   const nameTaken = events.some((e) => e.id !== draft.id && e.name.trim().toLowerCase() === draft.name.trim().toLowerCase());
@@ -687,6 +698,8 @@ function SmsBox({ id, label, value, onChange }: { id: string; label: string; val
 }
 
 function CommsStep({ x, setX }: { x: EventSetup; setX: SetX }) {
+  const reminderDays = useSettingValue<number>('events.reminderDays');
+  const reminderOptions = [...new Set([reminderLabel(reminderDays), ...REMINDERS, ...x.comms.reminders])];
   const c = x.comms;
   const setC = (patch: Partial<EventSetup['comms']>) => setX('comms', { ...c, ...patch });
   return (
@@ -696,7 +709,7 @@ function CommsStep({ x, setX }: { x: EventSetup; setX: SetX }) {
       {x.reg.required && <SmsBox id="cm-confirm" label="Confirmation SMS" value={c.confirmation} onChange={(v) => setC({ confirmation: v })} />}
       <div>
         <p className={labelClass}>Reminders</p>
-        <div className="flex flex-wrap gap-2">{REMINDERS.map((r) => <Chip key={r} on={c.reminders.includes(r)} onClick={() => setC({ reminders: c.reminders.includes(r) ? c.reminders.filter((y) => y !== r) : [...c.reminders, r] })}>{r}</Chip>)}</div>
+        <div className="flex flex-wrap gap-2">{reminderOptions.map((r) => <Chip key={r} on={c.reminders.includes(r)} onClick={() => setC({ reminders: c.reminders.includes(r) ? c.reminders.filter((y) => y !== r) : [...c.reminders, r] })}>{r}</Chip>)}</div>
       </div>
       {x.reg.required && x.paid && <SmsBox id="cm-pay" label="Payment reminder" value={c.payment} onChange={(v) => setC({ payment: v })} />}
       {x.reg.required && x.reg.waitlist && <SmsBox id="cm-wait" label="Waitlist promotion" value={c.waitlist} onChange={(v) => setC({ waitlist: v })} />}

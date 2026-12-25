@@ -17,6 +17,8 @@ import {
 } from '../../data/assimilationData';
 import { Modal, ProgressRing, StatusPill, inputBaseClasses } from '../ui';
 import { StageIconTile, StagePill } from './AssimilationPrimitives';
+import { useSettings } from '../../context/SettingsContext';
+import { pathwayStages, scopeOfName } from '../../settings/processes';
 
 interface AssimilationPipelineBoardProps {
   people: AssimPersonCard[];
@@ -39,6 +41,8 @@ export function AssimilationPipelineBoard({
   onToggleStalled,
   defaultAssignee = 'All',
 }: AssimilationPipelineBoardProps) {
+  const { state: settingsState } = useSettings();
+  const liveStages = pathwayStages(settingsState, scopeOfName(globalBranch));
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(globalBranch);
   const [assigneeFilter, setAssigneeFilter] = useState(defaultAssignee);
@@ -65,7 +69,7 @@ export function AssimilationPipelineBoard({
     const q = search.trim().toLowerCase();
     return people.filter((p) => {
       const stageCfg = ASSIM_STAGE_MAP[p.stage];
-      const isStalled = p.daysInStage > stageCfg.stallLimitDays;
+      const isStalled = p.daysInStage > (p.stallLimit ?? stageCfg.stallLimitDays);
       if (effectiveBranch !== 'All branches' && p.branch !== effectiveBranch) return false;
       if (assigneeFilter !== 'All' && p.assignedTo !== assigneeFilter) return false;
       if (cohortFilter !== 'All cohorts' && p.cohort !== cohortFilter) return false;
@@ -82,7 +86,7 @@ export function AssimilationPipelineBoard({
 
   const stalledTotal = useMemo(
     () =>
-      people.filter((p) => p.daysInStage > ASSIM_STAGE_MAP[p.stage].stallLimitDays)
+      people.filter((p) => p.daysInStage > (p.stallLimit ?? ASSIM_STAGE_MAP[p.stage].stallLimitDays))
         .length,
     [people]
   );
@@ -266,7 +270,7 @@ export function AssimilationPipelineBoard({
                           {stage.label}
                         </h3>
                         <p className="text-[10.5px] font-medium text-[#8A919A]">
-                          Limit {stage.stallLimitDays}d
+                          Limit {liveStages[stageIdx].stallLimitDays}d
                         </p>
                       </div>
                     </div>
@@ -284,7 +288,7 @@ export function AssimilationPipelineBoard({
                     ) : (
                       items.map((person) => {
                         const isStalled =
-                          person.daysInStage > stage.stallLimitDays;
+                          person.daysInStage > (person.stallLimit ?? stage.stallLimitDays);
                         const pct = Math.round(
                           (person.progressDone /
                             Math.max(1, person.progressTotal)) *
@@ -419,7 +423,7 @@ export function AssimilationPipelineBoard({
               {filteredPeople.map((person) => {
                 const idx = ASSIM_STAGES.findIndex((s) => s.id === person.stage);
                 const stageCfg = ASSIM_STAGE_MAP[person.stage];
-                const isStalled = person.daysInStage > stageCfg.stallLimitDays;
+                const isStalled = person.daysInStage > (person.stallLimit ?? stageCfg.stallLimitDays);
                 return (
                   <tr key={person.id} className="hover:bg-[#F8F9FC]">
                     <td className="py-3.5">

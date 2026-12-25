@@ -3,13 +3,18 @@ import { CheckCircle2, QrCode, Smartphone } from 'lucide-react';
 import { AkwaabaQrPanel } from '../components/assimilation/AkwaabaQrPanel';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
 import { MobilePreviewFrame } from '../components/mobile/MobilePreviewFrame';
-import { InfoTooltip } from '../components/settings/SettingsPrimitives';
 import { useVisitors } from '../context/VisitorsContext';
-import { HOW_HEARD_OPTIONS, KUMASI_LOCALITIES, SERVICE_QR_OPTIONS } from '../data/akwaabaData';
+import { SERVICE_QR_OPTIONS } from '../data/akwaabaData';
 import { formatGhanaPhone } from '../components/people/personVisuals';
 import { FormField, GfToggle, inputBaseClasses } from '../components/ui';
+import { useChurch, useSettingValue } from '../settings/useProcessRules';
+import { ConsentNote, useConsentVersion } from '../components/settings/SystemPanels';
+import { LogoBadge } from '../components/settings/SystemPanels';
 
 export function VisitorQrPage() {
+  const localities = useSettingValue<string[]>('lists.localities');
+  const church = useChurch();
+  const referrals = useSettingValue<string[]>('lists.referral');
   const { registerVisitor } = useVisitors();
 
   const [mode, setMode] = useState<'admin' | 'preview'>('admin');
@@ -19,6 +24,7 @@ export function VisitorQrPage() {
   const [howHeard, setHowHeard] = useState('Social');
   const [service] = useState(SERVICE_QR_OPTIONS[1].label);
   const [consent, setConsent] = useState(true);
+  const consentVersion = useConsentVersion();
   const [doneName, setDoneName] = useState<string | null>(null);
 
   const handleSelfSubmit = (e: React.FormEvent) => {
@@ -36,6 +42,7 @@ export function VisitorQrPage() {
         serviceAttended: service,
         howHeard,
         consent,
+        consentVersion,
         source: 'QR',
       },
       'QR Self Check-in',
@@ -82,10 +89,8 @@ export function VisitorQrPage() {
           <MobilePreviewFrame>
             <div className="min-h-[640px] bg-[#F4F6FA]">
               <header className="gf-hero-gradient px-6 pt-8 pb-10 text-center text-white">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#A6CE39] text-[15px] font-extrabold text-[#1B2A4E]">
-                  GFC
-                </span>
-                <h3 className="mt-3 text-[19px] font-bold text-white">Gracefields Chapel</h3>
+                <LogoBadge size={48} className="mx-auto" />
+                <h3 className="mt-3 text-[19px] font-bold text-white">{church.name}</h3>
                 <p className="mt-1 text-[12px] text-white/75">Welcome! Please sign in</p>
               </header>
 
@@ -144,7 +149,7 @@ export function VisitorQrPage() {
                         onChange={(e) => setLocality(e.target.value)}
                         className={inputBaseClasses}
                       >
-                        {KUMASI_LOCALITIES.map((l) => (
+                        {localities.map((l) => (
                           <option key={l} value={l}>
                             {l}
                           </option>
@@ -159,7 +164,7 @@ export function VisitorQrPage() {
                         onChange={(e) => setHowHeard(e.target.value)}
                         className={inputBaseClasses}
                       >
-                        {HOW_HEARD_OPTIONS.map((h) => (
+                        {referrals.map((h) => (
                           <option key={h} value={h}>
                             {h}
                           </option>
@@ -173,8 +178,8 @@ export function VisitorQrPage() {
                         onChange={setConsent}
                         label="Keep in touch"
                       />
-                      <InfoTooltip text="We only use your phone to send a welcome note and church updates. You can opt out anytime." />
                     </div>
+                    <ConsentNote />
 
                     <button
                       type="submit"

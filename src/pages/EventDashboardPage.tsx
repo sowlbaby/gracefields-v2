@@ -10,7 +10,9 @@ import { EVENT_ROLES, useServices } from '../context/ServicesContext';
 import { useEventRegs } from '../context/EventRegContext';
 import { UserRoleId } from '../types';
 import { ChurchEvent, SVC_TODAY, addDays, daysBetween, eventSetup, fmtDay } from '../data/servicesData';
-import { AGE_BANDS, Registration, VOLUNTEERS_FILLED, ageBand, balanceOf, holdsPlace, paidOf, payStatus } from '../data/eventRegData';
+import { Registration, VOLUNTEERS_FILLED, balanceOf, holdsPlace, paidOf, payStatus } from '../data/eventRegData';
+import { useSettingValue } from '../settings/useProcessRules';
+import { bandFor, sortBands } from '../settings/modules';
 
 type Tab = 'overview' | 'registrations' | 'waitlist';
 const TABS: { id: Tab | string; label: string; soon?: string }[] = [
@@ -127,6 +129,7 @@ export default function EventDashboardPage() {
 }
 
 function Overview({ e, list, onToast, onSms, financeView }: { e: ChurchEvent; list: Registration[]; onToast: (m: string) => void; onSms: (s: { ids: string[]; audience: string }) => void; financeView: boolean }) {
+  const ageBands = useSettingValue<string[]>('people.ageBands');
   const navigate = useNavigate();
   const { roleId, role } = useAuthRole();
   const { decide } = useEventRegs();
@@ -151,7 +154,7 @@ function Overview({ e, list, onToast, onSms, financeView }: { e: ChurchEvent; li
   const branchCounts = new Map<string, number>();
   live.forEach((r) => branchCounts.set(r.branch, (branchCounts.get(r.branch) ?? 0) + 1));
   const byBranch = [...branchCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, People]) => ({ name: name.replace(' (Main)', ''), People }));
-  const byAge = AGE_BANDS.map((band) => ({ band, Female: live.filter((r) => ageBand(r.age) === band && r.gender === 'Female').length, Male: live.filter((r) => ageBand(r.age) === band && r.gender === 'Male').length })).filter((b) => b.Female + b.Male);
+  const byAge = sortBands(ageBands).map((band) => ({ band, Female: live.filter((r) => bandFor(r.age, ageBands) === band && r.gender === 'Female').length, Male: live.filter((r) => bandFor(r.age, ageBands) === band && r.gender === 'Male').length })).filter((b) => b.Female + b.Male);
   const expected = live.reduce((n, r) => n + r.amount, 0);
   const collected = live.reduce((n, r) => n + paidOf(r), 0);
   const owing = live.filter((r) => balanceOf(r) > 0).sort((a, b) => balanceOf(b) - balanceOf(a));

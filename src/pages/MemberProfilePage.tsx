@@ -35,7 +35,7 @@ import {
   StatusPill,
   inputBaseClasses,
 } from '../components/ui';
-import { InfoTooltip } from '../components/settings/SettingsPrimitives';
+import { InfoTooltip } from '../components/ui/InfoTooltip';
 import {
   PersonProfileTabs,
   ProfileTab,
@@ -56,6 +56,8 @@ import {
   toTelHref,
   toWhatsAppHref,
 } from '../components/people/personVisuals';
+import { useSettingValue } from '../settings/useProcessRules';
+import { formatMemberNo } from '../settings/modules';
 
 const TABS: { id: ProfileTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -71,6 +73,7 @@ const TABS: { id: ProfileTab; label: string }[] = [
 ];
 
 export function MemberProfilePage() {
+  const memberNoFormat = useSettingValue<string>('people.memberNoFormat');
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const {
@@ -268,7 +271,7 @@ export function MemberProfilePage() {
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-[12.5px] font-medium tabular-nums text-[#8A919A]">
                   <span>{person.membershipNo || 'Member no pending'}</span>
                   {!person.membershipNo && (
-                    <InfoTooltip text="Issued automatically when becoming a Member (preview format: GFC/AHD/2027/0001)." />
+                    <InfoTooltip text={`Issued automatically when becoming a Member (format: ${formatMemberNo(memberNoFormat, 'AH', 2027, 1)}).`} />
                   )}
                   <span aria-hidden="true">·</span>
                   <span>{person.id}</span>

@@ -10,6 +10,7 @@ import { FinCard, FinanceHeroCard, HeroPhaseChip, KpiRow, KpiTile, Restricted, h
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
 import { Campaign, DEMO_TODAY, Pledge, PledgeFrequency, fmtDate, fmtGhs, parseGhs, pledgeProgress } from '../data/financeData';
+import { useIndividualGiving } from '../settings/useProcessRules';
 
 const STATUS_STYLE = { 'On track': 'bg-[#3BA776]/12 text-[#23704C]', Behind: 'bg-[#E5534B]/12 text-[#B03A33]', Completed: 'bg-[#2B4373]/10 text-[#2B4373]' } as const;
 const FREQUENCIES: PledgeFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'One-off'];
@@ -18,6 +19,7 @@ const FREQUENCIES: PledgeFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'One-o
 export function PledgesPage() {
   const { roleId, role } = useAuthRole();
   const access = financeAccess(roleId);
+  const individual = useIndividualGiving();
   const { campaigns, pledges, entries, remindPledgers, logAudit } = useFinance();
   const [openId, setOpenId] = useState<string | null>(null);
   const [newCampaign, setNewCampaign] = useState(false);
@@ -29,7 +31,7 @@ export function PledgesPage() {
   if (!canSeeEntries(access) || access?.consolidatedOnly || access?.requisitionsOnly) return <Navigate to="/finance" replace />;
 
   // Names and individual amounts are for Treasury roles that may see them; others see totals.
-  const named = !!access?.individual;
+  const named = individual;
   const canManage = !!access?.recordLedger && named;
   const campaign = campaigns.find((c) => c.id === openId);
   const totals = (c: Campaign) => {

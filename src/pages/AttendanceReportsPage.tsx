@@ -30,6 +30,7 @@ import { downloadFile, toCsv } from '../components/attendance/csv';
 import { CardHeader } from '../components/dashboard/ZonePrimitives';
 import { useAttendanceOps } from '../context/AttendanceOpsContext';
 import { ATTENDANCE_WEEKS, METHOD_MIX_COLORS, RECENT_SERVICES } from '../data/attendanceData';
+import { useChurch, useExportLog } from '../settings/useProcessRules';
 
 type ReportId = 'service' | 'branch' | 'group' | 'demographic' | 'method' | 'participation' | 'absentees' | 'visitors';
 type Range = '4' | '8' | '12';
@@ -101,6 +102,8 @@ export function AttendanceReportsPage() {
   const factor = branchFactor * SERVICE_TYPE_SHARE[serviceType] * CATEGORY_SHARE[category];
   const rangeLabel = `${weeks[0].week} to ${weeks[weeks.length - 1].week} 2026`;
 
+  const church = useChurch();
+  const logExport = useExportLog();
   const data = useMemo<Record<ReportId, ReportData>>(() => {
     const services = [
       { name: 'Sunday First Service', share: 0.42, expected: 860, type: 'Sunday' },
@@ -277,7 +280,8 @@ export function AttendanceReportsPage() {
 
   const exportExcel = () => {
     const filters = `Range: ${rangeLabel}; ${branch}; ${serviceType}; ${group}; ${category}`;
-    const csv = `Gracefields Chapel · ${meta.title}\n${filters}\n\n${toCsv(report.columns, report.rows)}`;
+    logExport(`Attendance · ${meta.title}`, report.rows.length);
+    const csv = `${church.name} · ${meta.title}\n${filters}\n\n${toCsv(report.columns, report.rows)}`;
     downloadFile(`attendance-${active}-report.csv`, csv);
   };
 

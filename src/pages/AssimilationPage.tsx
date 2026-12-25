@@ -16,7 +16,6 @@ import {
 import {
   ASSIM_BRANCHES,
   ASSIM_ROLES,
-  ASSIM_STAGES,
   ASSIM_STAGE_MAP,
   AssimPersonCard,
   AssimRoleId,
@@ -36,8 +35,12 @@ import { StageIconTile } from '../components/assimilation/AssimilationPrimitives
 import { PersonJourneyView } from '../components/assimilation/PersonJourneyView';
 import { AkwaabaHub } from '../components/assimilation/AkwaabaHub';
 import { FollowUpHub } from '../components/assimilation/FollowUpHub';
-import { InfoTooltip } from '../components/settings/SettingsPrimitives';
+import { InfoTooltip } from '../components/ui/InfoTooltip';
 import { Modal } from '../components/ui';
+import { useSettings } from '../context/SettingsContext';
+import { usePathway } from '../settings/useProcessRules';
+import { completionRuleText, followUpRules, followUpTiming, isStalled, scopeOfName } from '../settings/processes';
+import { getSetting } from '../settings/resolver';
 
 type AssimTab = 'overview' | 'board' | 'journey' | 'akwaaba' | 'followup';
 type AssimPeriod = 'month' | 'quarter' | 'year';
@@ -62,6 +65,13 @@ export function AssimilationPage() {
   const [onlyStalled, setOnlyStalled] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const { state: settingsState } = useSettings();
+  // Stage owners, rules, time limits and next actions come from Settings > Assimilation pathway.
+  const { stages, cards, details } = usePathway(people, branch);
+  const timedTasks = useMemo(
+    () => followUpTasks.map((t) => ({ ...t, ...followUpTiming(t, followUpRules(settingsState, scopeOfName(t.branch))) })),
+    [followUpTasks, settingsState]
+  );
 
   useEffect(() => {
     if (!toast) return;
@@ -81,11 +91,11 @@ export function AssimilationPage() {
 
   const stalledCount = useMemo(
     () =>
-      people.filter((p) => {
+      cards.filter((p) => {
         if (branch !== 'All branches' && p.branch !== branch) return false;
-        return p.daysInStage > ASSIM_STAGE_MAP[p.stage].stallLimitDays;
+        return isStalled(p);
       }).length,
-    [people, branch]
+    [cards, branch]
   );
 
   const handleMovePerson = (personId: string, nextStage: AssimStageId) => {
@@ -93,18 +103,8 @@ export function AssimilationPage() {
     if (!person) return;
 
     const stageCfg = ASSIM_STAGE_MAP[nextStage];
-    const automationNote =
-      nextStage === 'regular'
-        ? 'Offer NMC'
-        : nextStage === 'nmc'
-          ? 'Lesson reminder'
-          : nextStage === 'passout'
-            ? 'Approval pending'
-            : nextStage === 'member'
-              ? 'Place in dept'
-              : nextStage === 'dept'
-                ? 'Threshingfield ready'
-                : 'Stage updated';
+    const automationNote = details[nextStage].nextAction || 'Stage updated';
+    const message = details[nextStage].message;
 
     setPeople((prev) =>
       prev.map((p) =>
@@ -118,7 +118,7 @@ export function AssimilationPage() {
           : p
       )
     );
-    setToast(`${person.name} moved to ${stageCfg.label}`);
+    setToast(`${person.name} moved to ${stageCfg.label}${message ? `. ${message} sent` : ''}`);
   };
 
   const handleRequestException = (
@@ -156,8 +156,8 @@ export function AssimilationPage() {
   };
 
   const selectedPerson = useMemo(
-    () => people.find((p) => p.id === selectedPersonId) ?? people[0],
-    [people, selectedPersonId]
+    () => cards.find((p) => p.id === selectedPersonId) ?? cards[0],
+    [cards, selectedPersonId]
   );
 
   const handleJourneyPrimaryAction = (
@@ -325,8 +325,8 @@ export function AssimilationPage() {
 
   const overdueFollowUpsCount = useMemo(
     () =>
-      followUpTasks.filter((t) => t.isOverdue && t.column !== 'closed').length,
-    [followUpTasks]
+      timedTasks.filter((t) => t.isOverdue && t.column !== 'closed').length,
+    [timedTasks]
   );
 
   const defaultAssignee =
@@ -542,14 +542,14 @@ export function AssimilationPage() {
         <AssimilationOverview
           period={period}
           branch={branch}
-          people={people}
+          people={cards}
           onReviewStalled={handleReviewStalled}
           onSelectPerson={handleSelectPerson}
         />
       ) : activeTab === 'board' ? (
         <AssimilationPipelineBoard
           key={roleId}
-          people={people}
+          people={cards}
           onMovePerson={handleMovePerson}
           onRequestException={handleRequestException}
           onSelectPerson={handleSelectPerson}
@@ -562,7 +562,7 @@ export function AssimilationPage() {
         selectedPerson && (
           <PersonJourneyView
             person={selectedPerson}
-            allPeople={people}
+            allPeople={cards}
             onSelectPerson={setSelectedPersonId}
             onBack={() => setActiveTab('board')}
             onPrimaryAction={handleJourneyPrimaryAction}
@@ -578,7 +578,7 @@ export function AssimilationPage() {
       ) : (
         <FollowUpHub
           key={roleId}
-          tasks={followUpTasks}
+          tasks={timedTasks}
           defaultView={roleId === 'outreach-lead' ? 'board' : 'my'}
           branch={branch}
           onLogAttempt={handleLogFollowUpAttempt}
@@ -611,7 +611,7 @@ export function AssimilationPage() {
               type="button"
               onClick={() => {
                 setSettingsOpen(false);
-                navigate('/settings');
+                navigate('/settings/pathway');
               }}
               className="min-h-[40px] rounded-full bg-[#A6CE39] px-5 text-[13px] font-bold text-[#1B2A4E] hover:bg-[#96BC2F]"
             >
@@ -624,9 +624,9 @@ export function AssimilationPage() {
           {/* Undecided rules strip */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {[
-              { label: 'Regular visitor rule', value: '3 visits in 8 weeks' },
-              { label: 'Completion criteria', value: '5/7 NMC · 5/6 TF' },
-              { label: 'Assignment rule', value: 'Branch / locality' },
+              { label: 'Regular visitor rule', value: completionRuleText(settingsState, 'first') },
+              { label: 'Completion criteria', value: `${getSetting(settingsState, 'pathway.nmcPass').value}/7 NMC · ${getSetting(settingsState, 'pathway.threshingPass').value}/6 TF` },
+              { label: 'Assignment rule', value: String(getSetting(settingsState, 'followUp.assignment', scopeOfName(branch)).value) },
             ].map((rule) => (
               <div
                 key={rule.label}
@@ -649,7 +649,7 @@ export function AssimilationPage() {
 
           {/* 8 Stages list */}
           <div className="space-y-2">
-            {ASSIM_STAGES.map((stage, idx) => (
+            {stages.map((stage, idx) => (
               <div
                 key={stage.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#F6F8FC] px-3.5 py-2.5"

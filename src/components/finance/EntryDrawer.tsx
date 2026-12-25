@@ -3,16 +3,22 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ClipboardList, FileText, FileWarning, History, Image, Lock, RotateCcw } from 'lucide-react';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { useFinance } from '../../context/FinanceContext';
-import { CURRENT_WEEK, EXPENSE_CATEGORIES, ExpenseCategory, FinanceEntry, INCOME_CATEGORIES, IncomeCategory, fmtDate, fmtDateTime, fmtGhs, ledgerName, parseGhs, weekOf } from '../../data/financeData';
-import { financeAccess, financeRole } from './financeAccess';
+import { CURRENT_WEEK, ExpenseCategory, FinanceEntry, IncomeCategory, fmtDate, fmtDateTime, fmtGhs, ledgerName, parseGhs, weekOf } from '../../data/financeData';
+import { financeAccess } from './financeAccess';
 import { AmountInput, FinanceDrawer, errorText, ghostButton, inputClass, labelClass, primaryButton, secondaryButton } from './financeForm';
 import { EntryTypePill, MethodIcon, Restricted } from './financeUi';
+import { useFinanceLists, useIndividualGiving } from '../../settings/useProcessRules';
+import { useSettings } from '../../context/SettingsContext';
+import { expenseSteps } from '../../settings/approvals';
 
 export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | null; onClose: () => void; onDone: (msg: string) => void }) {
+  const { income, expense } = useFinanceLists();
   const navigate = useNavigate();
   const { roleId, role } = useAuthRole();
   const access = financeAccess(roleId);
+  const individual = useIndividualGiving();
   const { entries, audit, reversals, isLocked, reverseEntry, decideExpense, logAudit } = useFinance();
+  const { state: settingsState } = useSettings();
   const [reversing, setReversing] = useState(false);
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
@@ -22,7 +28,7 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
 
   // Every view of a named gift by Treasury is logged.
   useEffect(() => {
-    if (entry?.giverName && access?.individual) logAudit('View individual giving', `${entry.giverName} · ${entry.category}`, role.personaName, { entryId: entry.id });
+    if (entry?.giverName && individual) logAudit('View individual giving', `${entry.giverName} · ${entry.category}`, role.personaName, { entryId: entry.id });
     setReversing(false);
     setReason('');
     setTried(false);
@@ -35,11 +41,13 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
   const locked = isLocked(entry.ledgerId, entry.date);
   const pending = reversals.find((r) => r.entryId === entry.id && r.status === 'Pending');
   const canReverse = access?.recordLedger === entry.ledgerId && entry.status === 'Posted' && entry.type !== 'Transfer' && !entry.reversedBy && !entry.reversalOf && !pending;
-  const who = financeRole(roleId);
-  const canApproveExpense = entry.status === 'Pending approval' && (entry.ledgerId === 'hq' ? who.isGO : who.isChurchTreasurer);
+  // Reversals in locked weeks still go to one approver.
+  const approver = entry.ledgerId === 'hq' ? 'the General Overseer' : 'the Church Treasurer';
+  const steps = entry.status === 'Pending approval' ? expenseSteps(settingsState, entry) : [];
+  const nextStep = steps[entry.approvals?.length ?? 0];
+  const canApproveExpense = entry.status === 'Pending approval' && !!nextStep?.people.includes(role.personaName);
   const linked = entries.find((e) => e.id === (entry.reversedBy ?? entry.reversalOf));
   const repPesewas = parseGhs(repAmount);
-  const approver = entry.ledgerId === 'hq' ? 'the General Overseer' : 'the Church Treasurer';
   const history = [
     { at: entry.recordedAt, by: entry.recordedBy, action: 'Create', detail: entry.source === 'Collection sheet' ? 'Posted from collection sheet' : entry.source === 'Bulk tithe' ? 'Posted in a tithe batch' : 'Recorded' },
     ...audit.filter((a) => a.entryId === entry.id && a.action !== 'Create').reverse(),
@@ -51,7 +59,7 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
       <dd className="text-right text-[13px] font-semibold text-[#1B2A4E]">{v}</dd>
     </div>
   );
-  const giver = entry.anonymous ? 'Anonymous' : entry.giverName ? (access?.individual ? entry.giverName : <Restricted />) : entry.source === 'Collection sheet' ? 'Service collection' : '—';
+  const giver = entry.anonymous ? 'Anonymous' : entry.giverName ? (individual ? entry.giverName : <Restricted />) : entry.source === 'Collection sheet' ? 'Service collection' : '—';
 
   const submit = () => {
     setTried(true);
@@ -91,7 +99,7 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
               type="button"
               onClick={() => {
                 const err = decideExpense(entry.id, true, role.personaName);
-                onDone(err || 'Expense approved and posted');
+                onDone(err || (steps.length - (entry.approvals?.length ?? 0) > 1 ? `Approved. Now with ${steps[(entry.approvals?.length ?? 0) + 1].position}` : 'Expense approved and posted'));
                 if (!err) onClose();
               }}
               className={primaryButton}
@@ -128,8 +136,25 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
       {entry.status === 'Pending approval' && (
         <p className="flex items-start gap-2 rounded-xl bg-[#F0A23B]/12 px-3.5 py-2.5 text-[12.5px] font-semibold text-[#8A5A12]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          Over the {entry.ledgerId === 'hq' ? 'HQ' : 'branch'} limit. Not counted until {approver} approves it.
+          Over the {entry.ledgerId === 'hq' ? 'HQ' : 'branch'} limit. Not counted until every step approves it.
         </p>
+      )}
+      {steps.length > 0 && (
+        <ol className="space-y-1.5" aria-label="Approval steps">
+          {steps.map((st, i) => {
+            const done = entry.approvals?.[i];
+            const now = i === (entry.approvals?.length ?? 0);
+            return (
+              <li key={st.position + i} className={`flex items-start justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-[12.5px] ${now ? 'border-[#F0A23B]/50 bg-[#FFF8EC]' : 'border-[#E1E5EC]'}`}>
+                <span>
+                  <span className="font-bold text-[#1B2A4E]">{i + 1}. {st.position}</span>
+                  <span className="block text-[#5C636B]">{done ? `Approved by ${done.by}` : st.blocked ?? st.people.join(' or ')}</span>
+                </span>
+                <span className={`shrink-0 font-bold ${done ? 'text-[#246E4C]' : now ? 'text-[#8A5A12]' : 'text-[#8A919A]'}`}>{done ? 'Done' : now ? 'Waiting' : 'Next'}</span>
+              </li>
+            );
+          })}
+        </ol>
       )}
 
       {linked && (
@@ -163,7 +188,7 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
               <div>
                 <label htmlFor="rep-cat" className={labelClass}>Category</label>
                 <select id="rep-cat" value={repCategory} onChange={(e) => setRepCategory(e.target.value)} className={inputClass}>
-                  {(entry.type === 'Income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => <option key={c}>{c}</option>)}
+                  {[...new Set([...(entry.type === 'Income' ? income : expense), entry.category])].map((c) => <option key={c}>{c}</option>)}
                 </select>
               </div>
             </div>

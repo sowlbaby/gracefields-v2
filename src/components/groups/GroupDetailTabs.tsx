@@ -22,8 +22,9 @@ import {
 import { CardHeader } from '../dashboard/ZonePrimitives';
 import { toTelHref, toWhatsAppHref } from '../people/personVisuals';
 import { useGroups } from '../../context/GroupsContext';
-import { Group, GroupMember, LEADER_ROLES, LeaderRole, meetingTrend, upcomingMeetings } from '../../data/groupsData';
+import { Group, GroupMember, LeaderRole, meetingTrend, upcomingMeetings } from '../../data/groupsData';
 import { MemberAvatar } from './groupUi';
+import { useSettingValue } from '../../settings/useProcessRules';
 
 export interface TabProps {
   group: Group;
@@ -187,6 +188,7 @@ export function OverviewTab({ group, onTab }: TabProps & { onTab: (tab: string) 
 
 export function MembersTab({ group, canManage, by, toast, onAdd }: TabProps & { onAdd: () => void }) {
   const { groups, removeMember, transferMember } = useGroups();
+  const oneHomecell = useSettingValue<boolean>('groups.oneHomecell');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [mode, setMode] = useState<'remove' | 'transfer' | null>(null);
@@ -195,8 +197,8 @@ export function MembersTab({ group, canManage, by, toast, onAdd }: TabProps & { 
 
   const q = query.trim().toLowerCase();
   const rows = group.members.filter((m) => !q || m.name.toLowerCase().includes(q) || m.phone.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§'));
-  // Homecell members can only move to another Homecell (one Homecell per person).
-  const targets = groups.filter((g) => g.id !== group.id && g.status === 'Active' && (group.type !== 'Homecell' || g.type === 'Homecell'));
+  // With one Homecell per person, Homecell members can only move to another Homecell.
+  const targets = groups.filter((g) => g.id !== group.id && g.status === 'Active' && (!oneHomecell || group.type !== 'Homecell' || g.type === 'Homecell'));
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const names = group.members.filter((m) => selected.includes(m.id)).map((m) => m.name);
 
@@ -358,6 +360,7 @@ export function MembersTab({ group, canManage, by, toast, onAdd }: TabProps & { 
 export function LeadersTab({ group, canManage, by, toast }: TabProps) {
   const { appointLeader, endAppointment } = useGroups();
   const [assigning, setAssigning] = useState<LeaderRole | null>(null);
+  const leaderRoles = useSettingValue<string[]>('groups.leaderRoles');
   const [memberId, setMemberId] = useState('');
   const [start, setStart] = useState('2027-01-01');
 
@@ -368,7 +371,7 @@ export function LeadersTab({ group, canManage, by, toast }: TabProps) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {LEADER_ROLES.map((role) => {
+        {[...leaderRoles, ...group.leaders.filter((l) => !l.end && !leaderRoles.includes(l.role)).map((l) => l.role)].map((role) => {
           const l = current(role);
           return (
             <section key={role} className="gf-card flex flex-col p-5">

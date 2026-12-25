@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   HeartHandshake,
   Home,
+  Pencil,
   Wallet,
 } from 'lucide-react';
 import { MobilePreviewFrame } from '../../components/mobile/MobilePreviewFrame';
@@ -16,21 +17,48 @@ import {
   StatusPill,
   inputBaseClasses,
 } from '../../components/ui';
+import { useSettingValue } from '../../settings/useProcessRules';
 
-type MemberTab = 'home' | 'attendance' | 'giving' | 'prayer';
+type MemberTab = 'home' | 'attendance' | 'giving' | 'prayer' | 'details';
 
 const VISIBILITY_OPTIONS = ['Private', 'Pastoral only', 'Anonymous', 'Public'];
 
 export function MemberHomePage() {
   const [tab, setTab] = useState<MemberTab>('home');
   // The member persona is Kofi Agyemang (p-5).
-  const { people } = usePeople();
-  const me = people.find((p) => p.id === 'p-5') ?? { id: 'p-5', fullName: 'Kofi Agyemang', membershipNo: '', phone: '055 219 4012', branchId: 'branch-2', branchName: 'Branch 2' };
+  const { people, updatePerson } = usePeople();
+  const record = people.find((p) => p.id === 'p-5');
+  const me = record ?? { id: 'p-5', fullName: 'Kofi Agyemang', membershipNo: '', phone: '055 219 4012', branchId: 'branch-2', branchName: 'Branch 2' };
+  // What the member can see and do comes from Settings > Member portal for their branch.
+  const showGiving = useSettingValue<boolean>('portal.giving', me.branchName);
+  const allowCheckIn = useSettingValue<boolean>('portal.checkIn', me.branchName);
+  const allowEdit = useSettingValue<boolean>('portal.editContact', me.branchName);
+  const allowPrayer = useSettingValue<boolean>('portal.prayer', me.branchName);
+  const [editing, setEditing] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState('');
+  const [emailDraft, setEmailDraft] = useState('');
+  const [addressDraft, setAddressDraft] = useState('');
+  const [detailsSaved, setDetailsSaved] = useState(false);
+  const startEdit = () => {
+    setPhoneDraft(record?.phone ?? me.phone);
+    setEmailDraft(record?.email ?? '');
+    setAddressDraft(record?.address ?? '');
+    setDetailsSaved(false);
+    setEditing(true);
+  };
+  const saveDetails = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!record || !phoneDraft.trim()) return;
+    updatePerson(record.id, { phone: phoneDraft.trim(), email: emailDraft.trim(), address: addressDraft.trim() }, record.fullName, 'Updated own contact details in the member app');
+    setEditing(false);
+    setDetailsSaved(true);
+  };
   const giving = useMyGiving(me);
   const [checkedIn, setCheckedIn] = useState(false);
 
   const [prayerText, setPrayerText] = useState('');
-  const [visibility, setVisibility] = useState('Private');
+  const defaultVisibility = useSettingValue<string>('prayer.defaultVisibility');
+  const [visibility, setVisibility] = useState(defaultVisibility);
   const [prayerSent, setPrayerSent] = useState(false);
 
   const handleSendPrayer = (e: React.FormEvent) => {
@@ -76,6 +104,10 @@ export function MemberHomePage() {
                       Checked in
                     </p>
                   </div>
+                ) : !allowCheckIn ? (
+                  <p className="mt-4 rounded-[14px] bg-[#F4F6FA] px-4 py-3 text-[13px] font-semibold text-[#5C636B]">
+                    Check in with an usher or at the welcome desk.
+                  </p>
                 ) : (
                   <button
                     type="button"
@@ -87,7 +119,7 @@ export function MemberHomePage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className={`grid gap-3 ${showGiving ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <button
                   type="button"
                   onClick={() => setTab('attendance')}
@@ -99,7 +131,7 @@ export function MemberHomePage() {
                   </p>
                 </button>
 
-                <button
+                {showGiving && <button
                   type="button"
                   onClick={() => setTab('giving')}
                   className="gf-card flex flex-col items-center justify-center gap-2 p-4"
@@ -110,18 +142,31 @@ export function MemberHomePage() {
                   <p className="text-[13px] font-bold tabular-nums text-[#1B2A4E]">
                     {fmtGhsShort(giving.total)}
                   </p>
-                </button>
+                </button>}
               </div>
+
+              {allowPrayer && (
+                <button
+                  type="button"
+                  onClick={() => setTab('prayer')}
+                  className="gf-card flex min-h-[56px] w-full items-center justify-between px-5 py-4"
+                >
+                  <span className="text-[14px] font-bold text-[#1B2A4E]">
+                    Send prayer request
+                  </span>
+                  <HeartHandshake className="h-5 w-5 text-[#2B4373]" />
+                </button>
+              )}
 
               <button
                 type="button"
-                onClick={() => setTab('prayer')}
+                onClick={() => setTab('details')}
                 className="gf-card flex min-h-[56px] w-full items-center justify-between px-5 py-4"
               >
                 <span className="text-[14px] font-bold text-[#1B2A4E]">
-                  Send prayer request
+                  My contact details
                 </span>
-                <HeartHandshake className="h-5 w-5 text-[#2B4373]" />
+                <Pencil className="h-5 w-5 text-[#2B4373]" />
               </button>
             </>
           )}
@@ -157,9 +202,54 @@ export function MemberHomePage() {
             </div>
           )}
 
-          {tab === 'giving' && <MyGivingCard person={me} />}
+          {tab === 'giving' && showGiving && <MyGivingCard person={me} />}
 
-          {tab === 'prayer' && (
+          {tab === 'details' && (
+            <div className="gf-card space-y-4 p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[16px] font-bold text-[#1B2A4E]">My contact details</h3>
+                {allowEdit && !editing && (
+                  <button type="button" onClick={startEdit} className="min-h-[40px] rounded-full bg-[#F2F4F8] px-4 text-[12.5px] font-bold text-[#1B2A4E]">
+                    Edit
+                  </button>
+                )}
+              </div>
+              {detailsSaved && <p role="status" className="rounded-[12px] bg-[#3BA776]/12 px-3.5 py-2.5 text-[12.5px] font-semibold text-[#246E4C]">Saved. Your branch office can see the change.</p>}
+              {editing ? (
+                <form onSubmit={saveDetails} className="space-y-3">
+                  <FormField id="mem-phone" label="Phone" required>
+                    <input id="mem-phone" value={phoneDraft} onChange={(e) => setPhoneDraft(e.target.value)} className={inputBaseClasses} />
+                  </FormField>
+                  <FormField id="mem-email" label="Email">
+                    <input id="mem-email" type="email" value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} className={inputBaseClasses} />
+                  </FormField>
+                  <FormField id="mem-address" label="Address">
+                    <input id="mem-address" value={addressDraft} onChange={(e) => setAddressDraft(e.target.value)} className={inputBaseClasses} />
+                  </FormField>
+                  <div className="flex gap-2">
+                    <button type="submit" className="min-h-[46px] flex-1 rounded-full bg-[#A6CE39] text-[14px] font-bold text-[#1B2A4E]">Save</button>
+                    <button type="button" onClick={() => setEditing(false)} className="min-h-[46px] rounded-full bg-[#F2F4F8] px-5 text-[14px] font-bold text-[#1B2A4E]">Cancel</button>
+                  </div>
+                </form>
+              ) : (
+                <dl className="space-y-2.5 text-[13.5px]">
+                  {[
+                    ['Phone', record?.phone ?? me.phone],
+                    ['Email', record?.email || 'Not given'],
+                    ['Address', record?.address || 'Not given'],
+                  ].map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-3">
+                      <dt className="text-[#8A919A]">{k}</dt>
+                      <dd className="text-right font-semibold text-[#1B2A4E]">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {!allowEdit && <p className="text-[12.5px] text-[#5C636B]">To change these, ask your branch office.</p>}
+            </div>
+          )}
+
+          {tab === 'prayer' && allowPrayer && (
             <form onSubmit={handleSendPrayer} className="gf-card space-y-4 p-5">
               <h3 className="text-[16px] font-bold text-[#1B2A4E]">
                 Prayer request
@@ -213,7 +303,7 @@ export function MemberHomePage() {
         {/* Bottom Tab Bar (44px+ targets) */}
         <nav
           aria-label="Member portal tabs"
-          className="grid grid-cols-4 bg-white px-2 py-2"
+          className={`grid ${['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][Number(showGiving) + Number(allowPrayer)]} bg-white px-2 py-2`}
           style={{ boxShadow: '0 -6px 20px rgba(27,42,78,0.06)' }}
         >
           {(
@@ -223,7 +313,7 @@ export function MemberHomePage() {
               { id: 'giving', label: 'Giving', icon: Wallet },
               { id: 'prayer', label: 'Prayer', icon: HeartHandshake },
             ] as { id: MemberTab; label: string; icon: typeof Home }[]
-          ).map((item) => {
+          ).filter((item) => (item.id !== 'giving' || showGiving) && (item.id !== 'prayer' || allowPrayer)).map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
             return (

@@ -61,18 +61,16 @@ import {
 import { LoadingCards } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
-import {
-  APPROVAL_LIMITS,
+import { FINANCE_RULES,
+  approvalLimit,
   BRANCH_LEDGERS,
   CURRENT_WEEK,
   DEMO_TODAY,
   FinanceEntry,
-  INCOME_CATEGORIES,
   LEDGERS,
   LedgerId,
-  METHODS,
   METHOD_COLORS,
-  REMITTANCE_BASIS,
+  remittanceBasis,
   REPORT_WEEK,
   Transfer,
   WeeklyReport,
@@ -87,6 +85,10 @@ import {
   weekLabel,
   weekOf,
 } from '../data/financeData';
+import { useFinanceLists } from '../settings/useProcessRules';
+import { ExpenseApprovals } from '../components/finance/ExpenseApprovals';
+import { useSettings } from '../context/SettingsContext';
+import { expenseSteps } from '../settings/approvals';
 
 const CATEGORY_COLORS = ['#1B2A4E', '#2B4373', '#5B84D6', '#A6CE39', '#F0A23B', '#7A6FD6', '#9AA6B8'];
 const MONTH = DEMO_TODAY.slice(0, 7);
@@ -101,9 +103,12 @@ const expenses = (list: FinanceEntry[]) => sum(list.filter((e) => e.type === 'Ex
 const inMonth = (e: FinanceEntry, m: string, upToDay = 31) => e.date.startsWith(m) && +e.date.slice(8, 10) <= upToDay;
 
 export function FinancePage() {
-  const { roleId } = useAuthRole();
+  const { roleId, role } = useAuthRole();
   const { access, view, setView } = useFinanceLevel();
   const { entries, reports, transfers, reversals, sheets } = useFinance();
+  // When expenses wait for this person, their card sits under the hero instead of the overlapping tiles.
+  const { state: settingsState } = useSettings();
+  const hasWaiting = entries.some((e) => e.status === 'Pending approval' && expenseSteps(settingsState, e)[e.approvals?.length ?? 0]?.people.includes(role.personaName));
   const [params, setParams] = useSearchParams();
   const [drawer, setDrawer] = useState<'income' | 'expense' | null>(null);
   const [toast, showToast] = useToast();
@@ -171,8 +176,10 @@ export function FinancePage() {
         tooltip="Every entry belongs to one ledger. HQ Central and Ahodwo (Main) are separate ledgers."
         actions={actions}
         toolbar={access.views.length > 1 ? <LevelSwitcher views={access.views} value={view} onChange={setView} /> : <LedgerChip v={view} />}
-        overlapBelow
+        overlapBelow={!hasWaiting}
       />
+
+      <ExpenseApprovals onDone={showToast} />
 
       {loading ? (
         <div className="relative z-10 -mt-12 px-1 sm:px-4">
@@ -397,7 +404,7 @@ function FlagPill({ t }: { t: Transfer }) {
     ok: ['Confirmed', 'bg-[#3BA776]/12 text-[#246E4C]'],
     pending: ['Awaiting confirmation', 'bg-[#F0A23B]/15 text-[#8A5A12]'],
     mismatch: ['Amount mismatch', 'bg-[#E5534B]/12 text-[#B03A33]'],
-    overdue: ['Not confirmed in 7 days', 'bg-[#E5534B]/12 text-[#B03A33]'],
+    overdue: [`Not confirmed in ${FINANCE_RULES.transferFlagDays} days`, 'bg-[#E5534B]/12 text-[#B03A33]'],
   } as const;
   const [label, cls] = map[f];
   return (
@@ -422,7 +429,7 @@ function RemittancesCard({ ledgerId, entries, transfers, className }: { ledgerId
     <FinCard
       className={className}
       title="Remittances to HQ"
-      tooltip={`Basis: ${REMITTANCE_BASIS.label}. To be confirmed by the church.`}
+      tooltip={`Basis: ${remittanceBasis().label}. To be confirmed by the church.`}
       action={<span className="rounded-full bg-[#ECEEF2] px-2 py-0.5 text-[10.5px] font-bold text-[#5C636B]">Basis to confirm</span>}
     >
       {sent ? (
@@ -436,7 +443,7 @@ function RemittancesCard({ ledgerId, entries, transfers, className }: { ledgerId
         <p className="text-[13px] text-[#5C636B]">No remittance recorded yet.</p>
       )}
       <div className="mt-3 rounded-xl bg-[#F7F8FB] px-3.5 py-3 text-[12.5px] text-[#5C636B]">
-        <span className="font-bold text-[#1B2A4E]">December estimate: {fmtGhs(Math.round(decTithes * REMITTANCE_BASIS.rate))}</span> · due 5 Jan
+        <span className="font-bold text-[#1B2A4E]">December estimate: {fmtGhs(Math.round(decTithes * remittanceBasis().rate))}</span> · due {remittanceBasis().dueDay} Jan
       </div>
       {received.map((t) => (
         <div key={t.id} className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#DDE0E6] px-3.5 py-2.5">
@@ -507,9 +514,10 @@ function DisbursementsCard({ transfers, className }: { transfers: Transfer[]; cl
 /* ---------------- charts ---------------- */
 
 function CategoryBars({ list }: { list: FinanceEntry[] }) {
+  const { incomeAll } = useFinanceLists();
   const inc = list.filter((e) => e.type === 'Income');
   const total = sum(inc);
-  const rows = INCOME_CATEGORIES.map((c) => ({ c, v: sum(inc.filter((e) => e.category === c)) })).sort((a, b) => b.v - a.v);
+  const rows = incomeAll.map((c) => ({ c, v: sum(inc.filter((e) => e.category === c)) })).sort((a, b) => b.v - a.v);
   const max = Math.max(1, ...rows.map((r) => r.v));
   return (
     <ul className="space-y-3">
@@ -531,9 +539,10 @@ function CategoryBars({ list }: { list: FinanceEntry[] }) {
 }
 
 function MethodDonut({ list }: { list: FinanceEntry[] }) {
+  const { methodsAll } = useFinanceLists();
   const inc = list.filter((e) => e.type === 'Income');
   const total = sum(inc);
-  const data = METHODS.map((m) => ({ name: m, value: sum(inc.filter((e) => e.method === m)) }));
+  const data = methodsAll.map((m) => ({ name: m, value: sum(inc.filter((e) => e.method === m)) }));
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row xl:flex-col 2xl:flex-row">
       <div className="relative h-[180px] w-[180px] shrink-0">
@@ -541,7 +550,7 @@ function MethodDonut({ list }: { list: FinanceEntry[] }) {
           <PieChart>
             <Pie data={data} dataKey="value" innerRadius={58} outerRadius={84} paddingAngle={2} stroke="none" isAnimationActive={false}>
               {data.map((d) => (
-                <Cell key={d.name} fill={METHOD_COLORS[d.name]} />
+                <Cell key={d.name} fill={METHOD_COLORS[d.name] ?? '#8A919A'} />
               ))}
             </Pie>
             <Tooltip formatter={(v) => fmtGhs(Number(v))} />
@@ -555,7 +564,7 @@ function MethodDonut({ list }: { list: FinanceEntry[] }) {
       <ul className="w-full space-y-2">
         {data.map((d) => (
           <li key={d.name} className="flex items-center gap-2 text-[12.5px]">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: METHOD_COLORS[d.name] }} />
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: METHOD_COLORS[d.name] ?? '#8A919A' }} />
             <span className="flex-1 font-semibold text-[#363F48]">{d.name}</span>
             <span className="font-bold text-[#1B2A4E] tabular-nums">{total ? Math.round((d.value / total) * 100) : 0}%</span>
           </li>
@@ -861,9 +870,10 @@ function BranchComparison({ statusOnly, month, reports, transfers }: { statusOnl
 }
 
 function LocationStack({ month }: { month: FinanceEntry[] }) {
+  const { incomeAll } = useFinanceLists();
   const data = LEDGERS.map((l) => {
     const row: Record<string, number | string> = { name: l.short === 'HQ' ? 'HQ' : l.short };
-    INCOME_CATEGORIES.forEach((c) => {
+    incomeAll.forEach((c) => {
       row[c] = sum(month.filter((e) => e.ledgerId === l.id && e.type === 'Income' && e.category === c)) / 100;
     });
     return row;
@@ -877,14 +887,14 @@ function LocationStack({ month }: { month: FinanceEntry[] }) {
             <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#5C636B' }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fontSize: 11, fill: '#5C636B' }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => fmtGhsShort(Number(v) * 100).replace("GHS ", "")} />
             <Tooltip formatter={(v) => fmtGhs(Number(v) * 100)} cursor={{ fill: '#F4F6FA' }} />
-            {INCOME_CATEGORIES.map((c, i) => (
+            {incomeAll.map((c, i) => (
               <Bar key={c} dataKey={c} stackId="a" fill={CATEGORY_COLORS[i]} maxBarSize={36} isAnimationActive={false} />
             ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
-        {INCOME_CATEGORIES.map((c, i) => (
+        {incomeAll.map((c, i) => (
           <li key={c} className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#5C636B]">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: CATEGORY_COLORS[i] }} />
             {c}
@@ -931,6 +941,7 @@ function TransfersCard({ transfers, className }: { transfers: Transfer[]; classN
 }
 
 function ApprovalsCard({ reports, entries, reversalsPending, className }: { reports: WeeklyReport[]; entries: FinanceEntry[]; reversalsPending: number; className?: string }) {
+  const { state: settingsState } = useSettings();
   const wk = reports.filter((r) => r.week === REPORT_WEEK);
   const navigate = useNavigate();
   const items: { icon: ReactNode; text: string; who: string; to: string }[] = [
@@ -939,7 +950,7 @@ function ApprovalsCard({ reports, entries, reversalsPending, className }: { repo
     ...wk.filter((r) => r.status === 'Submitted' && r.ledgerId === 'hq').map((r) => ({ icon: <Building2 className="h-4 w-4" />, text: `HQ Central · Week ${r.week} report`, who: 'General Overseer', to: `/finance/reports/hq/${r.week}` })),
     ...entries
       .filter((e) => e.status === 'Pending approval')
-      .map((e) => ({ icon: <ReceiptText className="h-4 w-4" />, text: `${ledgerName(e.ledgerId)} · ${fmtGhs(e.amount)} expense over ${fmtGhs(e.ledgerId === 'hq' ? APPROVAL_LIMITS.hq : APPROVAL_LIMITS.branch)} limit`, who: e.ledgerId === 'hq' ? 'General Overseer' : 'Church Treasurer', to: '/finance/reversals' })),
+      .map((e) => ({ icon: <ReceiptText className="h-4 w-4" />, text: `${ledgerName(e.ledgerId)} · ${fmtGhs(e.amount)} expense over ${fmtGhs(approvalLimit(e.ledgerId))} limit`, who: expenseSteps(settingsState, e)[e.approvals?.length ?? 0]?.position ?? 'Church Treasurer', to: '/finance/reversals' })),
     ...(reversalsPending ? [{ icon: <RotateCcw className="h-4 w-4" />, text: `${reversalsPending} reversal request${reversalsPending > 1 ? 's' : ''} in locked weeks`, who: 'Church Treasurer', to: '/finance/reversals' }] : []),
   ];
   return (

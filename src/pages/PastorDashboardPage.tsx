@@ -28,6 +28,11 @@ import {
   StatusPill,
   inputBaseClasses,
 } from '../components/ui';
+import { InfoTooltip } from '../components/ui/InfoTooltip';
+import { usePeople } from '../context/PeopleContext';
+import { useSettings } from '../context/SettingsContext';
+import { useSettingValue } from '../settings/useProcessRules';
+import { activityRule, earlyWarnings } from '../settings/processes';
 
 function visibilityVariant(visibility: PrayerVisibility) {
   if (visibility === 'Private') return 'danger' as const;
@@ -45,6 +50,11 @@ function absenteeStatusVariant(status: AbsenteeRow['followUpStatus']) {
 
 export function PastorDashboardPage() {
   const navigate = useNavigate();
+  const { people } = usePeople();
+  const { state: settingsState } = useSettings();
+  const alertMonths = useSettingValue<number>('activity.alertMonths');
+  const warnings = useMemo(() => earlyWarnings(people, activityRule(settingsState), alertMonths), [people, settingsState, alertMonths]);
+  const warningPct = activityRule(settingsState).attendancePct;
 
   const [absentees, setAbsentees] = useState<AbsenteeRow[]>(INITIAL_ABSENTEES);
   const [followUps, setFollowUps] = useState<PastorFollowUpTask[]>(
@@ -214,6 +224,36 @@ export function PastorDashboardPage() {
             );
           })}
         </div>
+      </section>
+
+      {/* Early warnings: members slipping below the attendance rule over the alert period (Settings > Activity status). */}
+      <section className="gf-card p-6" aria-labelledby="ew-title">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <h2 id="ew-title" className="text-[16px] font-bold text-[#1B2A4E]">
+              Early warnings · last {alertMonths} {alertMonths === 1 ? 'month' : 'months'}
+            </h2>
+            <InfoTooltip text={`Members still counted Active or At risk whose attendance over the last ${alertMonths} months is under ${warningPct}%.`} />
+          </div>
+          <StatusPill label={`${warnings.length} ${warnings.length === 1 ? 'member' : 'members'}`} variant={warnings.length ? 'warning' : 'active'} />
+        </div>
+        {warnings.length === 0 ? (
+          <p className="text-[13px] text-[#5C636B]">No one is slipping below {warningPct}% attendance.</p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {warnings.slice(0, 9).map(({ person, attendance }) => (
+              <li key={person.id}>
+                <button type="button" onClick={() => navigate(`/people/${person.id}`)} className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[12px] border border-[#D8DDE5] px-4 py-2 text-left transition-colors hover:bg-[#F7F8FB]">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-bold text-[#1B2A4E]">{person.fullName}</span>
+                    <span className="block truncate text-[12px] text-[#5C636B]">{person.branchName} · {person.status}</span>
+                  </span>
+                  <span className="shrink-0 text-[13px] font-bold text-[#A42E27] tabular-nums">{attendance}%</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* === 2. ROW 2: Consecutive Absentees (2/3) + My Follow Ups (1/3) === */}

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { endSession, sessionExpiry, sessionInfo, touchSession } from '../../settings/session';
+import { useSettingValue } from '../../settings/useProcessRules';
 import { MobileBottomNav } from '../dashboard/MobileBottomNav';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -39,6 +41,43 @@ function ScrollProgress() {
   );
 }
 
+/** Signs out after the idle time or the longest session in Settings > Security. */
+function SessionGuard() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const idleMinutes = useSettingValue<number>('security.idleMinutes');
+  const maxHours = useSettingValue<number>('security.maxSessionHours');
+  useEffect(() => {
+    let lastTouch = 0;
+    // An expired session is ended, never extended by the next click or key press.
+    const expired = () => {
+      const why = sessionExpiry(sessionInfo(), Date.now(), idleMinutes, maxHours);
+      if (why) {
+        endSession();
+        navigate(`/login?ended=${why}`);
+      }
+      return !!why;
+    };
+    const onActivity = () => {
+      const now = Date.now();
+      // Writing on every mouse move is wasteful; once every few seconds is enough.
+      if (now - lastTouch < 5000 || expired()) return;
+      lastTouch = now;
+      touchSession(now);
+    };
+    expired();
+    const timer = window.setInterval(expired, 15_000);
+    // Scrolling is left out: pages scroll by themselves when they open.
+    const events = ['pointerdown', 'keydown', 'wheel', 'mousemove', 'touchstart'] as const;
+    events.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
+    return () => {
+      window.clearInterval(timer);
+      events.forEach((e) => window.removeEventListener(e, onActivity));
+    };
+  }, [idleMinutes, maxHours, navigate, pathname]);
+  return null;
+}
+
 export function AppShell() {
   const { pathname } = useLocation();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -60,17 +99,32 @@ export function AppShell() {
     }
   }, [collapsed]);
 
+  const pad = collapsed ? 'lg:pl-[116px]' : 'lg:pl-[268px]';
+
+  // Settings fills the screen and scrolls inside its own area (it renders its own top bar, which scrolls away).
+  if (pathname.startsWith('/settings') || pathname.startsWith('/analytics')) {
+    return (
+      <div className="h-[100dvh] overflow-hidden bg-[#F4F6FA] text-[#363F48]">
+        <SessionGuard />
+        <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((prev) => !prev)} />
+        <div className={`flex h-full min-h-0 flex-col transition-[padding] duration-200 ease-out ${pad}`}>
+          <Outlet />
+        </div>
+        <MobileBottomNav />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F4F6FA] text-[#363F48]">
       <ScrollProgress />
+      <SessionGuard />
       <Sidebar
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((prev) => !prev)}
       />
       <div
-        className={`gf-shell-content flex min-h-screen flex-col transition-[padding] duration-200 ease-out ${
-          collapsed ? 'lg:pl-[116px]' : 'lg:pl-[268px]'
-        }`}
+        className={`gf-shell-content flex min-h-screen flex-col transition-[padding] duration-200 ease-out ${pad}`}
       >
         <TopBar />
         <main className="flex-1 px-5 pb-28 sm:px-8 lg:pb-12">

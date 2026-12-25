@@ -1,8 +1,9 @@
 import { ReactNode, Ref, useEffect, useRef, useState } from 'react';
 import { Building2, Landmark, Lock, Paperclip, X } from 'lucide-react';
 import { Modal } from '../ui';
-import { Attachment, LEDGERS, LedgerId, METHODS, MOMO_NETWORKS, Method, MomoNetwork, ledgerName } from '../../data/financeData';
+import { Attachment, LEDGERS, LedgerId, MOMO_NETWORKS, Method, MomoNetwork, ledgerName } from '../../data/financeData';
 import { MethodIcon } from './financeUi';
+import { useFinanceLists } from '../../settings/useProcessRules';
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const inputClass =
@@ -185,11 +186,12 @@ export function AttachmentField({ value, onChange, hint }: { value: Attachment |
 }
 
 export function MethodPicker({ method, onMethod, network, onNetwork }: { method: Method | ''; onMethod: (m: Method) => void; network: MomoNetwork; onNetwork: (n: MomoNetwork) => void }) {
+  const { methods } = useFinanceLists();
   return (
     <div>
       <span className={labelClass}>Method</span>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Method">
-        {METHODS.map((m) => (
+        {methods.map((m) => (
           <button
             key={m}
             type="button"

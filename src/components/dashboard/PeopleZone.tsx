@@ -3,12 +3,15 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Check, Home, PhoneCall } from 'lucide-react';
 import { BRANCH_PERFORMANCE } from '../../data/leadershipData';
 import {
-  ACTIVITY_STATUS_SLICES,
   AGE_GROUP_STATS,
   CONSECUTIVE_ABSENTEES,
   RECENTLY_JOINED,
 } from '../../data/growthPeopleData';
+import { useDashboardAnalytics } from '../../analytics/useDashboardAnalytics';
 import { CardHeader, CardSkeleton } from './ZonePrimitives';
+
+/** Activity statuses from Settings > Processes, with colour plus the name in the legend. */
+const STATUS_COLOR: Record<string, string> = { Active: '#3BA776', 'At risk': '#F0A23B', Inactive: '#E5534B', Exempt: '#8A919A' };
 
 interface PeopleZoneProps {
   selectedBranchId: string;
@@ -25,19 +28,13 @@ export function PeopleZone({
 }: PeopleZoneProps) {
   const [followedIds, setFollowedIds] = useState<string[]>([]);
 
-  const { totalMembers, activityData, absentees, recent, households } =
+  const { absentees, recent, households } =
     useMemo(() => {
       const scoped =
         selectedBranchId === 'all'
           ? BRANCH_PERFORMANCE
           : BRANCH_PERFORMANCE.filter((b) => b.id === selectedBranchId);
       const members = scoped.reduce((s, b) => s + b.members, 0);
-
-      const slices = ACTIVITY_STATUS_SLICES.map((sl) => ({
-        ...sl,
-        value: Math.round(members * sl.share),
-        pct: Math.round(sl.share * 100),
-      }));
 
       const filteredAbsentees =
         selectedBranchId === 'all'
@@ -50,13 +47,22 @@ export function PeopleZone({
           : RECENTLY_JOINED.filter((r) => r.branchId === selectedBranchId);
 
       return {
-        totalMembers: members,
-        activityData: slices,
         absentees: filteredAbsentees.slice(0, 5),
         recent: filteredRecent.slice(0, 6),
         households: Math.max(12, Math.round(members * 0.226)),
       };
     }, [selectedBranchId]);
+
+  // Activity status comes from the analytics service, using the rule in Settings > Processes.
+  const a = useDashboardAnalytics('30d', selectedBranchId);
+  const breakdown = useMemo(() => a.activity(), [a]);
+  const activityData = (breakdown?.parts ?? []).map((p) => ({ name: p.label, value: p.value, color: STATUS_COLOR[p.key] }));
+  const totalMembers = activityData.reduce((n, p) => n + p.value, 0);
+  const activeShare = breakdown ? (() => {
+    const active = activityData.find((p) => p.name === 'Active')?.value ?? 0;
+    const counted = totalMembers - (activityData.find((p) => p.name === 'Exempt')?.value ?? 0);
+    return counted ? Math.round((active / counted) * 100) : 0;
+  })() : null;
 
   const handleFollowUp = (id: string, name: string) => {
     if (!followedIds.includes(id)) {
@@ -69,7 +75,7 @@ export function PeopleZone({
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Activity status & Consecutive absentees */}
-        {loading ? (
+        {loading || a.loading ? (
           <CardSkeleton className="h-[400px] lg:col-span-8" />
         ) : (
           <section className="gf-dash-card p-6 lg:col-span-8">
@@ -119,7 +125,7 @@ export function PeopleZone({
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
                     <span className="text-[24px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
-                      74%
+                      {activeShare === null ? '–' : `${activeShare}%`}
                     </span>
                     <span className="mt-1 text-[11px] font-semibold text-[#8A919A]">
                       Active

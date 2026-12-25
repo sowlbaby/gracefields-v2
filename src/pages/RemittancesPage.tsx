@@ -10,7 +10,9 @@ import { REMITTANCE_STYLE, RemittanceRow, remittanceRow } from '../components/fi
 import { useFinanceLevel } from '../components/finance/useFinanceLevel';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
-import { BRANCH_LEDGERS, LedgerId, MONTHS, REMITTANCE_BASIS, fmtDate, fmtGhs, ledgerName, monthLabel } from '../data/financeData';
+import { BRANCH_LEDGERS, LedgerId, MONTHS, remittanceBasis, fmtDate, fmtGhs, ledgerName, monthLabel } from '../data/financeData';
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 
 const RATES = [0.05, 0.1, 0.15, 0.2];
 
@@ -20,15 +22,16 @@ export function RemittancesPage() {
   const { access, view, setView } = useFinanceLevel();
   const { entries, transfers } = useFinance();
   const [month, setMonth] = useState('2026-11');
-  const [rate, setRate] = useState(REMITTANCE_BASIS.rate);
+  const basis = remittanceBasis();
+  const [rate, setRate] = useState(basis.rate);
   const [draft, setDraft] = useState<TransferDraft | null>(null);
   const [toast, showToast] = useToast();
   const branchView = view !== 'church' && view !== 'hq';
 
-  // A different basis scales the sample 10% figures; the real basis is still to be agreed.
+  // A different rate scales the figures worked out at the Settings rate; the real basis is still to be agreed.
   const scale = (r: RemittanceRow): RemittanceRow => {
-    if (rate === REMITTANCE_BASIS.rate) return r;
-    const expected = Math.round((r.expected * rate) / REMITTANCE_BASIS.rate / 100) * 100;
+    if (rate === basis.rate) return r;
+    const expected = Math.round((r.expected * rate) / basis.rate / 100) * 100;
     const balance = Math.max(0, expected - r.confirmed);
     return { ...r, expected, balance, status: balance === 0 ? 'Paid' : r.status === 'Paid' ? 'Partial' : r.status };
   };
@@ -47,7 +50,7 @@ export function RemittancesPage() {
       <FinanceHeroCard
         title="Remittance schedule"
         chip={branchView ? ledgerName(view as LedgerId) : monthLabel(month)}
-        subtitle={`What each branch owes HQ, what it sent and what HQ confirmed. Due on the ${REMITTANCE_BASIS.dueDay}th of the next month.`}
+        subtitle={`What each branch owes HQ, what it sent and what HQ confirmed. Due on the ${ordinal(basis.dueDay)} of the next month.`}
         tooltip="Expected = basis × the month's posted tithes. Sent counts every remittance recorded by the branch. Balance is what HQ has not yet confirmed."
         toolbar={access.views.length > 1 ? <LevelSwitcher views={access.views.filter((v) => v !== 'hq')} value={view === 'hq' ? 'church' : view} onChange={setView} /> : <LedgerChip v={view} />}
         actions={
@@ -143,7 +146,7 @@ export function RemittancesPage() {
             To confirm
           </span>
           <p className="mt-3 text-[13px] text-[#363F48]">
-            Sample basis: <span className="font-bold text-[#1B2A4E]">{Math.round(rate * 100)}% of tithes</span>, due on the {REMITTANCE_BASIS.dueDay}th of the following month.
+            Sample basis: <span className="font-bold text-[#1B2A4E]">{Math.round(rate * 100)}% of tithes</span>, due on the {ordinal(basis.dueDay)} of the following month.
           </p>
           {canConfigure ? (
             <>

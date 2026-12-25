@@ -5,6 +5,7 @@ import { PhaseChip } from '../finance/financeUi';
 import { inputClass, labelClass, primaryButton } from '../finance/financeForm';
 import { ApprovalPill, shortStep } from './servicesUi';
 import { useAuthRole } from '../../context/AuthRoleContext';
+import { useChurch } from '../../settings/useProcessRules';
 import { ROLE_BRANCH, STEP_ROLE, useServices } from '../../context/ServicesContext';
 import {
   APPROVAL_STEPS,
@@ -46,7 +47,7 @@ export const orderText = (s: ServiceOccurrence) => {
 export const shareWhatsApp = (s: ServiceOccurrence) => window.open(`https://wa.me/?text=${encodeURIComponent(orderText(s))}`, '_blank', 'noopener');
 
 /** Clean A4 order of service in a new window, ready to print or save as PDF. */
-export function printOrder(s: ServiceOccurrence) {
+export function printOrder(s: ServiceOccurrence, churchName = 'Gracefields Chapel') {
   const w = window.open('', '_blank', 'width=820,height=1000');
   if (!w) return false;
   const starts = segmentStarts(s);
@@ -61,7 +62,7 @@ export function printOrder(s: ServiceOccurrence) {
     .join('');
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Order of service · ${esc(s.name)} · ${esc(s.date)}</title>
 <style>@page{size:A4;margin:18mm}body{font:13px/1.5 system-ui,sans-serif;color:#1B2A4E;margin:0}h1{font-size:22px;margin:0}p{margin:2px 0;color:#5C636B}h2{font-size:15px;margin:26px 0 6px}h2 span{font-weight:400;color:#5C636B;font-size:12.5px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #DDE0E6;vertical-align:top}th{font-size:11.5px;color:#5C636B}.n{text-align:right}.note{color:#5C636B;font-size:11.5px}.foot{margin-top:28px;font-size:11px}</style></head>
-<body><h1>Gracefields Chapel · ${esc(s.name)}</h1><p>${esc(fmtLong(s.date))} · ${esc(s.branch)} · ${esc(s.online ?? s.venue)}</p><p>Status: ${esc(s.approval.status)} · version ${s.version}</p>${body}
+<body><h1>${esc(churchName)} · ${esc(s.name)}</h1><p>${esc(fmtLong(s.date))} · ${esc(s.branch)} · ${esc(s.online ?? s.venue)}</p><p>Status: ${esc(s.approval.status)} · version ${s.version}</p>${body}
 <p class="foot">Printed ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p><script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
   return true;
@@ -72,6 +73,7 @@ export function printOrder(s: ServiceOccurrence) {
 export function OrderBuilder({ service, onToast }: { service: ServiceOccurrence; onToast: (m: string) => void }) {
   const { roleId, role } = useAuthRole();
   const { instances, canDraft, updateOrder } = useServices();
+  const church = useChurch();
   const [rows, setRows] = useState<Segment[]>(service.order);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [confirm, setConfirm] = useState<'template' | 'lastWeek' | null>(null);
@@ -253,7 +255,7 @@ export function OrderBuilder({ service, onToast }: { service: ServiceOccurrence;
       )}
 
       <div className="flex flex-wrap gap-2 border-t border-[#EEF1F6] pt-4">
-        <button type="button" onClick={() => printOrder(service) || onToast('Allow pop ups to print')} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]">
+        <button type="button" onClick={() => printOrder(service, church.name) || onToast('Allow pop ups to print')} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]">
           <Printer className="h-4 w-4" />
           Print or PDF
         </button>

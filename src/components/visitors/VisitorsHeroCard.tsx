@@ -1,9 +1,10 @@
 import { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, QrCode, UserPlus } from 'lucide-react';
-import { InfoTooltip } from '../settings/SettingsPrimitives';
+import { InfoTooltip } from '../ui/InfoTooltip';
 import { SampleDataBadge } from '../ui';
 import { VisitorsSubNav } from './VisitorsSubNav';
+import { useTerms } from '../../settings/useProcessRules';
 
 interface VisitorsHeroCardProps {
   title?: string;
@@ -22,6 +23,7 @@ export function VisitorsHeroCard({
   overlapBelow = false,
 }: VisitorsHeroCardProps) {
   const navigate = useNavigate();
+  const { term } = useTerms();
 
   return (
     <section
@@ -32,7 +34,7 @@ export function VisitorsHeroCard({
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{title}</h2>
+            <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{term(title)}</h2>
             <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
             <InfoTooltip text={tooltip} />
           </div>

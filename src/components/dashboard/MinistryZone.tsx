@@ -6,6 +6,9 @@ import {
   TOP_GROUPS,
 } from '../../data/operationsData';
 import { CardHeader, CardSkeleton } from './ZonePrimitives';
+import { useSettings } from '../../context/SettingsContext';
+import { isFeatureOn } from '../../settings/resolver';
+import { isBranchId } from '../../settings/branches';
 
 interface MinistryZoneProps {
   selectedBranchId: string;
@@ -49,6 +52,9 @@ export function MinistryZone({
       ? HOMECELLS_SUMMARY.meetingsHeld
       : Math.max(1, Math.min(totalCells, Math.round(totalCells * 0.82)));
   const cellPct = Math.round((meetingsHeld / Math.max(1, totalCells)) * 100);
+  const { state } = useSettings();
+  // The Homecells card leaves a branch's dashboard when Homecells is off there.
+  const homecellsOn = isFeatureOn(state, 'groups.homecells', isBranchId(selectedBranchId) ? selectedBranchId : 'church');
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -119,7 +125,7 @@ export function MinistryZone({
       )}
 
       {/* Homecells */}
-      {loading ? (
+      {!homecellsOn ? null : loading ? (
         <CardSkeleton className="h-[320px] lg:col-span-3" />
       ) : (
         <section className="gf-dash-card flex flex-col justify-between p-6 lg:col-span-3">
@@ -179,9 +185,9 @@ export function MinistryZone({
 
       {/* Sunday volunteers */}
       {loading ? (
-        <CardSkeleton className="h-[320px] lg:col-span-4" />
+        <CardSkeleton className={`h-[320px] ${homecellsOn ? 'lg:col-span-4' : 'lg:col-span-7'}`} />
       ) : (
-        <section className="gf-dash-card flex flex-col justify-between p-6 lg:col-span-4">
+        <section className={`gf-dash-card flex flex-col justify-between p-6 ${homecellsOn ? 'lg:col-span-4' : 'lg:col-span-7'}`}>
           <div>
             <CardHeader
               title="Sunday volunteers"

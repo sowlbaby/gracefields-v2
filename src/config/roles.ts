@@ -91,8 +91,8 @@ export const ALL_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'reports',
-    label: 'Reports',
-    path: '/reports',
+    label: 'Analytics',
+    path: '/analytics',
     icon: 'BarChart3',
     section: 'core',
     stepNumber: 7,

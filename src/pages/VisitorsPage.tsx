@@ -12,15 +12,18 @@ import {
 import { useVisitors } from '../context/VisitorsContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { ASSIM_BRANCHES } from '../data/assimilationData';
-import { HOW_HEARD_OPTIONS, KUMASI_LOCALITIES, SERVICE_QR_OPTIONS } from '../data/akwaabaData';
+import { SERVICE_QR_OPTIONS } from '../data/akwaabaData';
 import { OUTREACH_TEAM } from '../data/followUpData';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
 import { toTelHref, toWhatsAppHref } from '../components/people/personVisuals';
 import { EmptyState, StatusPill, inputBaseClasses } from '../components/ui';
+import { useSettingValue } from '../settings/useProcessRules';
 
 type VisitorTab = 'all' | 'new_week' | 'regular' | 'unassigned';
 
 export function VisitorsPage() {
+  const localities = useSettingValue<string[]>('lists.localities');
+  const referrals = useSettingValue<string[]>('lists.referral');
   const navigate = useNavigate();
   const { tasks, metaByTaskId, logAttempt } = useVisitors();
   const { role } = useAuthRole();
@@ -248,7 +251,7 @@ export function VisitorsPage() {
             className="gf-input min-h-[38px] py-1.5 text-[12.5px] font-semibold"
           >
             <option value="all">How heard</option>
-            {HOW_HEARD_OPTIONS.map((h) => (
+            {referrals.map((h) => (
               <option key={h} value={h}>
                 {h}
               </option>
@@ -262,7 +265,7 @@ export function VisitorsPage() {
             className="gf-input min-h-[38px] py-1.5 text-[12.5px] font-semibold"
           >
             <option value="all">All localities</option>
-            {KUMASI_LOCALITIES.map((l) => (
+            {localities.map((l) => (
               <option key={l} value={l}>
                 {l}
               </option>

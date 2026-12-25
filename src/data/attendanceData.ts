@@ -3,7 +3,8 @@
 export type CheckInMethod = 'Self check in' | 'Usher desk' | 'Roll call' | 'Headcount' | 'Import';
 export type ServiceStatus = 'Upcoming' | 'Open' | 'Closed';
 export type AttendanceStatus = 'Present' | 'Absent' | 'Excused' | 'Late';
-export type ExcuseReason = 'Travel' | 'Illness' | 'Duty at another service' | 'Other';
+/** Names come from Settings > Attendance > Excuse reasons; past records keep the name they were given. */
+export type ExcuseReason = string;
 
 export const EXCUSE_REASONS: ExcuseReason[] = ['Travel', 'Illness', 'Duty at another service', 'Other'];
 
@@ -397,8 +398,8 @@ export function serviceById(id: string | undefined) {
 export const QR_ROTATE_SECONDS = 60;
 
 /** Which rotation window a moment falls in. Both the QR display and the check in page derive tokens from the clock. */
-export function qrSlot(now = Date.now()) {
-  return Math.floor(now / (QR_ROTATE_SECONDS * 1000));
+export function qrSlot(now = Date.now(), seconds = QR_ROTATE_SECONDS) {
+  return Math.floor(now / (seconds * 1000));
 }
 
 export function qrToken(serviceId: string, slot: number) {
@@ -411,8 +412,8 @@ export function qrToken(serviceId: string, slot: number) {
 }
 
 /** Accepts the current code and the one just before it, so a scan right at rotation still works. */
-export function isQrTokenValid(serviceId: string, token: string, now = Date.now()) {
-  const slot = qrSlot(now);
+export function isQrTokenValid(serviceId: string, token: string, now = Date.now(), seconds = QR_ROTATE_SECONDS) {
+  const slot = qrSlot(now, seconds);
   return token === qrToken(serviceId, slot) || token === qrToken(serviceId, slot - 1);
 }
 
@@ -635,7 +636,7 @@ export function daysAgo(date: string) {
   return Math.round((DEMO_TODAY.getTime() - then.getTime()) / 86_400_000);
 }
 
-export const isWithinCorrectionWindow = (date: string) => daysAgo(date) <= CORRECTION_WINDOW_DAYS;
+export const isWithinCorrectionWindow = (date: string, days = CORRECTION_WINDOW_DAYS) => daysAgo(date) <= days;
 
 export type MarkStatus = Exclude<AttendanceStatus, 'Late'>;
 export const ATTENDANCE_STATUSES: MarkStatus[] = ['Present', 'Absent', 'Excused'];

@@ -1,15 +1,20 @@
-import { createContext, ReactNode, useContext, useState } from 'react';
+import { AssimStageId } from '../data/assimilationData';
+import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
 import {
   FollowUpAttempt,
   FollowUpColumnId,
   FollowUpTask,
   INITIAL_FOLLOW_UP_TASKS,
+  OUTREACH_TEAM,
   canCloseTask,
 } from '../data/followUpData';
 import { pickOutreachAssignee, makeInitials, normalizePhone } from '../data/akwaabaData';
 import { PersonRecord } from '../data/peopleData';
 import { BRANCHES } from '../data/mockData';
 import { usePeople } from './PeopleContext';
+import { useSettings } from './SettingsContext';
+import { getSetting } from '../settings/resolver';
+import { DEMO_NOW, followUpRules, followUpTiming, scopeOfName } from '../settings/processes';
 
 export type HomecellHandOffStatus = 'Pending' | 'Handed off' | 'Accepted' | 'Joined';
 
@@ -43,6 +48,8 @@ export interface VisitorRegistrationInput {
   invitedBy?: string;
   prayerRequest?: string;
   consent: boolean;
+  /** Version of the consent text shown on the form. */
+  consentVersion?: number;
   source?: 'Registration' | 'QR' | 'Paper entry';
   visitDate?: string;
 }
@@ -57,6 +64,17 @@ export interface VisitorRegistrationResult {
   promotedToRegular: boolean;
   queuedOffline: boolean;
   prayerCreated: boolean;
+}
+
+/** A task asked for from outside visitor registration, e.g. "Create follow up tasks" in Analytics. */
+export interface FollowUpTaskRequest {
+  personId: string;
+  name: string;
+  branch: string;
+  locality: string;
+  stage: AssimStageId;
+  reason: string;
+  phone?: string;
 }
 
 interface VisitorsContextValue {
@@ -76,6 +94,8 @@ interface VisitorsContextValue {
   markRegularVisitor: (taskId: string, actor?: string) => void;
   enrolInNmc: (taskId: string, actor?: string) => void;
   getTaskById: (taskId: string) => FollowUpTask | undefined;
+  /** Opens tasks in the shared follow up queue. Anyone who already has an open task is skipped. */
+  createFollowUpTasks: (requests: FollowUpTaskRequest[], actor?: string) => { created: number; skipped: number };
 }
 
 const VisitorsContext = createContext<VisitorsContextValue | null>(null);
@@ -228,7 +248,23 @@ function buildInitialMeta(tasks: FollowUpTask[]): Record<string, VisitorProfileM
 
 export function VisitorsProvider({ children }: { children: ReactNode }) {
   const { people, addPerson, updatePerson, logAudit } = usePeople();
-  const [tasks, setTasks] = useState<FollowUpTask[]>(INITIAL_FOLLOW_UP_TASKS);
+  const { state: settingsState } = useSettings();
+  const [rawTasks, setTasks] = useState<FollowUpTask[]>(INITIAL_FOLLOW_UP_TASKS);
+  const rulesFor = (branch: string) => followUpRules(settingsState, scopeOfName(branch));
+  // Due time, overdue and escalation come from the Settings follow up rules for each task's branch.
+  const tasks = useMemo(
+    () => rawTasks.map((t) => ({ ...t, ...followUpTiming(t, followUpRules(settingsState, scopeOfName(t.branch))) })),
+    [rawTasks, settingsState],
+  );
+
+  /** Settings "Assign new tasks": by locality, in turn, or left for the lead to assign. */
+  const assign = (locality: string, branch: string): { name: string; initials: string } => {
+    const rule = rulesFor(branch).assignment;
+    if (rule === 'Manual') return { name: 'Unassigned', initials: '?' };
+    if (rule === 'In turn') return OUTREACH_TEAM[rawTasks.length % OUTREACH_TEAM.length];
+    return pickOutreachAssignee(locality);
+  };
+  const openedNow = () => new Date(DEMO_NOW).toISOString();
   const [metaByTaskId, setMetaByTaskId] = useState<Record<string, VisitorProfileMeta>>(() =>
     buildInitialMeta(INITIAL_FOLLOW_UP_TASKS),
   );
@@ -264,9 +300,9 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
       const prevMeta = existingTask ? metaByTaskId[existingTask.id] : undefined;
       const prevVisits = prevMeta?.visitCount ?? existingPerson?.visitCount ?? 1;
       const nextVisitCount = prevVisits + 1;
-      const promotedToRegular = nextVisitCount >= 3;
-      const assignedTo = existingTask?.assignedTo ?? pickOutreachAssignee(input.locality).name;
-      const assignedInitials = existingTask?.assignedInitials ?? pickOutreachAssignee(input.locality).initials;
+      const promotedToRegular = nextVisitCount >= Number(getSetting(settingsState, 'pathway.regularVisits').value);
+      const assignedTo = existingTask?.assignedTo ?? assign(input.locality, input.branchName).name;
+      const assignedInitials = existingTask?.assignedInitials ?? assign(input.locality, input.branchName).initials;
 
       if (existingTask) {
         setTasks((prev) =>
@@ -317,7 +353,8 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
           stage: promotedToRegular ? 'regular' : 'first',
           assignedTo,
           assignedInitials,
-          dueLabel: 'Due in 72h',
+          dueLabel: 'New',
+          openedAt: openedNow(),
           isOverdue: false,
           column: 'new',
           escalation: 'assignee',
@@ -395,7 +432,7 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
     }
 
     // === New visitor: create single PersonRecord + FollowUpTask ===
-    const assignee = pickOutreachAssignee(input.locality);
+    const assignee = assign(input.locality, input.branchName);
     const branchObj =
       BRANCHES.find((b) => b.name === input.branchName) ??
       BRANCHES.find((b) => b.id === 'ahodwo') ??
@@ -458,6 +495,7 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
       consentWhatsapp: input.consent,
       consentCall: input.consent,
       consentDate: dateLabel,
+      consentVersion: input.consentVersion,
       optOuts: [],
       createdBy: actor,
       createdDate: dateLabel,
@@ -531,7 +569,8 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
       stage: 'first',
       assignedTo: assignee.name,
       assignedInitials: assignee.initials,
-      dueLabel: 'Due in 72h',
+      dueLabel: 'New',
+      openedAt: openedNow(),
       isOverdue: false,
       column: 'new',
       escalation: 'assignee',
@@ -577,8 +616,8 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
   ) => {
     setTasks((prev) =>
       prev.map((t) => {
-        if (t.id !== taskId || t.attempts.length >= 3) return t;
-        const slot = (t.attempts.length + 1) as 1 | 2 | 3;
+        if (t.id !== taskId || t.attempts.length >= rulesFor(t.branch).attempts) return t;
+        const slot = t.attempts.length + 1;
         const nextAttempts: FollowUpAttempt[] = [
           ...t.attempts,
           { slot, date: dayMonthShort(), ...attempt },
@@ -607,7 +646,7 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
   const closeTask = (taskId: string, actor = 'Outreach Team'): boolean => {
     const task = tasks.find((t) => t.id === taskId);
     if (!task) return false;
-    const rule = canCloseTask(task);
+    const rule = canCloseTask(task, rulesFor(task.branch));
     if (!rule.allowed) return false;
     setTasks((prev) =>
       prev.map((t) =>
@@ -757,6 +796,41 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
 
   const getTaskById = (taskId: string) => tasks.find((t) => t.id === taskId);
 
+  const createFollowUpTasks = (requests: FollowUpTaskRequest[], actor = 'Analytics') => {
+    // SERVER: the duplicate check must run in the follow up service, inside one transaction.
+    const open = new Set(rawTasks.filter((t) => t.column !== 'closed').map((t) => t.personId));
+    const fresh: FollowUpTask[] = [];
+    for (const r of requests) {
+      if (open.has(r.personId)) continue;
+      open.add(r.personId);
+      const assignee = assign(r.locality, r.branch);
+      fresh.push({
+        id: `fu-a-${r.personId}-${rawTasks.length + fresh.length}`,
+        personId: r.personId,
+        name: r.name,
+        initials: r.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase(),
+        phone: r.phone ?? '',
+        branch: r.branch,
+        locality: r.locality,
+        stage: r.stage,
+        assignedTo: assignee.name,
+        assignedInitials: assignee.initials,
+        dueLabel: 'New',
+        openedAt: openedNow(),
+        isOverdue: false,
+        column: 'new',
+        escalation: 'assignee',
+        attempts: [],
+        reason: r.reason,
+      });
+    }
+    if (fresh.length) {
+      setTasks((prev) => [...fresh, ...prev]);
+      logAudit('Created follow up tasks', `${fresh.length} people`, requests[0]?.reason ?? '', actor);
+    }
+    return { created: fresh.length, skipped: requests.length - fresh.length };
+  };
+
   return (
     <VisitorsContext.Provider
       value={{
@@ -776,6 +850,7 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
         markRegularVisitor,
         enrolInNmc,
         getTaskById,
+        createFollowUpTasks,
       }}
     >
       {children}

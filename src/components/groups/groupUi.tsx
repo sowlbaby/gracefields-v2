@@ -1,3 +1,4 @@
+import { useTerms } from '../../settings/useProcessRules';
 import {
   BookOpen,
   Briefcase,
@@ -42,6 +43,10 @@ export const GROUP_TYPE_THEME: Record<GroupType, GroupTypeTheme> = {
   'Bible study': { cover: '#5B84D6', onCover: 'text-white', tint: 'bg-[#E6EEFB]', tintText: 'text-[#2B4C8F]', icon: BookOpen, plural: 'Bible study' },
 };
 
+/** Theme for a type; a type added in Settings uses the neutral one. */
+export const themeOf = (type: GroupType): GroupTypeTheme =>
+  GROUP_TYPE_THEME[type] ?? { cover: '#5B6B8C', onCover: 'text-white', tint: 'bg-[#ECEFF4]', tintText: 'text-[#46546F]', icon: Users, plural: type };
+
 /** Icons a group can pick in the wizard. */
 export const GROUP_ICONS: Record<string, LucideIcon> = {
   home: Home,
@@ -71,8 +76,9 @@ export const GROUP_STATUS_STYLE: Record<GroupStatus, string> = {
 };
 
 export function GroupTypePill({ type, className = '' }: { type: GroupType; className?: string }) {
-  const t = GROUP_TYPE_THEME[type];
-  return <span className={`rounded-full px-2.5 py-[5px] text-[11px] font-bold ${t.tint} ${t.tintText} ${className}`}>{type}</span>;
+  const t = themeOf(type);
+  const { term } = useTerms();
+  return <span className={`rounded-full px-2.5 py-[5px] text-[11px] font-bold ${t.tint} ${t.tintText} ${className}`}>{term(type)}</span>;
 }
 
 export function GroupStatusPill({ status }: { status: GroupStatus }) {
@@ -81,7 +87,7 @@ export function GroupStatusPill({ status }: { status: GroupStatus }) {
 
 /** Cover band in the group type colour with the same soft square pattern as person cards. */
 export function GroupCover({ id, type, accent, className = 'h-20' }: { id: string; type: GroupType; accent?: string; className?: string }) {
-  const t = GROUP_TYPE_THEME[type];
+  const t = themeOf(type);
   return (
     <div className={`relative overflow-hidden ${className}`} style={{ backgroundColor: accent ?? t.cover }} aria-hidden="true">
       {coverSquares(id).map((sq, i) => (
@@ -101,7 +107,7 @@ export function GroupCover({ id, type, accent, className = 'h-20' }: { id: strin
 }
 
 export function GroupIconBadge({ type, icon, accent, size = 56 }: { type: GroupType; icon?: string; accent?: string; size?: number }) {
-  const t = GROUP_TYPE_THEME[type];
+  const t = themeOf(type);
   const Icon = (icon && GROUP_ICONS[icon]) || t.icon;
   return (
     <span

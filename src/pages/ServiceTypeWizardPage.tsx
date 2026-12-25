@@ -28,6 +28,7 @@ import {
   recurrenceLabel,
   toMin,
 } from '../data/servicesData';
+import { useSettingValue } from '../settings/useProcessRules';
 
 type StepId = 'basics' | 'schedule' | 'location' | 'sessions' | 'order' | 'roster' | 'attendance' | 'review';
 const STEPS: StepId[] = ['basics', 'schedule', 'location', 'sessions', 'order', 'roster', 'attendance', 'review'];
@@ -39,7 +40,8 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const NTH = [[1, 'First'], [2, 'Second'], [3, 'Third'], [4, 'Fourth'], [-1, 'Last']] as const;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-const blank = (): ServiceType => ({
+/** A new service type starts with the church check in window from Settings > Attendance. */
+const blank = (checkIn: ServiceType['checkIn']): ServiceType => ({
   id: '',
   name: '',
   category: 'Worship service',
@@ -55,7 +57,7 @@ const blank = (): ServiceType => ({
   methods: ['Self check in'],
   approval: true,
   status: 'Active',
-  checkIn: { before: 30, after: 60 },
+  checkIn,
   countsAbsentee: true,
   order: [
     { name: 'Call to worship', minutes: 10, session: 0 },
@@ -75,7 +77,9 @@ export default function ServiceTypeWizardPage() {
   const { types, saveType } = useServices();
   const editing = id ? types.find((t) => t.id === id) : undefined;
   const isEdit = !!id;
-  const [draft, setDraft] = useState<ServiceType>(() => (editing ? structuredCloneType(editing) : blank()));
+  const checkInBefore = useSettingValue<number>('attendance.checkInBefore');
+  const checkInAfter = useSettingValue<number>('attendance.checkInAfter');
+  const [draft, setDraft] = useState<ServiceType>(() => (editing ? structuredCloneType(editing) : blank({ before: checkInBefore, after: checkInAfter })));
   const [step, setStep] = useState<StepId>('basics');
   const [generate, setGenerate] = useState(!isEdit);
   const [done, setDone] = useState<{ added: number } | null>(null);

@@ -8,7 +8,8 @@ import { FinCard, FinanceHeroCard, HeroPhaseChip, KpiRow, KpiTile, LedgerChip, L
 import { useFinanceLevel } from '../components/finance/useFinanceLevel';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useFinance } from '../context/FinanceContext';
-import { BUDGET_PERIODS, DEPARTMENTS, EXPENSE_CATEGORIES, ExpenseCategory, LEDGERS, LedgerId, budgetKey, budgetTone, fmtGhs, ledgerName, parseGhs } from '../data/financeData';
+import { BUDGET_PERIODS, DEPARTMENTS, ExpenseCategory, LEDGERS, LedgerId, budgetKey, budgetTone, fmtGhs, ledgerName, parseGhs } from '../data/financeData';
+import { useFinanceLists } from '../settings/useProcessRules';
 
 const BAR = { ok: 'bg-[#2B4373]', near: 'bg-[#F0A23B]', over: 'bg-[#E5534B]' } as const;
 
@@ -28,6 +29,7 @@ export function UsedBar({ budget, actual }: { budget: number; actual: number }) 
 
 /** FN20: budget per branch and department by category and period, against posted expenses. */
 export function BudgetsPage() {
+  const { expense } = useFinanceLists();
   const { role } = useAuthRole();
   const { access, view, setView } = useFinanceLevel();
   const { entries, budgets, setBudgets } = useFinance();
@@ -49,12 +51,12 @@ export function BudgetsPage() {
     () => entries.filter((e) => e.type === 'Expense' && e.status === 'Posted' && ledgers.includes(e.ledgerId) && months.some((m) => e.date.startsWith(m)) && deptOk(e.department ?? 'General')),
     [entries, ledgers.join(), months.join(), department], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const rows = EXPENSE_CATEGORIES.map((c) => ({ c, budget: budgetOf(c), actual: spent.filter((e) => e.category === c).reduce((a, e) => a + e.amount, 0) })).filter((r) => r.budget || r.actual);
+  const rows = expense.map((c) => ({ c, budget: budgetOf(c), actual: spent.filter((e) => e.category === c).reduce((a, e) => a + e.amount, 0) })).filter((r) => r.budget || r.actual);
   const totalBudget = rows.reduce((a, r) => a + r.budget, 0);
   const totalActual = rows.reduce((a, r) => a + r.actual, 0);
   const over = rows.filter((r) => r.actual > r.budget);
   const byDept = DEPARTMENTS.map((d) => {
-    const budget = EXPENSE_CATEGORIES.reduce((a, c) => a + budgetOf(c, d), 0);
+    const budget = expense.reduce((a, c) => a + budgetOf(c, d), 0);
     const actual = spent.filter((e) => (e.department ?? 'General') === d).reduce((a, e) => a + e.amount, 0);
     return { d, budget, actual };
   }).filter((r) => r.budget || r.actual);
@@ -64,13 +66,13 @@ export function BudgetsPage() {
   // Each ledger's own treasury sets its budget; one department at a time, as a monthly amount.
   const canEdit = view !== 'church' && access?.recordLedger === view;
   const startEdit = () =>
-    setEditing(Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c, ((budgets[budgetKey(view as LedgerId, department, c, months[0])] ?? 0) / 100).toFixed(2)])));
+    setEditing(Object.fromEntries(expense.map((c) => [c, ((budgets[budgetKey(view as LedgerId, department, c, months[0])] ?? 0) / 100).toFixed(2)])));
   const save = () => {
     if (!editing) return;
     const bad = Object.values(editing).some((v) => v.trim() !== '' && v.trim() !== '0.00' && v.trim() !== '0' && parseGhs(v) === null);
     if (bad) return showToast('Check the amounts: positive numbers, up to 2 decimals');
     const changes: Record<string, number> = {};
-    EXPENSE_CATEGORIES.forEach((c) => months.forEach((m) => (changes[budgetKey(view as LedgerId, department, c, m)] = parseGhs(editing[c]) ?? 0)));
+    expense.forEach((c) => months.forEach((m) => (changes[budgetKey(view as LedgerId, department, c, m)] = parseGhs(editing[c]) ?? 0)));
     setBudgets(changes, role.personaName, `${ledgerName(view as LedgerId)} · ${department} · ${BUDGET_PERIODS.find((p) => p.id === period)!.label}`);
     setEditing(null);
     showToast(`${department} budget saved for ${months.length} month${months.length > 1 ? 's' : ''}`);
@@ -138,7 +140,7 @@ export function BudgetsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(editing ? EXPENSE_CATEGORIES.map((c) => rows.find((r) => r.c === c) ?? { c, budget: 0, actual: 0 }) : rows).map((r) => (
+                  {(editing ? expense.map((c) => rows.find((r) => r.c === c) ?? { c, budget: 0, actual: 0 }) : rows).map((r) => (
                     <tr key={r.c} className="h-14 border-t border-[#EEF1F6]">
                       <td className="px-6 font-semibold text-[#1B2A4E]">{r.c}</td>
                       <td className="px-3 text-right whitespace-nowrap tabular-nums text-[#363F48]">

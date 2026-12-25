@@ -19,13 +19,17 @@ import {
   PastoralCaseRecord,
   TestimonyRecord,
 } from '../data/servicesCareData';
-import { InfoTooltip } from '../components/settings/SettingsPrimitives';
+import { InfoTooltip } from '../components/ui/InfoTooltip';
 import {
   FormField,
   Modal,
   StatusPill,
   inputBaseClasses,
 } from '../components/ui';
+import { useSensitiveViewLog, useSettingValue } from '../settings/useProcessRules';
+import { useMenuScope, useSettings } from '../context/SettingsContext';
+import { can } from '../settings/resolver';
+import { nextMonthDay } from '../settings/modules';
 
 type ViewTab = 'requests' | 'cases' | 'batch' | 'testimonies';
 
@@ -49,6 +53,12 @@ export function PrayerCarePage() {
   );
   const [visFilter, setVisFilter] = useState<'All' | PrayerVisibility>('All');
   const [activeReq, setActiveReq] = useState<PrayerRequestItem | null>(null);
+  const logView = useSensitiveViewLog();
+  // Private requests open only for people with a named grant (Settings > Roles and access). Roles never give it.
+  const { state: settingsState, user } = useSettings();
+  const menuScope = useMenuScope();
+  const seePrivate = can(settingsState, user, 'view', 'prayer.private', menuScope).allowed;
+  const restricted = (r: PrayerRequestItem) => r.visibility === 'Private' && !seePrivate;
   const [activeCase, setActiveCase] = useState<PastoralCaseRecord | null>(null);
   const [note, setNote] = useState('');
   const [caseNote, setCaseNote] = useState('');
@@ -56,7 +66,11 @@ export function PrayerCarePage() {
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] =
     useState<PrayerRequestItem['category']>('Health');
-  const [newVisibility, setNewVisibility] = useState<PrayerVisibility>('Public');
+  const defaultVisibility = useSettingValue<PrayerVisibility>('prayer.defaultVisibility');
+  const specialDay = useSettingValue<string>('prayer.specialDay');
+  const batchDate = nextMonthDay(specialDay, new Date(2026, 11, 24));
+  const batchDay = specialDay.split(' ')[1];
+  const [newVisibility, setNewVisibility] = useState<PrayerVisibility>(defaultVisibility);
   const [newSummary, setNewSummary] = useState('');
   const [assignments, setAssignments] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
@@ -100,6 +114,7 @@ export function PrayerCarePage() {
     setAddOpen(false);
     setNewName('');
     setNewSummary('');
+    setNewVisibility(defaultVisibility);
     setToast('Prayer request logged');
   };
 
@@ -163,7 +178,7 @@ export function PrayerCarePage() {
                 [
                   { id: 'requests', label: 'Requests' },
                   { id: 'cases', label: 'Pastoral cases' },
-                  { id: 'batch', label: 'Tuesday batch' },
+                  { id: 'batch', label: `${batchDay} batch` },
                   { id: 'testimonies', label: 'Testimonies' },
                 ] as { id: ViewTab; label: string }[]
               ).map((t) => (
@@ -241,13 +256,35 @@ export function PrayerCarePage() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {filteredRequests.map((req) => (
+            {filteredRequests.map((req) => restricted(req) ? (
+              <div
+                key={req.id}
+                className="gf-card flex flex-col gap-3 p-6 text-left"
+                aria-label="Private prayer request, restricted"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-[15.5px] font-bold text-[#1B2A4E]">
+                    <Lock className="h-4 w-4 text-[#B42318]" />
+                    Private request
+                  </span>
+                  <StatusPill label="Private" variant="danger" />
+                </div>
+                <p className="text-[13.5px] text-[#5C636B]">
+                  Only people with a private prayer grant can open this. Grants are given in Settings, Roles and access.
+                </p>
+                <div className="flex items-center justify-between pt-2 text-xs text-[#8A919A]">
+                  <span>{req.date}</span>
+                  <StatusPill label={req.status} variant={req.status === 'Open' ? 'warning' : 'active'} />
+                </div>
+              </div>
+            ) : (
               <button
                 key={req.id}
                 type="button"
                 onClick={() => {
                   setActiveReq(req);
                   setNote(req.note ?? '');
+                  if (req.visibility === 'Private') logView('Private prayer request', `${req.category} request from ${req.requester}`);
                 }}
                 className="gf-card gf-card-hover flex flex-col gap-3 p-6 text-left"
               >
@@ -290,6 +327,7 @@ export function PrayerCarePage() {
               onClick={() => {
                 setActiveCase(c);
                 setCaseNote(c.notes);
+                logView('Pastoral case', `${c.type} for ${c.person}`);
               }}
               className="gf-card gf-card-hover flex flex-col justify-between gap-3 p-6 text-left"
             >
@@ -334,9 +372,9 @@ export function PrayerCarePage() {
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h3 className="text-[16px] font-bold text-[#1B2A4E]">
-                Special prayer batch · Tue 29 Dec
+                Special prayer batch{batchDate ? ` · ${batchDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}
               </h3>
-              <InfoTooltip text="Collected on the last Tuesday of every month and assigned to pastors." />
+              <InfoTooltip text={`Collected ${specialDay.startsWith('Every') ? `every ${batchDay}` : `on the ${specialDay.toLowerCase()} of every month`} and assigned to pastors.`} />
             </div>
             <StatusPill label={`${requests.length} queued`} variant="info" />
           </div>

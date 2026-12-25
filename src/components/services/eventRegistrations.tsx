@@ -9,6 +9,7 @@ import { useEventRegs } from '../../context/EventRegContext';
 import { UserRoleId } from '../../types';
 import { ChurchEvent, PayMethod, SVC_TODAY, eventSetup, fmtDay, fmtLong } from '../../data/servicesData';
 import { PayStatus, Registration, balanceOf, holdsPlace, paidOf, payStatus } from '../../data/eventRegData';
+import { useSettingValue } from '../../settings/useProcessRules';
 
 /** Who can record money against registrations. */
 export const PAYMENT_ROLES: UserRoleId[] = ['admin', 'head-admin', 'leadership', 'pastor', 'treasurer', 'church-treasurer', 'hq-finance'];
@@ -378,6 +379,7 @@ export function WaitlistPanel({ e, regs, onToast }: { e: ChurchEvent; regs: Regi
   const x = eventSetup(e);
   const queue = regs.filter((r) => r.status === 'Waitlist').sort((a, b) => (a.waitPos ?? 0) - (b.waitPos ?? 0));
   const promoted = regs.filter((r) => r.promoteDeadline && holdsPlace(r));
+  const waitlistDays = useSettingValue<number>('events.waitlistDays');
   const free = x.reg.capacity - regs.filter(holdsPlace).length;
   return (
     <div className="grid grid-cols-12 gap-6">
@@ -407,7 +409,7 @@ export function WaitlistPanel({ e, regs, onToast }: { e: ChurchEvent; regs: Regi
       </section>
       <section className="col-span-12 rounded-[16px] border border-[#DDE0E6] bg-white p-6 xl:col-span-4" aria-labelledby="pr-title">
         <h3 id="pr-title" className="-mx-6 mb-3 border-b border-[#EEF1F6] px-6 pb-4 text-[15px] font-bold text-[#1B2A4E]">Promoted, waiting to pay</h3>
-        {promoted.length === 0 ? <p className="text-[13px] text-[#5C636B]">When someone is promoted they have 3 days to pay before the place passes on.</p> : (
+        {promoted.length === 0 ? <p className="text-[13px] text-[#5C636B]">{`When someone is promoted they have ${waitlistDays} ${waitlistDays === 1 ? 'day' : 'days'} to pay before the place passes on.`}</p> : (
           <ul className="space-y-2">
             {promoted.map((r) => (
               <li key={r.id} className="rounded-[12px] bg-[#F7F8FB] px-3 py-2 text-[12.5px]">

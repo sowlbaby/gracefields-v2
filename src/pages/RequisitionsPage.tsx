@@ -11,7 +11,6 @@ import {
   Attachment,
   DEMO_TODAY,
   DEPARTMENTS,
-  EXPENSE_CATEGORIES,
   ExpenseCategory,
   Method,
   MomoNetwork,
@@ -29,6 +28,7 @@ import {
   requisitionTotal,
 } from '../data/financeData';
 import { UserRoleId } from '../types';
+import { useFinanceLists } from '../settings/useProcessRules';
 
 const COLUMN_TONE: Record<RequisitionStatus, string> = {
   Draft: 'bg-[#ECEEF2] text-[#5C636B]',
@@ -286,7 +286,7 @@ function RequisitionDrawer({ requisition: r, onClose, onDone, onExpense }: { req
           </div>
           <MethodPicker method={method} onMethod={setMethod} network={network} onNetwork={setNetwork} />
           <div>
-            <label htmlFor="rq-ref" className={labelClass}>{method ? REFERENCE_LABEL[method] : 'Reference'}</label>
+            <label htmlFor="rq-ref" className={labelClass}>{method ? (REFERENCE_LABEL[method] ?? 'Reference') : 'Reference'}</label>
             <input id="rq-ref" value={reference} onChange={(e) => setReference(e.target.value)} className={`${inputClass} tabular-nums`} />
           </div>
           <AttachmentField value={attachment} onChange={setAttachment} />
@@ -310,6 +310,7 @@ function RequisitionDrawer({ requisition: r, onClose, onDone, onExpense }: { req
 }
 
 function RaiseDrawer({ open, onClose, department: home, by, onSaved }: { open: boolean; onClose: () => void; department: string; by: string; onSaved: (m: string) => void }) {
+  const { expense } = useFinanceLists();
   const { createRequisition } = useFinance();
   const [department, setDepartment] = useState(home);
   const [purpose, setPurpose] = useState('');
@@ -367,7 +368,7 @@ function RaiseDrawer({ open, onClose, department: home, by, onSaved }: { open: b
         <div>
           <label htmlFor="rq-cat" className={labelClass}>Expense category</label>
           <select id="rq-cat" value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)} className={inputClass}>
-            {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            {expense.map((c) => <option key={c}>{c}</option>)}
           </select>
         </div>
       </div>

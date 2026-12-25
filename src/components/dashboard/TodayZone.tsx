@@ -11,15 +11,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import { UserRoleId } from '../../types';
-import {
-  ATTENDANCE_SPARKLINE,
-  DATE_RANGE_OPTIONS,
-  DateRangeId,
-  INCOME_SPARKLINE,
-  MEMBER_SPARKLINE,
-  SparkPoint,
-  VISITORS_SPARKLINE,
-} from '../../data/leadershipData';
+import { DATE_RANGE_OPTIONS, DateRangeId, SparkPoint } from '../../data/leadershipData';
+import { useDashboardAnalytics } from '../../analytics/useDashboardAnalytics';
+import { STATE_TEXT } from '../../analytics/rules';
 import { BRANCHES } from '../../data/mockData';
 import { CardSkeleton } from './ZonePrimitives';
 
@@ -49,6 +43,8 @@ interface KpiDef {
   label: string;
   value: string;
   trend: string;
+  /** Whether the change is good news; null when neutral or unchanged. */
+  trendGood: boolean | null;
   icon: typeof Users;
   tileBg: string;
   tileColor: string;
@@ -57,17 +53,12 @@ interface KpiDef {
   path: string;
 }
 
-function formatGhs(amount: number): string {
-  return `GHS ${amount.toLocaleString('en-GH', { maximumFractionDigits: 0 })}`;
-}
-
 export function TodayZone({
   roleId,
   selectedBranchId,
   onBranchChange,
   periodId,
   onPeriodChange,
-  metrics,
   loading,
   lastUpdated,
   onRefresh,
@@ -76,108 +67,37 @@ export function TodayZone({
   const activeBranch =
     BRANCHES.find((b) => b.id === selectedBranchId) ?? BRANCHES[0];
 
-  const netBalance = Math.max(0, metrics.income - metrics.expenses);
-  const kpiCards: KpiDef[] =
-    roleId === 'treasurer'
+  // Every figure comes from the analytics service, so the dashboard and Analytics always agree.
+  const a = useDashboardAnalytics(periodId, selectedBranchId);
+  const card = (id: string, key: string, label: string, style: Omit<KpiDef, 'id' | 'label' | 'value' | 'trend' | 'trendGood' | 'sparkData' | 'path'>): KpiDef => {
+    const r = a.metric(key);
+    const c = r?.compare;
+    const dir = c?.change ? Math.sign(c.change.abs) : 0;
+    return {
+      id,
+      label,
+      value: !r ? '' : r.state === 'ok' ? r.display.replace(/ (people|members|visitors|attendances)$/, '') : STATE_TEXT[r.state],
+      trend: !c ? '' : c.state !== 'ok' || !c.change ? 'No history' : dir === 0 ? 'No change' : c.changeDisplay,
+      trendGood: dir === 0 || !r || r.def.good === 'neutral' ? null : (dir > 0) === (r.def.good === 'up'),
+      sparkData: a.weekly(key).map((p, i) => ({ i, v: p.v })),
+      path: `/analytics/${r?.def.tab ?? 'summary'}${a.search}`,
+      ...style,
+    };
+  };
+  const kpiCards: KpiDef[] = a.loading
+    ? []
+    : roleId === 'treasurer'
       ? [
-          {
-            id: 'income',
-            label: 'Total income',
-            value: formatGhs(metrics.income),
-            trend: '+3.6%',
-            icon: Wallet,
-            tileBg: 'bg-[#1B2A4E]',
-            tileColor: 'text-[#A6CE39]',
-            sparkColor: '#3BA776',
-            sparkData: INCOME_SPARKLINE,
-            path: '/finance',
-          },
-          {
-            id: 'expenses',
-            label: 'Total expenses',
-            value: formatGhs(metrics.expenses),
-            trend: '+1.8%',
-            icon: TrendingDown,
-            tileBg: 'bg-[#F0A23B]/[0.15]',
-            tileColor: 'text-[#945B12]',
-            sparkColor: '#F0A23B',
-            sparkData: ATTENDANCE_SPARKLINE,
-            path: '/finance',
-          },
-          {
-            id: 'net',
-            label: 'Net balance',
-            value: formatGhs(netBalance),
-            trend: '+6.1%',
-            icon: TrendingUp,
-            tileBg: 'bg-[#F1F8E0]',
-            tileColor: 'text-[#3F5D0A]',
-            sparkColor: '#7FA51F',
-            sparkData: MEMBER_SPARKLINE,
-            path: '/finance',
-          },
-          {
-            id: 'reports',
-            label: 'Reports submitted',
-            value: `${metrics.submittedReports}/${metrics.totalBranches}`,
-            trend: `${Math.round((metrics.submittedReports / Math.max(1, metrics.totalBranches)) * 100)}%`,
-            icon: FileSpreadsheet,
-            tileBg: 'bg-[#E8ECF5]',
-            tileColor: 'text-[#1B2A4E]',
-            sparkColor: '#2B4373',
-            sparkData: VISITORS_SPARKLINE,
-            path: '/finance',
-          },
+          card('income', 'finance.income', 'Total income', { icon: Wallet, tileBg: 'bg-[#1B2A4E]', tileColor: 'text-[#A6CE39]', sparkColor: '#3BA776' }),
+          card('expenses', 'finance.expenses', 'Total expenses', { icon: TrendingDown, tileBg: 'bg-[#F0A23B]/[0.15]', tileColor: 'text-[#945B12]', sparkColor: '#F0A23B' }),
+          card('net', 'finance.net', 'Net balance', { icon: TrendingUp, tileBg: 'bg-[#F1F8E0]', tileColor: 'text-[#3F5D0A]', sparkColor: '#7FA51F' }),
+          card('reports', 'finance.reportsSubmitted', 'Reports submitted', { icon: FileSpreadsheet, tileBg: 'bg-[#E8ECF5]', tileColor: 'text-[#1B2A4E]', sparkColor: '#2B4373' }),
         ]
       : [
-          {
-            id: 'members',
-            label: 'Members',
-            value: metrics.members.toLocaleString(),
-            trend: '+4.2%',
-            icon: Users,
-            tileBg: 'bg-[#E8ECF5]',
-            tileColor: 'text-[#1B2A4E]',
-            sparkColor: '#1B2A4E',
-            sparkData: MEMBER_SPARKLINE,
-            path: '/people',
-          },
-          {
-            id: 'attendance',
-            label: 'Avg attendance',
-            value: metrics.attendance.toLocaleString(),
-            trend: '+5.8%',
-            icon: CalendarCheck,
-            tileBg: 'bg-[#F1F8E0]',
-            tileColor: 'text-[#1B2A4E]',
-            sparkColor: '#7FA51F',
-            sparkData: ATTENDANCE_SPARKLINE,
-            path: '/attendance',
-          },
-          {
-            id: 'visitors',
-            label: 'First time visitors',
-            value: metrics.visitors.toLocaleString(),
-            trend: '+8.4%',
-            icon: UserPlus,
-            tileBg: 'bg-[#E8ECF5]',
-            tileColor: 'text-[#2B4373]',
-            sparkColor: '#2B4373',
-            sparkData: VISITORS_SPARKLINE,
-            path: '/visitors',
-          },
-          {
-            id: 'income',
-            label: 'Income this month',
-            value: formatGhs(metrics.income),
-            trend: '+3.6%',
-            icon: Wallet,
-            tileBg: 'bg-[#1B2A4E]',
-            tileColor: 'text-[#A6CE39]',
-            sparkColor: '#3BA776',
-            sparkData: INCOME_SPARKLINE,
-            path: '/finance',
-          },
+          card('members', 'people.members', 'Members', { icon: Users, tileBg: 'bg-[#E8ECF5]', tileColor: 'text-[#1B2A4E]', sparkColor: '#1B2A4E' }),
+          card('attendance', 'attendance.avgSunday', 'Avg Sunday attendance', { icon: CalendarCheck, tileBg: 'bg-[#F1F8E0]', tileColor: 'text-[#1B2A4E]', sparkColor: '#7FA51F' }),
+          card('visitors', 'visitors.firstTime', 'First time visitors', { icon: UserPlus, tileBg: 'bg-[#E8ECF5]', tileColor: 'text-[#2B4373]', sparkColor: '#2B4373' }),
+          card('income', 'finance.income', 'Income', { icon: Wallet, tileBg: 'bg-[#1B2A4E]', tileColor: 'text-[#A6CE39]', sparkColor: '#3BA776' }),
         ];
 
   return (
@@ -279,7 +199,7 @@ export function TodayZone({
 
       {/* 4 separate bordered KPI cards sitting cleanly on #F4F6FA */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        {loading
+        {loading || a.loading
           ? [1, 2, 3, 4].map((idx) => (
               <CardSkeleton key={idx} className="h-[172px]" />
             ))
@@ -308,10 +228,15 @@ export function TodayZone({
                       <Icon className="h-5 w-5" />
                     </span>
 
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#3BA776]/[0.12] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[#1F6B4A]">
-                      <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                      {card.trend}
-                    </span>
+                    {card.trend && (
+                      <span
+                        title="Compared with the previous period"
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${card.trendGood === null ? 'bg-[#ECEEF2] text-[#5C636B]' : card.trendGood ? 'bg-[#3BA776]/[0.12] text-[#1F6B4A]' : 'bg-[#E5534B]/[0.12] text-[#A23B2C]'}`}
+                      >
+                        {card.trend.startsWith('−') ? <TrendingDown className="h-3 w-3" aria-hidden="true" /> : card.trend.startsWith('+') ? <TrendingUp className="h-3 w-3" aria-hidden="true" /> : null}
+                        {card.trend}
+                      </span>
+                    )}
                   </div>
 
                   <div>

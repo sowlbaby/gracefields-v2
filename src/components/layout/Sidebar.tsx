@@ -1,4 +1,4 @@
-import { ComponentType, CSSProperties } from 'react';
+import { ComponentType, CSSProperties, UIEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -23,7 +23,11 @@ import {
   X,
 } from 'lucide-react';
 import { getNavItemsForRole } from '../../config/roles';
+import { useHiddenNav } from '../../context/SettingsContext';
 import { useAuthRole } from '../../context/AuthRoleContext';
+import { endSession } from '../../settings/session';
+import { useChurch, useTerms } from '../../settings/useProcessRules';
+import { LogoBadge } from '../settings/SystemPanels';
 import { NavItemConfig } from '../../types';
 
 const ICON_MAP: Record<NavItemConfig['icon'], ComponentType<{ className?: string }>> = {
@@ -57,7 +61,7 @@ const ONE_WORD_LABELS: Record<string, string> = {
   services: 'Services',
   finance: 'Finance',
   communication: 'SMS',
-  reports: 'Reports',
+  reports: 'Analytics',
   settings: 'Settings',
   'mobile-akwaaba': 'Akwaaba',
   'mobile-outreach': 'Outreach',
@@ -77,9 +81,30 @@ export function Sidebar({
   const { roleId, sidebarOpen, setSidebarOpen } = useAuthRole();
   const location = useLocation();
   const navigate = useNavigate();
+  const church = useChurch();
+  const { term } = useTerms();
+  const [firstWord, ...restWords] = church.name.split(' ');
 
   // Every module the role can reach is listed; the nav scrolls on short screens.
-  const navItems = getNavItemsForRole(roleId);
+  // Items whose feature is off for this person's branch leave the menu (their data is kept).
+  const hiddenNav = useHiddenNav();
+  const navItems = getNavItemsForRole(roleId).filter((item) => !hiddenNav.has(item.id));
+
+  // Fade the bottom of the icon list only while more items sit below, so the last icon is never half hidden.
+  const [moreBelow, setMoreBelow] = useState(false);
+  const navRef = useRef<HTMLElement | null>(null);
+  const measure = useCallback((el: HTMLElement | null) => {
+    if (el) setMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+  }, []);
+  useEffect(() => {
+    const el = navRef.current;
+    // Keep the current page's icon in view when the list is taller than the screen.
+    el?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    measure(el);
+    const onResize = () => measure(navRef.current);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [measure, collapsed, navItems.length, location.pathname]);
 
   const renderNavItem = (item: NavItemConfig, index: number, isCollapsed: boolean) => {
     const Icon = ICON_MAP[item.icon];
@@ -88,7 +113,7 @@ export function Sidebar({
         ? location.pathname === '/'
         : location.pathname === item.path ||
           location.pathname.startsWith(`${item.path}/`);
-    const label = ONE_WORD_LABELS[item.id] ?? item.label.split(' ')[0];
+    const label = term(ONE_WORD_LABELS[item.id] ?? item.label.split(' ')[0]);
 
     return (
       <li key={item.id} className="gf-nav-item" style={{ '--i': index } as CSSProperties}>
@@ -148,23 +173,24 @@ export function Sidebar({
             setSidebarOpen(false);
             navigate('/');
           }}
-          title={isCollapsed ? 'Gracefields Chapel CMS' : undefined}
-          aria-label="Gracefields Chapel CMS"
+          title={isCollapsed ? `${church.name} CMS` : undefined}
+          aria-label={`${church.name} CMS`}
           className="rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39]"
         >
           {isCollapsed ? (
-            <span className="gf-logo-shine flex h-10 w-10 items-center justify-center rounded-[13px] bg-[#A6CE39] text-[13px] font-extrabold tracking-tight text-[#1B2A4E]">
-              GF
-            </span>
+            <LogoBadge size={40} className="gf-logo-shine" />
           ) : (
-            <>
-              <span className="block text-[19px] font-bold leading-tight tracking-tight text-white">
-                Gracefields
+            <span className="flex items-center gap-3">
+              {church.logo && <LogoBadge size={40} />}
+              <span className="min-w-0">
+                <span className="block truncate text-[19px] font-bold leading-tight tracking-tight text-white">
+                  {firstWord}
+                </span>
+                <span className="block truncate text-[12px] font-medium text-white/60">
+                  {[...restWords, 'CMS'].join(' ')}
+                </span>
               </span>
-              <span className="block text-[12px] font-medium text-white/60">
-                Chapel CMS
-              </span>
-            </>
+            </span>
           )}
         </button>
         {!isCollapsed && (
@@ -181,10 +207,14 @@ export function Sidebar({
 
       {/* Navigation (one-word labels) */}
       <nav
+        ref={(el) => {
+          if (!isCollapsed || collapsed) navRef.current = el;
+        }}
+        onScroll={(e: UIEvent<HTMLElement>) => measure(e.currentTarget)}
         aria-label="Main navigation"
-        className={`gf-nav-scroll gf-no-scrollbar min-h-0 flex-1 overflow-y-auto ${isCollapsed ? 'pl-0' : 'pl-4'}`}
+        className={`gf-no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain ${moreBelow ? 'gf-nav-scroll' : ''} ${isCollapsed ? 'pl-0' : 'pl-4'}`}
       >
-        <ul className="space-y-1 pt-6 pb-8">
+        <ul className={isCollapsed ? 'space-y-0.5 pt-4 pb-4' : 'space-y-1 pt-6 pb-8'}>
           {navItems.map((item, index) => renderNavItem(item, index, isCollapsed))}
         </ul>
       </nav>
@@ -195,6 +225,7 @@ export function Sidebar({
           type="button"
           onClick={() => {
             setSidebarOpen(false);
+            endSession();
             navigate('/login');
           }}
           title={isCollapsed ? 'Sign out' : undefined}

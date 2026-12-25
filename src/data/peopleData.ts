@@ -29,16 +29,8 @@ export type PersonCategory =
   | 'Other contact';
 
 export type AgeBand = 'Child' | 'Teen' | 'Youth' | 'Young adult' | 'Adult' | 'Senior';
-export type PersonTitle =
-  | 'Rev.'
-  | 'Pastor'
-  | 'Elder'
-  | 'Deacon'
-  | 'Deaconess'
-  | 'Mr'
-  | 'Mrs'
-  | 'Ms'
-  | 'Dr';
+/** Titles come from Settings > Words and lists; older records keep the title they were saved with. */
+export type PersonTitle = string;
 export type BaptismStatus = 'Baptised' | 'Not baptised' | 'Unknown';
 export type RecordSource =
   | 'Registration'
@@ -180,6 +172,8 @@ export interface PersonRecord {
   memorialDate?: string;
   /** Separate nightly activity status */
   status: ActivityStatus;
+  /** Set when a pastor deactivates someone by hand; the activity rule then leaves their status alone. */
+  manualStatus?: boolean;
   phone: string;
   whatsapp: string;
   whatsappSameAsPhone: boolean;
@@ -199,7 +193,8 @@ export interface PersonRecord {
   lastAttended: string;
   lastAttendedSort: number;
   birthdayMonth: string;
-  maritalStatus: 'Single' | 'Married' | 'Widowed' | 'Divorced' | 'Unspecified';
+  /** From Settings > Words and lists. */
+  maritalStatus: string;
   weddingAnniversary?: string;
   employmentStatus?: string;
   occupation?: string;
@@ -221,6 +216,8 @@ export interface PersonRecord {
   consentWhatsapp: boolean;
   consentCall: boolean;
   consentDate: string;
+  /** Consent text version agreed to (Settings > Privacy and data). Missing on records made before versions. */
+  consentVersion?: number;
   optOuts: string[];
   /** System & Audit */
   createdBy: string;
@@ -2406,7 +2403,8 @@ export const PERSON_TITLES: PersonTitle[] = [
 
 export type TransferStatus = 'Requested' | 'Approved' | 'Rejected' | 'Completed';
 export type TransferReason = 'Relocation' | 'Work' | 'School' | 'Marriage' | 'Other';
-export type ExemptionReason = 'Travelling' | 'Ill' | 'Studying abroad' | 'Other';
+/** A Settings list (Activity status page); the defaults are Travelling, Ill, Studying abroad and Other. */
+export type ExemptionReason = string;
 
 export interface BranchTransferRecord {
   id: string;

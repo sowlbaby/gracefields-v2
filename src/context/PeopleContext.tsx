@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useState } from 'react';
+import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
 import {
   AuditEntry,
   BranchTransferRecord,
@@ -14,6 +14,8 @@ import {
   SavedPeopleView,
   TransferReason,
 } from '../data/peopleData';
+import { useSettings } from './SettingsContext';
+import { activityRule, activityStatusOf } from '../settings/processes';
 
 const SAVED_VIEWS_KEY = 'gf_people_saved_views_v1';
 
@@ -84,7 +86,13 @@ interface PeopleContextValue {
 const PeopleContext = createContext<PeopleContextValue | null>(null);
 
 export function PeopleProvider({ children }: { children: ReactNode }) {
-  const [people, setPeople] = useState<PersonRecord[]>(INITIAL_PEOPLE);
+  const [rawPeople, setPeople] = useState<PersonRecord[]>(INITIAL_PEOPLE);
+  const { state: settingsState } = useSettings();
+  // Members' Active, At risk and Inactive status comes from Settings > Activity status.
+  const people = useMemo(() => {
+    const rule = activityRule(settingsState);
+    return rawPeople.map((p) => (p.membershipStatus === 'Member' && !p.manualStatus ? { ...p, status: activityStatusOf(p, rule) } : p));
+  }, [rawPeople, settingsState]);
   const [mergedRedirects, setMergedRedirects] = useState<Record<string, string>>({});
   const [households, setHouseholds] = useState<HouseholdRecord[]>(INITIAL_HOUSEHOLDS);
   const [transfers, setTransfers] = useState<BranchTransferRecord[]>(INITIAL_TRANSFERS);
@@ -199,6 +207,7 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
         return {
           ...p,
           status: 'Inactive',
+          manualStatus: true,
           lastUpdatedBy: actor,
           lastUpdatedDate: nowStamp(),
           activityHistory: [

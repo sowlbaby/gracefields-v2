@@ -7,13 +7,15 @@ import { CardHeader } from '../components/dashboard/ZonePrimitives';
 import { MemberMark, useAttendanceOps } from '../context/AttendanceOpsContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import {
-  ABSENCE_THRESHOLD,
-  EXCUSE_REASONS,
   GroupMeeting,
   ROLL_CALL_GROUPS,
   RollCallGroup,
   RollMark,
 } from '../data/attendanceData';
+import { useSettings } from '../context/SettingsContext';
+import { getSetting } from '../settings/resolver';
+import { scopeOfName } from '../settings/processes';
+import { useSettingValue } from '../settings/useProcessRules';
 
 const MARKS: { mark: RollMark; active: string }[] = [
   { mark: 'Present', active: 'bg-[#A6CE39] text-[#1B2A4E] border-[#A6CE39]' },
@@ -42,7 +44,10 @@ function RollCallSheet({ group, meeting, toolbar }: { group: RollCallGroup; meet
   const { role } = useAuthRole();
   const { rollCalls, saveRollCall } = useAttendanceOps();
   const online = useOnline();
+  const excuseReasons = useSettingValue<string[]>('attendance.excuseReasons', group.branch);
   const saved = rollCalls[meeting.id];
+  const { state: settingsState } = useSettings();
+  const groupLimit = Number(getSetting(settingsState, 'attendance.absentSmallGroup', scopeOfName(group.branch)).value);
 
   const [marks, setMarks] = useState<Record<string, MemberMark>>(() => saved?.marks ?? {});
   const [editing, setEditing] = useState(!saved);
@@ -177,7 +182,7 @@ function RollCallSheet({ group, meeting, toolbar }: { group: RollCallGroup; meet
                 Follow up created for {group.leader}
               </p>
               <p className="mt-1 text-[12.5px] text-[#5C636B]">
-                {saved.followUps.join(', ')} missed {ABSENCE_THRESHOLD['Small group']} meetings in a row.
+                {saved.followUps.join(', ')} missed {groupLimit} meetings in a row.
               </p>
               <button
                 type="button"
@@ -244,7 +249,7 @@ function RollCallSheet({ group, meeting, toolbar }: { group: RollCallGroup; meet
                   </div>
                   {current?.mark === 'Excused' && (openReason === m.id || !current.reason) && (
                     <div className="gf-feed-in mt-2.5 flex flex-wrap gap-2 sm:pl-[52px]">
-                      {EXCUSE_REASONS.map((r) => (
+                      {excuseReasons.map((r) => (
                         <button
                           key={r}
                           type="button"
@@ -338,6 +343,8 @@ export function RollCallPage() {
   const group = ROLL_CALL_GROUPS.find((g) => g.id === groupId) ?? ROLL_CALL_GROUPS[0];
   const [meetingId, setMeetingId] = useState(() => (group.meetings.find((m) => m.isToday) ?? group.meetings[0]).id);
   const meeting = group.meetings.find((m) => m.id === meetingId) ?? group.meetings[0];
+  const { state: settingsState } = useSettings();
+  const groupLimit = Number(getSetting(settingsState, 'attendance.absentSmallGroup', scopeOfName(group.branch)).value);
 
   const selectClass =
     'h-11 min-w-0 flex-1 rounded-[14px] border-0 bg-[#F2F4F8] pr-9 pl-4 text-[13.5px] font-semibold text-[#1B2A4E] outline-none focus:ring-2 focus:ring-[#A6CE39] sm:max-w-[280px]';
@@ -347,7 +354,7 @@ export function RollCallPage() {
       <AttendanceHeroCard
         title="Roll call"
         subtitle={`${group.name} · ${meeting.date} ${meeting.time} · Leader ${group.leader}`}
-        tooltip={`Members missing ${ABSENCE_THRESHOLD['Small group']} meetings in a row get a follow up task for the leader.`}
+        tooltip={`Members missing ${groupLimit} meetings in a row get a follow up task for the leader.`}
         overlapBelow
       />
       <RollCallSheet
