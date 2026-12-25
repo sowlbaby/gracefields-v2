@@ -1,16 +1,16 @@
+import { useComms } from '../../comms/store';
+import { birthdaySenders } from '../../comms/automations';
 import { useMemo, useState } from 'react';
 import {
   Cake,
   CalendarCheck,
   CalendarClock,
   CalendarPlus,
-  Check,
   ChevronRight,
   Clock,
   Heart,
   HeartHandshake,
   MapPin,
-  Send,
   Sparkles,
   UserPlus,
   Users,
@@ -74,7 +74,8 @@ export function ThisWeekZone({
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [calDay, setCalDay] = useState<number>(DECEMBER_TODAY);
   const [celTab, setCelTab] = useState<CelebrationTabId>('birthdays');
-  const [sentIds, setSentIds] = useState<string[]>([]);
+  const { store } = useComms();
+  const greetingNote = birthdaySenders(store.automations).includes('Gracefields CMS') ? 'Greeting 7:00 AM' : birthdaySenders(store.automations).length ? 'Greeting by Mnotify' : 'Greetings off';
 
   const filteredUpcoming = useMemo(() => {
     const byTabAndBranch = UPCOMING_ITEMS.filter((item) => {
@@ -104,11 +105,6 @@ export function ThisWeekZone({
     }).slice(0, 5);
   }, [selectedBranchId]);
 
-  const handleSendWish = (id: string, name: string) => {
-    if (sentIds.includes(id)) return;
-    setSentIds((prev) => [...prev, id]);
-    onActionToast(`SMS wish sent to ${name}`);
-  };
 
   return (
     <div className="space-y-6">
@@ -442,7 +438,6 @@ export function ThisWeekZone({
                 ) : (
                   <ul className="divide-y divide-[#D6DCE8]">
                     {filteredCelebrations.map((person) => {
-                      const sent = sentIds.includes(person.id);
                       return (
                         <li
                           key={person.id}
@@ -483,28 +478,12 @@ export function ThisWeekZone({
                             </div>
                           </div>
 
-                          <button
-                            type="button"
-                            disabled={sent}
-                            onClick={() => handleSendWish(person.id, person.name)}
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
-                              sent
-                                ? 'bg-[#3BA776]/14 text-[#1F6B4A]'
-                                : 'bg-[#A6CE39] text-[#1B2A4E] hover:bg-[#96BC2F]'
-                            }`}
-                          >
-                            {sent ? (
-                              <>
-                                <Check className="h-3 w-3" strokeWidth={3} />
-                                Sent
-                              </>
-                            ) : (
-                              <>
-                                <Send className="h-3 w-3" />
-                                Wish
-                              </>
-                            )}
-                          </button>
+                          {/* Greetings send automatically at 7:00 AM, so nobody gets two. */}
+                          {person.isToday && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F1F8E0] px-2.5 py-1.5 text-[11px] font-bold text-[#3F5D0A]">
+                              {greetingNote}
+                            </span>
+                          )}
                         </li>
                       );
                     })}

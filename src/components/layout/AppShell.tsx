@@ -102,7 +102,7 @@ export function AppShell() {
   const pad = collapsed ? 'lg:pl-[116px]' : 'lg:pl-[268px]';
 
   // Settings fills the screen and scrolls inside its own area (it renders its own top bar, which scrolls away).
-  if (pathname.startsWith('/settings') || pathname.startsWith('/analytics')) {
+  if (pathname.startsWith('/settings') || pathname.startsWith('/analytics') || pathname.startsWith('/communication')) {
     return (
       <div className="h-[100dvh] overflow-hidden bg-[#F4F6FA] text-[#363F48]">
         <SessionGuard />

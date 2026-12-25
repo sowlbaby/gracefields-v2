@@ -240,7 +240,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'JB',
     branchScope: 'All 9 locations',
     defaultPath: '/finance/reports',
-    navIds: ['leadership-dashboard', 'people', 'attendance', 'groups', 'services', 'finance', 'reports', 'settings'],
+    navIds: ['leadership-dashboard', 'people', 'attendance', 'groups', 'services', 'finance', 'reports', 'settings', 'communication'],
     quickAction: {
       label: 'Check weekly reports',
       helper: 'Forward or return',
@@ -257,7 +257,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'RT',
     branchScope: 'Ahodwo (Main) · Media',
     defaultPath: '/finance/requisitions',
-    navIds: ['finance', 'groups', 'services'],
+    navIds: ['finance', 'groups', 'services', 'communication'],
     quickAction: {
       label: 'Raise requisition',
       helper: 'Media department',
@@ -274,7 +274,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'JQ',
     branchScope: 'All 9 locations · read only',
     defaultPath: '/finance/monthly',
-    navIds: ['finance'],
+    navIds: ['finance', 'communication'],
     quickAction: {
       label: 'Monthly report',
       helper: 'Consolidated, read only',
@@ -291,7 +291,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'KA',
     branchScope: 'HQ Central + all branches',
     defaultPath: '/finance',
-    navIds: ['finance', 'reports', 'people', 'settings'],
+    navIds: ['finance', 'reports', 'people', 'settings', 'communication'],
     quickAction: {
       label: 'Record HQ income',
       helper: 'HQ Central ledger',
@@ -308,7 +308,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'AN',
     branchScope: 'HQ Central',
     defaultPath: '/finance',
-    navIds: ['finance', 'reports'],
+    navIds: ['finance', 'reports', 'communication'],
     quickAction: {
       label: 'Record HQ income',
       helper: 'HQ Central ledger',
@@ -325,7 +325,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'KO',
     branchScope: 'Ahodwo (Main)',
     defaultPath: '/finance',
-    navIds: ['finance', 'reports', 'people', 'settings'],
+    navIds: ['finance', 'reports', 'people', 'settings', 'communication'],
     quickAction: {
       label: 'Record income',
       helper: 'Cash, MoMo, POS or Bank',
@@ -342,7 +342,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'EA',
     branchScope: 'Ahodwo (Main)',
     defaultPath: '/finance/collections',
-    navIds: ['finance'],
+    navIds: ['finance', 'communication'],
     quickAction: {
       label: 'Open collection sheet',
       helper: 'Count and sign',
@@ -411,7 +411,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'KA',
     branchScope: 'Ahodwo (Main)',
     defaultPath: '/mobile/member',
-    navIds: ['mobile-member', 'prayer', 'services', 'groups'],
+    navIds: ['mobile-member', 'prayer', 'services', 'groups', 'communication'],
     quickAction: {
       label: 'Open Member Home',
       helper: 'Check in & view giving',

@@ -578,6 +578,10 @@ export function ReportView({ ctx, id, search }: { ctx: Ctx; id: string; search: 
             <Presentation className="h-4 w-4 text-[#7FA51F]" aria-hidden="true" />
             Meeting mode
           </Link>
+          <Link to={`/communication/reports/send?report=${doc.def.id}&period=${ctx.filters.period}&branch=${ctx.filters.branch}`} className={btnGhost} data-send-by-email>
+            <Send className="h-4 w-4 text-[#2B4373]" aria-hidden="true" />
+            Send by email
+          </Link>
           <ExportButtons pdf={pdf} excel={excel} />
         </div>
       </div>

@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { readComms, useComms } from '../../comms/store';
+import { confirmRead, hasConfirmed, isCurrent, keyOf, sortForFeed, visibleTo } from '../../comms/announcements';
+import { getDirectory } from '../../comms/directory';
+import { USER_BY_ID } from '../../settings/people';
 import {
   CalendarCheck,
   CheckCircle2,
@@ -168,6 +172,7 @@ export function MemberHomePage() {
                 </span>
                 <Pencil className="h-5 w-5 text-[#2B4373]" />
               </button>
+              <MemberNews />
             </>
           )}
 
@@ -335,5 +340,48 @@ export function MemberHomePage() {
         </nav>
       </div>
     </MobilePreviewFrame>
+  );
+}
+
+/** Current announcements for Kofi, the sample member. Expired ones drop off. */
+function MemberNews() {
+  const { store, write } = useComms();
+  const dir = getDirectory();
+  const kofi = USER_BY_ID['u-agyemang'];
+  const me = keyOf(kofi, dir);
+  const now = new Date().toISOString();
+  const list = sortForFeed(visibleTo(store.announcements, kofi, dir).filter((a) => isCurrent(a, now))).slice(0, 4);
+  if (!list.length) return null;
+  return (
+    <div className="gf-card space-y-3 p-5" data-member-news>
+      <h3 className="text-[16px] font-bold text-[#1B2A4E]">Announcements</h3>
+      <ul className="divide-y divide-[#E3E7EE]">
+        {list.map((a) => (
+          <li key={a.id} className="py-3">
+            {(a.pinned || a.important) && <p className="text-[11px] font-bold text-[#8A5A00]">{a.urgent ? 'Urgent' : a.important ? 'Important' : 'Pinned'}</p>}
+            <p className="text-[14px] font-bold text-[#1B2A4E]">{a.title}</p>
+            <p className="mt-0.5 text-[13px] text-[#363F48]">{a.body}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {a.link && <span className="inline-flex h-11 items-center rounded-full bg-[#1B2A4E] px-4 text-[12.5px] font-bold text-white">{a.link.label}</span>}
+              {a.confirm &&
+                (hasConfirmed(a, me) ? (
+                  <span className="inline-flex h-11 items-center text-[12.5px] font-semibold text-[#3E5A0E]">Confirmed</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const s = readComms();
+                      write({ ...s, announcements: s.announcements.map((x) => (x.id === a.id ? confirmRead(x, me, new Date().toISOString()) : x)) });
+                    }}
+                    className="inline-flex h-11 items-center rounded-full border border-[#D3D8E0] px-4 text-[12.5px] font-bold text-[#1B2A4E]"
+                  >
+                    I have read this
+                  </button>
+                ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -3,7 +3,7 @@
  * Keys are never stored here: only the last four characters, as the server would return them.
  */
 
-export type IntegrationId = 'mnotify' | 'zoom' | 'payments' | 'accounting';
+export type IntegrationId = 'mnotify' | 'email' | 'zoom' | 'payments' | 'accounting';
 
 export interface Integration {
   id: IntegrationId;
@@ -76,6 +76,7 @@ export interface SystemState {
 export const SEED_SYSTEM: SystemState = {
   integrations: [
     { id: 'mnotify', name: 'Mnotify', purpose: 'Sends every SMS: welcome notes, reminders and bulk messages.', release: 'now', connected: true, keyHint: '7Q2C', lastSync: '2026-12-24T08:00:00Z' },
+    { id: 'email', name: 'Email service', purpose: 'Sends emails, secure report links and unsubscribe handling.', release: 'now', connected: true, keyHint: 'M4ZP', lastSync: '2026-12-24T08:00:00Z' },
     { id: 'zoom', name: 'Zoom', purpose: 'Meeting links for online services and classes.', release: 'now', connected: true, keyHint: 'A91F', lastSync: '2026-12-23T19:30:00Z' },
     { id: 'payments', name: 'Payment gateway', purpose: 'Online giving and event fees by card and mobile money.', release: 'later', connected: false },
     { id: 'accounting', name: 'Accounting export', purpose: 'Monthly ledgers for the auditors’ accounting package.', release: 'later', connected: false },

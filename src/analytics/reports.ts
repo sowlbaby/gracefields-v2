@@ -21,6 +21,12 @@ import * as E8 from './explore8';
 import { clock } from './serviceLog';
 import { FEWER_THAN_5, suppressParts } from './rules';
 import { ReportCategory } from './reportCategories';
+import { INITIAL_PEOPLE } from '../data/peopleData';
+import { INITIAL_TRANSFERS, LEDGERS } from '../data/financeData';
+import { accessOf, isLive } from '../settings/access';
+import { parseLongDate } from './generate';
+import { BIBLE_CLASSES, BibleClass, classTeacher, profileGaps, sampleWedding } from './generateExtras';
+import { countGuard } from './rules';
 
 export { REPORT_CATEGORIES } from './reportCategories';
 export type { ReportCategory } from './reportCategories';
@@ -41,6 +47,8 @@ export interface ReportDef {
   tab: TabId;
   /** January MVP reports are built; the rest are listed so leaders can see what is coming. */
   built: boolean;
+  /** More than the tab: giving needs the grant, entry detail needs Treasury or church-wide access. */
+  need?: 'individual-giving' | 'finance-entries' | 'church-wide';
   confidentiality: Confidentiality;
   /** Period the report opens with when the filters were left at their default. */
   period: 'last-week' | 'last-month' | 'last-12-weeks' | 'this-quarter' | 'this-year';
@@ -76,28 +84,34 @@ export const REPORTS: ReportDef[] = [
   r('reconciliation', 'Reconciliation status', 'Are all accounts reconciled, and have remittances been sent and confirmed?', 'Church Treasurer', 'Monthly', 'finance', 'finance', true, 'last-month', 'Restricted'),
   r('event-performance', 'Programme and event performance', 'How did each programme or event do?', 'Events coordinator', 'Per event', 'services', 'services', true, 'this-year'),
   r('care-summary', 'Pastoral follow up summary (counts only)', 'How much care was asked for and given?', 'Resident Pastor', 'Monthly', 'care', 'care', true, 'last-month'),
-  // Additional
-  r('birthdays', 'Birthdays and anniversaries', 'Whose birthday or anniversary is coming up?', 'Church Secretary', 'Weekly', 'people', 'people', false),
-  r('transfers', 'Transfers between branches', 'Who moved between branches?', 'Church Secretary', 'Monthly', 'people', 'people', false),
-  r('new-members', 'New members', 'Who became a member this month?', 'Church Secretary', 'Monthly', 'people', 'people', false),
-  r('not-in-group', 'Members not in a group', 'Which members are not in any group?', 'Groups coordinator', 'Monthly', 'people', 'people', false),
-  r('bible-study', 'Bible study by class and teacher', 'Who comes to each Bible study class?', 'Bible study coordinator', 'Weekly', 'attendance', 'attendance', false),
-  r('missing-attendance', 'Missing attendance records', 'Which services have no attendance recorded?', 'Attendance team', 'Weekly', 'data-quality', 'attendance', false),
-  r('visitor-sources', 'Visitor source and invitation', 'How do visitors hear about us?', 'Outreach team', 'Monthly', 'visitors', 'visitors', false),
-  r('stalled', 'Stalled people on the pathway', 'Who has stopped moving along the pathway?', 'Assimilation coordinator', 'Weekly', 'visitors', 'visitors', false),
-  r('inactive-groups', 'Inactive groups', 'Which groups have stopped meeting?', 'Groups coordinator', 'Monthly', 'groups', 'groups', false),
-  r('vacancies', 'Leadership appointments and vacancies', 'Which groups are missing a leader?', 'Groups coordinator', 'Monthly', 'groups', 'groups', false),
-  r('tithe-summary', 'Tithe summary (Treasury only)', 'How much was given in tithes?', 'Church Treasurer', 'Monthly', 'finance', 'finance', false, 'last-month', 'Restricted'),
-  r('missing-receipts', 'Missing receipts and reversals', 'Which entries need a receipt or were reversed?', 'Branch treasurer', 'Weekly', 'finance', 'finance', false, 'last-week', 'Restricted'),
-  r('remittances', 'Remittances and transfers', 'Have all remittances been sent and confirmed?', 'Church Treasurer', 'Monthly', 'finance', 'finance', false, 'last-month', 'Restricted'),
-  r('data-quality', 'Data quality', 'Where do our records need fixing?', 'Head of Administration', 'Monthly', 'data-quality', 'summary', false, 'last-month'),
-  r('users-access', 'Users and access', 'Who can see what?', 'Head of Administration', 'Monthly', 'data-quality', 'summary', false, 'last-month'),
+  // Further reports
+  r('birthdays', 'Birthdays and anniversaries', 'Whose birthday or anniversary is coming up?', 'Church Secretary', 'Weekly', 'people', 'people', true),
+  r('transfers', 'Transfers between branches', 'Who moved between branches?', 'Church Secretary', 'Monthly', 'people', 'people', true),
+  r('new-members', 'New members', 'Who became a member this month?', 'Church Secretary', 'Monthly', 'people', 'people', true),
+  r('not-in-group', 'Members not in a group', 'Which members are not in any group?', 'Groups coordinator', 'Monthly', 'people', 'people', true),
+  r('bible-study', 'Bible study by class and teacher', 'Who comes to each Bible study class?', 'Bible study coordinator', 'Weekly', 'attendance', 'attendance', true),
+  r('missing-attendance', 'Missing attendance records', 'Which services have no attendance recorded?', 'Attendance team', 'Weekly', 'data-quality', 'attendance', true),
+  r('visitor-sources', 'Visitor source and invitation', 'How do visitors hear about us?', 'Outreach team', 'Monthly', 'visitors', 'visitors', true),
+  r('stalled', 'Stalled people on the pathway', 'Who has stopped moving along the pathway?', 'Assimilation coordinator', 'Weekly', 'visitors', 'visitors', true),
+  r('inactive-groups', 'Inactive groups', 'Which groups have stopped meeting?', 'Groups coordinator', 'Monthly', 'groups', 'groups', true),
+  r('vacancies', 'Leadership appointments and vacancies', 'Which groups are missing a leader?', 'Groups coordinator', 'Monthly', 'groups', 'groups', true),
+  r('tithe-summary', 'Tithe summary (Treasury only)', 'How much was given in tithes?', 'Church Treasurer', 'Monthly', 'finance', 'finance', true, 'last-month', 'Restricted'),
+  r('missing-receipts', 'Missing receipts and reversals', 'Which entries need a receipt or were reversed?', 'Branch treasurer', 'Weekly', 'finance', 'finance', true, 'last-week', 'Restricted'),
+  r('remittances', 'Remittances and transfers', 'Have all remittances been sent and confirmed?', 'Church Treasurer', 'Monthly', 'finance', 'finance', true, 'last-month', 'Restricted'),
+  r('data-quality', 'Data quality', 'Where do our records need fixing?', 'Head of Administration', 'Monthly', 'data-quality', 'summary', true, 'last-month'),
+  r('users-access', 'Users and access', 'Who can see what?', 'Head of Administration', 'Monthly', 'data-quality', 'summary', true, 'last-month'),
 ];
+
+const NEEDS: Record<string, ReportDef['need']> = { 'tithe-summary': 'individual-giving', 'missing-receipts': 'finance-entries', remittances: 'finance-entries', 'users-access': 'church-wide' };
+for (const d of REPORTS) if (NEEDS[d.id]) d.need = NEEDS[d.id];
 
 export const REPORT_MAP: Record<string, ReportDef> = Object.fromEntries(REPORTS.map((d) => [d.id, d]));
 
+const meetsNeed = (d: ReportDef, v: Ctx['viewer']) =>
+  !d.need || (d.need === 'individual-giving' ? v.individualGiving : d.need === 'church-wide' ? v.churchWide : v.churchWide || v.individualGiving);
+
 /** Reports a viewer may open. Built or not, a report outside the viewer's access is not listed. */
-export const reportsFor = (ctx: Pick<Ctx, 'viewer'>) => REPORTS.filter((d) => ctx.viewer.tabs[d.tab]);
+export const reportsFor = (ctx: Pick<Ctx, 'viewer'>) => REPORTS.filter((d) => ctx.viewer.tabs[d.tab] && meetsNeed(d, ctx.viewer));
 
 /* ---------------- document ---------------- */
 
@@ -769,6 +783,455 @@ function careSummaryReport(b: Base): Built {
   };
 }
 
+/* ---------------- further reports ---------------- */
+
+const col = (label: string, kind: ColKind = 'text'): Col => ({ label, kind });
+const ledgerName = (id: string) => LEDGERS.find((l) => l.id === id)?.name ?? id;
+/** A person's name for a report: null where the viewer may not open that branch's records, and never a child's. */
+function personName(b: Base, i: number, br: BranchId | undefined, date: string): string | null {
+  if (!br || !b.named.has(br)) return null;
+  const p = b.ctx.idx.ds.people[i];
+  return ageOn(p.dob, date) < 13 ? 'Child (name not shown)' : p.name;
+}
+/** "in the last 12 weeks", or "from 1 Nov to 30 Nov 2026" when the period is dates. */
+const during = (p: Period) => (/\d/.test(p.label) ? `from ${p.label}` : `in the ${p.label.toLowerCase()}`);
+const NAMES_NOTE = 'Names are shown only for branches whose people records you may open.';
+
+const WEDDINGS = new Map(INITIAL_PEOPLE.filter((r) => r.weddingAnniversary).map((r) => [r.id, parseLongDate(r.weddingAnniversary!)]));
+
+function birthdaysReport(b: Base): Built {
+  const { ctx, branches, m } = b;
+  const today = ctx.idx.ds.today;
+  const end = addDays(today, 27);
+  const figures = ['people.members', 'people.active', 'people.completeProfiles', 'people.netGrowth'].map(m);
+  // The next time a day of the year comes round, from today.
+  const next = (date: string) => {
+    const md = date.slice(5) === '02-29' ? '02-28' : date.slice(5);
+    const y = Number(today.slice(0, 4));
+    return `${y}-${md}` >= today ? `${y}-${md}` : `${y + 1}-${md}`;
+  };
+  type Occasion = { date: string; kind: 'Birthday' | 'Wedding anniversary' | 'Membership anniversary'; years: number; i: number; br: BranchId };
+  const all: Occasion[] = [];
+  let noDob = 0;
+  for (const p of membersOn(ctx, today, branches)) {
+    const br = branchOn(ctx, p.i, today)!;
+    const age = ageOn(p.dob, today);
+    if (profileGaps(p).includes('Date of birth')) noDob++;
+    else all.push({ date: next(p.dob), kind: 'Birthday', years: Number(next(p.dob).slice(0, 4)) - Number(p.dob.slice(0, 4)), i: p.i, br });
+    const wed = (p.recordId && WEDDINGS.get(p.recordId)) || (p.recordId ? null : sampleWedding(p, age));
+    if (wed) all.push({ date: next(wed), kind: 'Wedding anniversary', years: Number(next(wed).slice(0, 4)) - Number(wed.slice(0, 4)), i: p.i, br });
+    const since = p.member[0]?.from;
+    if (since && since < addDays(today, -300)) {
+      const years = Number(next(since).slice(0, 4)) - Number(since.slice(0, 4));
+      if (years >= 1) all.push({ date: next(since), kind: 'Membership anniversary', years, i: p.i, br });
+    }
+  }
+  const coming = all.filter((o) => o.date <= end).sort((a, c) => a.date.localeCompare(c.date) || a.kind.localeCompare(c.kind));
+  const n = (kind: Occasion['kind'], br?: BranchId) => coming.filter((o) => o.kind === kind && (!br || o.br === br)).length;
+  const byBranch: Cell[][] = branches.map((br) => [scopeName(br), n('Birthday', br), n('Wedding anniversary', br), n('Membership anniversary', br)]);
+  const weeks = [0, 1, 2, 3].map((k) => ({ from: addDays(today, 7 * k), to: addDays(today, 7 * k + 6) }));
+  const tables: ReportTable[] = [{ id: 'by-branch', title: 'Coming up in the next 4 weeks, by branch', cols: [col('Branch'), col('Birthdays', 'count'), col('Wedding anniversaries', 'count'), col('Membership anniversaries', 'count')], rows: byBranch, total: ['Total', sumCol(byBranch, 1), sumCol(byBranch, 2), sumCol(byBranch, 3)] }];
+  const listed = coming.map((o) => ({ o, name: personName(b, o.i, o.br, today) })).filter((x) => x.name);
+  if (listed.length) tables.push({ id: 'coming', title: 'Birthdays and anniversaries', cols: [col('Date', 'date'), col('Occasion'), col('Name'), col('Branch'), col('Years', 'count')], rows: listed.map(({ o, name }) => [o.date, o.kind, name, scopeName(o.br), o.kind === 'Birthday' && ageOn(ctx.idx.ds.people[o.i].dob, today) < 13 ? null : o.years]), total: [`${fmtCount(listed.length)} occasions`, null, null, null, null], note: listed.length < coming.length ? NAMES_NOTE : undefined });
+  return {
+    figures,
+    charts: [{ id: 'weeks', kind: 'bar', title: 'Birthdays and anniversaries each week', unit: 'Occasions', summary: weeks.map((w) => `${fmtDay(w.from)}: ${coming.filter((o) => o.date >= w.from && o.date <= w.to).length}`).join('; '), items: weeks.map((w) => ({ key: w.from, label: `Week of ${fmtDay(w.from)}`, value: coming.filter((o) => o.date >= w.from && o.date <= w.to).length })) }],
+    tables,
+    findings: [],
+    notes: [
+      ...definitionNotes(figures),
+      `Looks ahead 4 weeks, ${fmtDay(today)} to ${fmtDay(end)}, whatever period is chosen.`,
+      'Wedding dates come from People records. In this sample, married members without one are given a fixed sample date.',
+      noDob ? `${fmtCount(noDob)} members have no date of birth on record, so their birthdays cannot be listed.` : 'Every member in view has a date of birth on record.',
+      'Children’s names are not listed; the children’s register keeps them.',
+    ],
+    extra: [`${fmtCount(n('Birthday'))} birthdays, ${fmtCount(n('Wedding anniversary'))} wedding anniversaries and ${fmtCount(n('Membership anniversary'))} membership anniversaries in the next 4 weeks.`],
+  };
+}
+
+function transfersReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['people.members', 'people.netGrowth', 'people.active', 'people.retention'].map(m);
+  const set = new Set(branches);
+  const evs = ctx.idx.ds.events.filter((e) => (e.kind === 'transfer-in' || e.kind === 'transfer-out') && e.date >= period.from && e.date <= period.to);
+  const outs = evs.filter((e) => e.kind === 'transfer-out');
+  const ins = evs.filter((e) => e.kind === 'transfer-in');
+  const moves = outs.map((o) => ({ person: o.person, date: o.date, from: o.branchId, to: ins.find((x) => x.person === o.person && x.date === o.date)?.branchId })).filter((x) => set.has(x.from) || (x.to && set.has(x.to)));
+  const byBranch: Cell[][] = branches.map((br) => {
+    const inn = moves.filter((x) => x.to === br).length;
+    const out = moves.filter((x) => x.from === br).length;
+    return [scopeName(br), inn, out, inn - out];
+  });
+  const tables: ReportTable[] = [{ id: 'by-branch', title: 'Moves in and out, by branch', cols: [col('Branch'), col('Moved in', 'count'), col('Moved out', 'count'), col('Net', 'count')], rows: byBranch, total: ['Total', sumCol(byBranch, 1), sumCol(byBranch, 2), sumCol(byBranch, 3)] }];
+  const listed = moves.map((x) => ({ x, name: personName(b, x.person, set.has(x.to as BranchId) && b.named.has(x.to as BranchId) ? x.to : x.from, x.date) })).filter((r) => r.name);
+  if (listed.length) tables.push({ id: 'moves', title: 'Every move', cols: [col('Date', 'date'), col('Name'), col('From'), col('To')], rows: listed.map(({ x, name }) => [x.date, name, scopeName(x.from), x.to ? scopeName(x.to) : 'Not recorded']).sort((a, c) => String(a[0]).localeCompare(String(c[0]))), total: [`${fmtCount(listed.length)} moves`, null, null, null], note: listed.length < moves.length ? NAMES_NOTE : undefined });
+  const top = [...byBranch].sort((a, c) => (c[3] as number) - (a[3] as number));
+  return {
+    figures,
+    charts: [{ id: 'net', kind: 'bar', title: 'Net moves by branch', unit: 'People', summary: byBranch.map((r) => `${r[0]}: ${r[3]}`).join('; '), items: byBranch.map((r) => ({ key: String(r[0]), label: String(r[0]), value: r[3] as number })) }],
+    tables,
+    findings: findingsFrom(ctx, b.insights, ['people']),
+    notes: [...definitionNotes(figures), 'A move between two branches counts out of one and into the other. Across the whole church they cancel, so they do not change the church’s membership.', 'People who moved away from the church are counted as relocated in the membership growth report, not here.'],
+    extra: [moves.length ? `${fmtCount(moves.length)} members moved between branches ${during(period)}${top[0] && (top[0][3] as number) > 0 ? `; ${top[0][0]} gained the most (${top[0][3]} net)` : ''}.` : `No member moved between branches ${during(period)}.`],
+  };
+}
+
+function newMembersReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['people.members', 'people.netGrowth', 'people.retention', 'visitors.funnel'].map(m);
+  const set = new Set(branches);
+  const evs = ctx.idx.ds.events.filter((e) => (e.kind === 'joined' || e.kind === 'returned') && set.has(e.branchId) && e.date >= period.from && e.date <= period.to);
+  const route = (e: (typeof evs)[number]) => (e.kind === 'returned' ? 'Returned' : ctx.idx.ds.people[e.person].visitor !== undefined ? 'Through the visitor pathway' : 'Joined directly');
+  const byBranch: Cell[][] = branches.map((br) => {
+    const here = evs.filter((e) => e.branchId === br);
+    return [scopeName(br), here.filter((e) => route(e) === 'Through the visitor pathway').length, here.filter((e) => route(e) === 'Joined directly').length, here.filter((e) => route(e) === 'Returned').length, here.length];
+  });
+  const tables: ReportTable[] = [{ id: 'by-branch', title: 'New members by branch and route', cols: [col('Branch'), col('Through the pathway', 'count'), col('Joined directly', 'count'), col('Returned', 'count'), col('Total', 'count')], rows: byBranch, total: ['Total', ...[1, 2, 3, 4].map((k) => sumCol(byBranch, k))] }];
+  const listed = evs.map((e) => ({ e, name: personName(b, e.person, e.branchId, e.date) })).filter((x) => x.name);
+  if (listed.length) tables.push({ id: 'list', title: 'New members', cols: [col('Name'), col('Branch'), col('Member from', 'date'), col('Route')], rows: listed.map(({ e, name }) => [name, scopeName(e.branchId), e.date, route(e)]).sort((a, c) => String(a[2]).localeCompare(String(c[2]))), total: [`${fmtCount(listed.length)} new members`, null, null, null], note: listed.length < evs.length ? NAMES_NOTE : undefined });
+  const pathway = sumCol(byBranch, 1);
+  return {
+    figures,
+    charts: [{ id: 'routes', kind: 'bar', title: 'How new members came', unit: 'People', summary: `Pathway ${pathway}; directly ${sumCol(byBranch, 2)}; returned ${sumCol(byBranch, 3)}`, items: [{ key: 'pathway', label: 'Through the visitor pathway', value: pathway }, { key: 'direct', label: 'Joined directly', value: sumCol(byBranch, 2) }, { key: 'returned', label: 'Returned', value: sumCol(byBranch, 3) }] }],
+    tables,
+    findings: findingsFrom(ctx, b.insights, ['people', 'visitors']),
+    notes: [...definitionNotes(figures), 'Through the visitor pathway: first came as a visitor and passed out. Returned: a former member who came back.', 'Moves between branches are in the transfers report, not here.'],
+    extra: [`${fmtCount(evs.length)} people became members ${during(period)}${evs.length ? `, ${fmtPct(pathway / evs.length)} of them through the visitor pathway` : ''}.`],
+  };
+}
+
+function notInGroupReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['people.notInGroup', 'groups.membersInGroup', 'groups.coverage', 'people.members'].map(m);
+  const out = Y.notInGroupPeople(ctx, period, branches);
+  const members = membersOn(ctx, period.to, branches);
+  const status = activityOn(ctx.idx, period.to, ctx.settings.activity);
+  const byBranch: Cell[][] = branches.map((br) => {
+    const all = members.filter((p) => branchOn(ctx, p.i, period.to) === br).length;
+    const none = out.filter((p) => branchOn(ctx, p.i, period.to) === br).length;
+    return [scopeName(br), all, none, ratio(none, all)];
+  });
+  const statuses = ['Active', 'At risk', 'Inactive', 'Exempt'];
+  const byStatus: Cell[][] = statuses.map((s) => [s, out.filter((p) => status.get(p.i) === s).length]);
+  const tables: ReportTable[] = [
+    { id: 'by-branch', title: 'Members not in any group, by branch', cols: [col('Branch'), col('Members', 'count'), col('Not in a group', 'count'), col('Share', 'pct')], rows: byBranch, total: ['Total', sumCol(byBranch, 1), sumCol(byBranch, 2), ratio(sumCol(byBranch, 2), sumCol(byBranch, 1))] },
+    { id: 'by-status', title: 'By activity status', cols: [col('Status'), col('Not in a group', 'count')], rows: byStatus, total: ['Total', sumCol(byStatus, 1)] },
+  ];
+  const listed = out.map((p) => ({ p, br: branchOn(ctx, p.i, period.to)!, name: personName(b, p.i, branchOn(ctx, p.i, period.to), period.to) })).filter((x) => x.name);
+  if (listed.length) tables.push({ id: 'list', title: 'Members to invite into a group', cols: [col('Name'), col('Branch'), col('Status'), col('Locality'), col('Member since', 'date')], rows: listed.map(({ p, br, name }) => [name, scopeName(br), status.get(p.i) ?? '', p.locality, p.member.at(-1)?.from ?? null]).sort((a, c) => String(a[1]).localeCompare(String(c[1])) || String(a[0]).localeCompare(String(c[0]))), total: [`${fmtCount(listed.length)} members`, null, null, null, null], note: listed.length < out.length ? NAMES_NOTE : undefined });
+  return {
+    figures,
+    charts: [{ id: 'share', kind: 'bar', title: 'Share of members not in a group', unit: 'Percent', summary: byBranch.map((r) => `${r[0]}: ${r[3] === null ? 'none' : fmtPct(r[3] as number)}`).join('; '), items: byBranch.map((r) => ({ key: String(r[0]), label: String(r[0]), value: Math.round(((r[3] as number) ?? 0) * 100), display: r[3] === null ? '·' : fmtPct(r[3] as number) })) }],
+    tables,
+    findings: findingsFrom(ctx, b.insights, ['people', 'groups']),
+    notes: [...definitionNotes(figures), 'A group is a homecell, department or prayer group. Group lists are as they are today.', 'Homecell leaders can use the locality column to invite people near them.'],
+  };
+}
+
+function bibleStudyReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['attendance.uniquePeople', 'attendance.overlap', 'attendance.servicesRecorded', 'attendance.total'].map(m);
+  const sessions = sessionsIn(ctx.idx, branches, period.from, period.to, 'bible-study');
+  const named = sessions.filter((s) => s.recorded && s.mode === 'individual');
+  const classOf = (i: number, date: string): BibleClass => {
+    const p = ctx.idx.ds.people[i];
+    if (!p.member.length || p.member[0].from > addDays(date, -365)) return 'New believers';
+    const age = ageOn(p.dob, date);
+    return age < 25 ? 'Youth' : age < 35 ? 'Young adults' : 'Adults';
+  };
+  const rows: Cell[][] = [];
+  const everyone = new Set<number>();
+  let attendances = 0;
+  for (const br of branches) {
+    const here = named.filter((s) => s.branchId === br);
+    if (!here.length) continue;
+    const leaders = [...new Set(ctx.idx.ds.groups.filter((g) => g.branchId === br).flatMap((g) => g.leaders))].sort((a, c) => a - c);
+    for (const cls of BIBLE_CLASSES) {
+      const seen = new Set<number>();
+      let n = 0;
+      for (const s of here) for (const i of Array.from(s.present)) if (classOf(i, s.date) === cls) { n++; seen.add(i); everyone.add(i); }
+      attendances += n;
+      const t = classTeacher(leaders, cls);
+      rows.push([scopeName(br), cls, t === null ? 'Not assigned' : b.named.has(br) ? ctx.idx.ds.people[t].name : 'Name not shown', here.length, n, here.length ? n / here.length : null, seen.size]);
+    }
+  }
+  const bySession: Cell[][] = sessions.sort((a, c) => a.date.localeCompare(c.date) || a.branchId.localeCompare(c.branchId)).map((s) => [s.date, scopeName(s.branchId), s.recorded ? (s.mode === 'headcount' ? 'Headcount' : 'By name') : 'Not recorded', s.recorded ? attendanceOf(ctx, s) : null]);
+  const head = sessions.filter((s) => s.recorded && s.mode === 'headcount').length;
+  const byClass = BIBLE_CLASSES.map((c) => ({ key: c, label: c, value: rows.filter((r) => r[1] === c).reduce((n, r) => n + (r[4] as number), 0) }));
+  return {
+    figures,
+    charts: [{ id: 'classes', kind: 'bar', title: 'Attendances by class', unit: 'Attendances', summary: byClass.map((c) => `${c.label}: ${c.value}`).join('; '), items: byClass }],
+    tables: [
+      { id: 'classes', title: 'Bible study by class and teacher', cols: [col('Branch'), col('Class'), col('Teacher'), col('Sessions', 'count'), col('Attendances', 'count'), col('Average per session', 'count'), col('Different people', 'count')], rows, total: ['Total', null, null, named.length, attendances, named.length ? attendances / named.length : null, everyone.size] },
+      { id: 'sessions', title: 'Every Bible study', cols: [col('Date', 'date'), col('Branch'), col('How recorded'), col('Attendance', 'count')], rows: bySession, total: [`${fmtCount(bySession.length)} sessions`, null, null, sumCol(bySession, 3)] },
+    ],
+    findings: findingsFrom(ctx, b.insights, ['attendance'], ['data']),
+    notes: [
+      ...definitionNotes(figures),
+      'Classes: New believers (members for under a year, and visitors), then Youth (under 25), Young adults (25 to 34) and Adults (35 and over).',
+      'In this sample each class is taught by one of the branch’s group leaders. Real class lists and teachers come from the Bible study register.',
+      head ? `${fmtCount(head)} sessions were counted by headcount, so they cannot be split by class; they are in the session list only.` : 'Every recorded session was taken by name.',
+      'Key figures cover every service in the period, not only Bible study.',
+    ],
+    extra: [`${fmtCount(everyone.size)} different people came to Bible study across ${fmtCount(named.length)} sessions recorded by name.`],
+  };
+}
+
+function missingAttendanceReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['attendance.servicesRecorded', 'attendance.checkInRate', 'attendance.methodMix', 'attendance.total'].map(m);
+  const missing = Z.unrecordedServices(ctx, period, branches);
+  const all = sessionsIn(ctx.idx, branches, period.from, period.to);
+  const byBranch: Cell[][] = branches.map((br) => {
+    const held = all.filter((s) => s.branchId === br).length;
+    const rec = all.filter((s) => s.branchId === br && s.recorded).length;
+    return [scopeName(br), held, rec, held - rec, ratio(rec, held)];
+  });
+  return {
+    figures,
+    charts: [{ id: 'missing', kind: 'bar', title: 'Services without attendance, by branch', unit: 'Services', summary: byBranch.map((r) => `${r[0]}: ${r[3]}`).join('; '), items: byBranch.map((r) => ({ key: String(r[0]), label: String(r[0]), value: r[3] as number })) }],
+    tables: [
+      { id: 'by-branch', title: 'Services held and recorded', cols: [col('Branch'), col('Services held', 'count'), col('Recorded', 'count'), col('Not recorded', 'count'), col('Recorded share', 'pct')], rows: byBranch, total: ['Total', sumCol(byBranch, 1), sumCol(byBranch, 2), sumCol(byBranch, 3), ratio(sumCol(byBranch, 2), sumCol(byBranch, 1))] },
+      { id: 'missing', title: 'Services to record', cols: [col('Date', 'date'), col('Branch'), col('Service'), col('Owner')], rows: missing.map((s) => [s.date, scopeName(s.branchId), SERVICE_NAME[s.type] ?? s.type, 'Attendance team']), total: [`${fmtCount(missing.length)} services`, null, null, null] },
+    ],
+    findings: findingsFrom(ctx, b.insights, ['attendance', 'quality'], ['data']),
+    notes: [...definitionNotes(figures), 'A service with nothing recorded is a gap: it is left out of averages, never counted as zero.', 'Record late attendance on the Attendance page; the figures update as soon as it is saved.'],
+    extra: [missing.length ? `${fmtCount(missing.length)} services ${during(period)} have no attendance recorded.` : `Every service ${during(period)} has attendance recorded.`],
+  };
+}
+
+function visitorSourcesReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['visitors.firstTime', 'visitors.bySource', 'visitors.secondVisit', 'visitors.contacted72h'].map(m);
+  const parts = X.sourceParts(ctx, period, branches);
+  const total = parts.reduce((n, x) => n + x.value, 0);
+  const list = X.visitorsIn(ctx, period, branches);
+  const invited = list.filter((v) => v.invitedBy);
+  const inviters = new Map<string, number>();
+  for (const v of invited) if (b.visitorsNamed.has(v.branchId)) inviters.set(v.invitedBy!, (inviters.get(v.invitedBy!) ?? 0) + 1);
+  const byBranch: Cell[][] = branches.map((br) => {
+    const here = list.filter((v) => v.branchId === br);
+    const top = X.sourceParts(ctx, period, [br])[0];
+    return [scopeName(br), here.length, here.filter((v) => v.invitedBy).length, top ? top.label : '·'];
+  });
+  const tables: ReportTable[] = [
+    { id: 'sources', title: 'How visitors heard about us', cols: [col('Source'), col('Visitors', 'count'), col('Share', 'pct'), col('Came back within 6 weeks', 'pct')], rows: parts.map((x) => [x.label, x.value, ratio(x.value, total), x.rate?.state === 'ok' ? x.rate.value : null]), total: ['Total', total, total ? 1 : null, null], note: 'Came back is shown once 20 or more visitors from a source have had 6 weeks to return.' },
+    { id: 'by-branch', title: 'By branch', cols: [col('Branch'), col('Visitors', 'count'), col('Invited by someone', 'count'), col('Largest source')], rows: byBranch, total: ['Total', sumCol(byBranch, 1), sumCol(byBranch, 2), null] },
+  ];
+  if (inviters.size) tables.push({ id: 'inviters', title: 'Who invited visitors', cols: [col('Invited by'), col('Visitors', 'count')], rows: [...inviters].sort((a, c) => c[1] - a[1]).slice(0, 15).map(([k, v]) => [k, v]), total: [`${fmtCount(inviters.size)} people invited visitors`, [...inviters.values()].reduce((n, v) => n + v, 0)], note: 'The 15 who invited most. Thank them; this is not a ranking of commitment.' });
+  return {
+    figures,
+    charts: [{ id: 'sources', kind: 'bar', title: 'Visitors by source', unit: 'Visitors', summary: parts.map((x) => `${x.label}: ${x.value}`).join('; '), items: parts.map((x) => ({ key: x.key, label: x.label, value: x.value })) }],
+    tables,
+    findings: findingsFrom(ctx, b.insights, ['visitors']),
+    notes: [...definitionNotes(figures), 'A visitor’s source is what they wrote on the Akwaaba card. Coming back is linked with the source, not caused by it.'],
+    extra: [total ? `${parts[0].label} brought the most visitors (${fmtCount(parts[0].value)} of ${fmtCount(total)}); ${fmtCount(invited.length)} were invited by someone.` : `No first time visitors ${during(period)}.`],
+  };
+}
+
+function stalledReport(b: Base): Built {
+  const { ctx, branches, m } = b;
+  const figures = ['visitors.funnel', 'visitors.stageDays', 'visitors.followUpOutcomes', 'visitors.withOwner'].map(m);
+  const list = X.stalledPeople(ctx, branches);
+  const stageName = (id: X.PathStage) => X.PATH_STAGES.find((x) => x.id === id)?.label ?? id;
+  const stages = [...new Set(list.map((s) => stageName(s.stage)))];
+  const byStage: Cell[][] = stages.map((st) => {
+    const here = list.filter((s) => stageName(s.stage) === st);
+    return [st, here.length, here[0]?.limit ?? null, here.length ? here.reduce((n, s) => n + s.days, 0) / here.length : null, here.filter((s) => !s.owner).length];
+  });
+  const tables: ReportTable[] = [{ id: 'by-stage', title: 'Stalled people by stage', cols: [col('Stage'), col('People', 'count'), col('Limit in days', 'days'), col('Average days at the stage', 'days'), col('No owner', 'count')], rows: byStage, total: ['Total', sumCol(byStage, 1), null, null, sumCol(byStage, 4)] }];
+  const listed = list.filter((s) => b.visitorsNamed.has(s.branchId));
+  if (listed.length) tables.push({ id: 'list', title: 'People to follow up', cols: [col('Name'), col('Branch'), col('Stage'), col('At the stage since', 'date'), col('Days', 'days'), col('Owner')], rows: listed.sort((a, c) => c.days - a.days).map((s) => [ctx.idx.ds.people[s.person].name, scopeName(s.branchId), stageName(s.stage), s.since, s.days, s.owner ?? 'Nobody yet']), total: [`${fmtCount(listed.length)} people`, null, null, null, null, null], note: listed.length < list.length ? 'Names are shown only for branches whose visitor records you may open.' : undefined });
+  return {
+    figures,
+    charts: [{ id: 'stages', kind: 'bar', title: 'Stalled people by stage', unit: 'People', summary: byStage.map((r) => `${r[0]}: ${r[1]}`).join('; '), items: byStage.map((r) => ({ key: String(r[0]), label: String(r[0]), value: r[1] as number })) }],
+    tables,
+    findings: findingsFrom(ctx, b.insights, ['visitors'], ['bottleneck', 'cohort', 'follow-up']),
+    notes: [...definitionNotes(figures), 'Stalled: past the time limit for their stage in Settings, and still coming or a member. People who stopped coming are followed up as absentees instead.', 'As it is today, whatever period is chosen.'],
+    extra: [list.length ? `${fmtCount(list.length)} people have been at one pathway stage longer than the limit in Settings.` : 'Nobody is past the time limit at any pathway stage.'],
+  };
+}
+
+function inactiveGroupsReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['groups.inactive', 'groups.attendance', 'groups.membersInGroup', 'groups.coverage'].map(m);
+  const quiet = Y.quietGroups(ctx, period, branches);
+  const all = Y.groupsIn(ctx, branches);
+  const byBranch: Cell[][] = branches.map((br) => {
+    const n = all.filter((g) => g.branchId === br).length;
+    const q = quiet.filter((s) => s.group.branchId === br).length;
+    return [scopeName(br), n, q, ratio(q, n)];
+  });
+  return {
+    figures,
+    charts: [{ id: 'quiet', kind: 'bar', title: 'Groups that have stopped meeting', unit: 'Groups', summary: byBranch.map((r) => `${r[0]}: ${r[2]}`).join('; '), items: byBranch.map((r) => ({ key: String(r[0]), label: String(r[0]), value: r[2] as number })) }],
+    tables: [
+      { id: 'by-branch', title: 'Groups by branch', cols: [col('Branch'), col('Groups', 'count'), col('Not meeting', 'count'), col('Share', 'pct')], rows: byBranch, total: ['Total', sumCol(byBranch, 1), sumCol(byBranch, 2), ratio(sumCol(byBranch, 2), sumCol(byBranch, 1))] },
+      { id: 'groups', title: 'Groups with no meeting in 4 weeks', cols: [col('Group'), col('Kind'), col('Branch'), col('Members', 'count'), col('Leaders', 'count'), col('Last meeting', 'date')], rows: quiet.map((s) => [s.group.name, s.group.kind, scopeName(s.group.branchId), s.group.members.length, s.group.leaders.length, s.lastMeeting]), total: [`${fmtCount(quiet.length)} groups`, null, null, quiet.reduce((n, s) => n + s.group.members.length, 0), null, null] },
+    ],
+    findings: findingsFrom(ctx, b.insights, ['groups'], ['quiet-groups']),
+    notes: [...definitionNotes(figures), `Not meeting: no meeting recorded in the 28 days to ${fmtDay(period.to)}.`, 'A group with no leader is in the vacancies report.'],
+    extra: [`${fmtCount(quiet.length)} of ${fmtCount(all.length)} groups have not met in 4 weeks, with ${fmtCount(quiet.reduce((n, s) => n + s.group.members.length, 0))} members between them.`],
+  };
+}
+
+function vacanciesReport(b: Base): Built {
+  const { ctx, branches, m } = b;
+  const figures = ['groups.vacancies', 'groups.perLeader', 'groups.serving', 'groups.overload'].map(m);
+  const all = Y.groupsIn(ctx, branches);
+  const vac = Y.vacancyRows(ctx, branches);
+  const byBranch: Cell[][] = branches.map((br) => {
+    const here = all.filter((g) => g.branchId === br);
+    const req = here.reduce((n, g) => n + Y.REQUIRED_POSITIONS[g.kind].length, 0);
+    const filled = here.reduce((n, g) => n + Math.min(g.leaders.length, Y.REQUIRED_POSITIONS[g.kind].length), 0);
+    return [scopeName(br), here.length, req, filled, req - filled];
+  });
+  return {
+    figures,
+    charts: [{ id: 'vacant', kind: 'bar', title: 'Vacant leader positions by branch', unit: 'Positions', summary: byBranch.map((r) => `${r[0]}: ${r[4]}`).join('; '), items: byBranch.map((r) => ({ key: String(r[0]), label: String(r[0]), value: r[4] as number })) }],
+    tables: [
+      { id: 'by-branch', title: 'Leader positions by branch', cols: [col('Branch'), col('Groups', 'count'), col('Positions needed', 'count'), col('Filled', 'count'), col('Vacant', 'count')], rows: byBranch, total: ['Total', ...[1, 2, 3, 4].map((k) => sumCol(byBranch, k))] },
+      { id: 'vacancies', title: 'Groups missing a leader', cols: [col('Group'), col('Kind'), col('Branch'), col('Leaders now', 'count'), col('Missing')], rows: vac.map((r) => [r.group.name, r.group.kind, scopeName(r.group.branchId), r.group.leaders.length, r.missing.join(', ')]), total: [`${fmtCount(vac.length)} groups`, null, null, null, `${fmtCount(vac.reduce((n, r) => n + r.missing.length, 0))} positions`] },
+    ],
+    findings: findingsFrom(ctx, b.insights, ['groups'], ['overload', 'quiet-groups']),
+    notes: [...definitionNotes(figures), 'Positions needed: homecells need a leader and an assistant, departments a head and an assistant, prayer groups a leader. Set in Settings.', 'Appointments are recorded on each group’s page; this report reads the group lists as they are today.'],
+    extra: [`${fmtCount(vac.reduce((n, r) => n + r.missing.length, 0))} leader positions are vacant across ${fmtCount(vac.length)} groups.`],
+  };
+}
+
+function titheSummaryReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['finance.income', 'finance.givers', 'finance.topShare', 'finance.byCategory'].map(m);
+  const ledgers = Z.ledgersFor(ctx, branches);
+  const tithes = (ctx.finance?.entries ?? []).filter((e) => e.type === 'Income' && e.status === 'Posted' && e.category === 'Tithes' && (ledgers as string[]).includes(e.ledgerId));
+  const inP = tithes.filter((e) => e.date >= period.from && e.date <= period.to);
+  const givers = (l: string) => new Set(inP.filter((e) => e.ledgerId === l && e.giverId).map((e) => e.giverId!)).size;
+  // Giver counts are people: under 5 is hidden, with the next smallest, so none can be worked out.
+  const guard = countGuard(ledgers as string[], givers);
+  const rows: Cell[][] = (ledgers as string[]).map((l) => {
+    const amount = inP.filter((e) => e.ledgerId === l).reduce((n, e) => n + e.amount, 0);
+    const g = guard.cell(l);
+    return [ledgerName(l), amount, inP.filter((e) => e.ledgerId === l).length, g ?? FEWER_THAN_5, g ? amount / g : null];
+  });
+  const months = monthsTo(period.to, 12);
+  const monthly = months.map((mo) => ({ mo, v: tithes.filter((e) => monthOf(e.date) === mo).reduce((n, e) => n + e.amount, 0) }));
+  const total = sumCol(rows, 1);
+  const allGivers = new Set(inP.filter((e) => e.giverId).map((e) => e.giverId!)).size;
+  return {
+    figures,
+    charts: [{ id: 'monthly', kind: 'line', title: 'Tithes each month', unit: 'GHS', summary: monthly.map((x) => `${fmtMonth(x.mo)}: ${fmtGhs(x.v)}`).join('; '), series: [{ key: 'tithes', label: 'Tithes', points: monthly.map((x) => ({ date: monthPeriod(x.mo, period.to).to, value: Math.round(x.v / 100) })) }] }],
+    tables: [{ id: 'by-ledger', title: 'Tithes by branch', cols: [col('Branch'), col('Tithes', 'money'), col('Gifts', 'count'), col('Named givers', 'count'), col('Average per giver', 'money')], rows, total: ['Total', total, sumCol(rows, 2), allGivers >= 5 ? allGivers : FEWER_THAN_5, allGivers >= 5 ? total / allGivers : null] }],
+    findings: findingsFrom(ctx, b.insights, ['finance'], ['finance-reports']),
+    notes: [...definitionNotes(figures), 'Totals and counts only. No giver is named, listed or ranked, and giving is never used to judge anyone’s commitment.', 'Any giver count under 5 is shown as "Fewer than 5", and when one is hidden the next smallest is too.', 'Treasury only: this report opens only with the individual giving permission.'],
+    extra: [`Tithes came to ${fmtGhs(total)} ${during(period)}, from ${allGivers >= 5 ? fmtCount(allGivers) : 'fewer than 5'} named givers.`],
+  };
+}
+
+function missingReceiptsReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['finance.controls', 'finance.expenses', 'finance.reportsOnTime', 'finance.reconciliation'].map(m);
+  const ledgers = new Set<string>(Z.ledgersFor(ctx, branches));
+  const all = (ctx.finance?.entries ?? []).filter((e) => ledgers.has(e.ledgerId) && e.date >= period.from && e.date <= period.to);
+  const noReceipt = all.filter((e) => e.type === 'Expense' && e.status === 'Posted' && e.note !== Z.BROUGHT_FORWARD && !e.attachment && e.amount > 0);
+  const reversals = all.filter((e) => e.reversalOf);
+  return {
+    figures,
+    charts: [],
+    tables: [
+      { id: 'receipts', title: 'Expenses without a receipt', cols: [col('Date', 'date'), col('Ledger'), col('Category'), col('Paid to'), col('Amount', 'money'), col('Recorded by')], rows: noReceipt.sort((a, c) => a.date.localeCompare(c.date)).map((e) => [e.date, ledgerName(e.ledgerId), e.category, e.payee ?? '·', e.amount, e.recordedBy]), total: [`${fmtCount(noReceipt.length)} expenses`, null, null, null, noReceipt.reduce((n, e) => n + e.amount, 0), null] },
+      { id: 'reversals', title: 'Reversals', cols: [col('Date', 'date'), col('Ledger'), col('Type'), col('Category'), col('Amount', 'money'), col('Reason')], rows: reversals.map((e) => [e.date, ledgerName(e.ledgerId), e.type, e.category, e.amount, e.note ?? '·']), total: [`${fmtCount(reversals.length)} reversals`, null, null, null, reversals.reduce((n, e) => n + e.amount, 0), null] },
+    ],
+    findings: findingsFrom(ctx, b.insights, ['finance'], ['finance-reports']),
+    notes: [...definitionNotes(figures), 'A reversal is a new entry that cancels an earlier one; the earlier entry is kept. Givers are never named here.', 'Amounts brought forward from the books before the system started are not checked for receipts.'],
+    extra: [`${fmtCount(noReceipt.length)} expenses have no receipt attached and ${fmtCount(reversals.length)} entries were reversed ${during(period)}.`],
+  };
+}
+
+function remittancesReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = ['finance.remittance', 'finance.income', 'finance.reconciliation', 'finance.cashCover'].map(m);
+  const rows = Z.remittanceRows(ctx, period, branches);
+  const ledgers = new Set<string>(Z.ledgersFor(ctx, branches));
+  const moves = (ctx.finance?.transfers ?? INITIAL_TRANSFERS).filter((t) => (ledgers.has(t.from) || ledgers.has(t.to)) && t.sentAt.slice(0, 10) >= period.from && t.sentAt.slice(0, 10) <= period.to);
+  const remRows: Cell[][] = rows.map((r) => [ledgerName(r.ledgerId), fmtMonth(r.month), r.due, r.expected, r.sent, r.confirmed, r.status]);
+  const waiting = rows.filter((r) => r.status !== 'Confirmed');
+  return {
+    figures,
+    charts: [],
+    tables: [
+      { id: 'remittances', title: 'Remittances due in the period', cols: [col('Branch'), col('For'), col('Due', 'date'), col('Expected', 'money'), col('Sent', 'money'), col('Confirmed', 'money'), col('Status')], rows: remRows, total: ['Total', null, null, sumCol(remRows, 3), sumCol(remRows, 4), sumCol(remRows, 5), `${fmtCount(waiting.length)} not confirmed`] },
+      { id: 'transfers', title: 'Transfers between ledgers', cols: [col('Sent', 'date'), col('Type'), col('From'), col('To'), col('Amount', 'money'), col('Status')], rows: moves.map((t) => [t.sentAt.slice(0, 10), t.type, ledgerName(t.from), ledgerName(t.to), t.amount, t.status]), total: [`${fmtCount(moves.length)} transfers`, null, null, null, moves.reduce((n, t) => n + t.amount, 0), null] },
+    ],
+    findings: findingsFrom(ctx, b.insights, ['finance'], ['remittance']),
+    notes: [...definitionNotes(figures), 'Expected remittance follows the basis set in Settings > Finance. Remittances are recorded from October 2026.', 'Transfers between branches and HQ are left out of church income and expense totals, so nothing is counted twice.'],
+    extra: [waiting.length ? `${fmtCount(waiting.length)} of ${fmtCount(rows.length)} remittances due are not yet confirmed: ${waiting.map((r) => `${ledgerName(r.ledgerId)} (${r.status.toLowerCase()})`).slice(0, 3).join(', ')}.` : rows.length ? 'Every remittance due in the period was sent and confirmed.' : 'No remittance fell due in the period.'],
+  };
+}
+
+function dataQualityReport(b: Base): Built {
+  const { ctx, period, branches, m } = b;
+  const figures = Z.QUALITY_CHECKS.map((c) => m(c.metric));
+  const verdict = (r: MetricResult) => (r.state !== 'ok' ? r.display : !r.target ? 'No target set' : r.target.met ? 'Meets target' : 'Below target');
+  const checks: Cell[][] = Z.QUALITY_CHECKS.map((c, k) => [c.label, figures[k].display, figures[k].target?.display ?? '·', verdict(figures[k]), c.owner, c.fix]);
+  const byBranch: Cell[][] = branches.map((br) => [scopeName(br), ...Z.QUALITY_CHECKS.map((c) => computeMetric(c.metric, ctx, { period, branch: br }).display)]);
+  const todo: Cell[][] = [
+    ['Services without attendance', Z.unrecordedServices(ctx, period, branches).length, 'Attendance team'],
+    ['Member records missing something', Y.profileRows(ctx, period, branches).filter((r) => r.gaps.length).length, 'Branch administrator'],
+    ['Possible duplicate pairs', Y.duplicatePairs(ctx, branches).length, 'Head of Administration'],
+    ['Visitors without an owner', Z.visitorsWithoutOwner(ctx, period, branches).length, 'Follow up coordinator'],
+    ['Visitors not contacted after 72 hours', X.notContacted(ctx, branches).length, 'Follow up team'],
+    ['Late or missing weekly finance reports', Z.reportRows(ctx, period, branches).filter((r) => r.missing || r.late).length, 'Branch treasurer'],
+  ];
+  const below = checks.filter((r) => r[3] === 'Below target');
+  return {
+    figures,
+    charts: [],
+    tables: [
+      { id: 'checks', title: 'Checks against targets', cols: [col('Check'), col('Result'), col('Target'), col('Status'), col('Owner'), col('What to do')], rows: checks },
+      { id: 'by-branch', title: 'Checks by branch', cols: [col('Branch'), ...Z.QUALITY_CHECKS.map((c) => col(c.label))], rows: byBranch },
+      { id: 'todo', title: 'Records to fix', cols: [col('What'), col('How many', 'count'), col('Owner')], rows: todo, total: ['Total', sumCol(todo, 1), null] },
+    ],
+    findings: findingsFrom(ctx, b.insights, ['quality']),
+    notes: definitionNotes(figures),
+    extra: [below.length ? `${fmtCount(below.length)} of ${fmtCount(checks.length)} checks are below target: ${below.map((r) => String(r[0]).toLowerCase()).join(', ')}.` : 'Every check with a target meets it.'],
+  };
+}
+
+function usersAccessReport(b: Base): Built {
+  const { ctx, m } = b;
+  const figures = ['system.activeUsers'].map(m);
+  const acc = accessOf(ctx.state);
+  const roleName = (id: string) => acc.roles.find((r) => r.id === id)?.name ?? id;
+  const today = ctx.idx.ds.today;
+  const users = acc.users.filter((u) => u.assignments.length);
+  const live = (u: (typeof users)[number]) => u.assignments.filter((a) => isLive(a));
+  const rows: Cell[][] = users
+    .map((u) => [u.name, u.title, live(u).map((a) => `${roleName(a.roleId)}${a.branchId ? ` (${a.branchId === 'hq' ? 'HQ' : scopeName(a.branchId)})` : ''}`).join('; ') || 'No current role', u.status, u.twoFactor ? 'Yes' : 'No', u.lastActive ? u.lastActive.slice(0, 10) : null] as Cell[])
+    .sort((a, c) => String(a[0]).localeCompare(String(c[0])));
+  const roleIds = [...new Set(users.flatMap((u) => live(u).map((a) => a.roleId)))];
+  const byRole: Cell[][] = roleIds.map((id) => {
+    const holders = users.filter((u) => live(u).some((a) => a.roleId === id));
+    return [roleName(id), holders.length, holders.filter((u) => u.status === 'Active').length, holders.filter((u) => u.twoFactor).length];
+  }).sort((a, c) => (c[1] as number) - (a[1] as number));
+  const idle = users.filter((u) => u.status === 'Active' && (!u.lastActive || u.lastActive.slice(0, 10) <= addDays(today, -30)));
+  const no2fa = users.filter((u) => u.status === 'Active' && !u.twoFactor);
+  return {
+    figures,
+    charts: [],
+    tables: [
+      { id: 'users', title: 'Users and their roles', cols: [col('Name'), col('Title'), col('Current roles'), col('Status'), col('Two step sign in'), col('Last signed in', 'date')], rows, total: [`${fmtCount(rows.length)} users`, null, null, null, `${fmtCount(users.filter((u) => u.twoFactor).length)} of ${fmtCount(users.length)} use it`, null] },
+      { id: 'roles', title: 'People in each role', cols: [col('Role'), col('People', 'count'), col('Active', 'count'), col('With two step sign in', 'count')], rows: byRole },
+    ],
+    findings: [],
+    notes: [...definitionNotes(figures), 'Roles and what each may see are set in Settings > People and access. A role that has ended is not shown.', 'Only each user’s latest sign in is kept.'],
+    extra: [
+      `${fmtCount(users.filter((u) => u.status === 'Active').length)} active users, ${fmtCount(users.filter((u) => u.status === 'Invited').length)} invited and ${fmtCount(users.filter((u) => u.status === 'Suspended').length)} suspended.`,
+      no2fa.length ? `${fmtCount(no2fa.length)} active users do not use two step sign in.` : 'Every active user uses two step sign in.',
+      idle.length ? `${fmtCount(idle.length)} active users have not signed in for 30 days.` : 'Every active user signed in during the last 30 days.',
+    ],
+  };
+}
+
 const BUILDERS: Record<string, (b: Base) => Built> = {
   'membership-register': membershipRegister,
   'membership-growth': membershipGrowth,
@@ -789,6 +1252,21 @@ const BUILDERS: Record<string, (b: Base) => Built> = {
   'service-time': serviceTime,
   reconciliation: reconciliationReport,
   'event-performance': eventPerformance,
+  birthdays: birthdaysReport,
+  transfers: transfersReport,
+  'new-members': newMembersReport,
+  'not-in-group': notInGroupReport,
+  'bible-study': bibleStudyReport,
+  'missing-attendance': missingAttendanceReport,
+  'visitor-sources': visitorSourcesReport,
+  stalled: stalledReport,
+  'inactive-groups': inactiveGroupsReport,
+  vacancies: vacanciesReport,
+  'tithe-summary': titheSummaryReport,
+  'missing-receipts': missingReceiptsReport,
+  remittances: remittancesReport,
+  'data-quality': dataQualityReport,
+  'users-access': usersAccessReport,
   'care-summary': careSummaryReport,
 };
 
@@ -801,7 +1279,7 @@ export const isBuilt = (id: string) => !!BUILDERS[id];
  */
 export function buildReport(id: string, ctx: Ctx, opts: { periodChosen?: boolean } = {}): ReportDoc | null {
   const def = REPORT_MAP[id];
-  if (!def || !BUILDERS[id] || !ctx.viewer.tabs[def.tab]) return null;
+  if (!def || !BUILDERS[id] || !ctx.viewer.tabs[def.tab] || !meetsNeed(def, ctx.viewer)) return null;
   const filters = opts.periodChosen ? ctx.filters : { ...ctx.filters, period: def.period, from: undefined, to: undefined };
   const rctx: Ctx = { ...ctx, filters };
   const period = resolvePeriod(filters);

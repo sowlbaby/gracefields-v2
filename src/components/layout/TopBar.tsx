@@ -1,7 +1,6 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Bell,
   Building2,
   CalendarCheck,
   CalendarPlus,
@@ -21,12 +20,12 @@ import {
 } from 'lucide-react';
 import { financeAccess } from '../finance/financeAccess';
 import { ALL_NAV_ITEMS, ROLES } from '../../config/roles';
-import { SAMPLE_NOTIFICATIONS } from '../../data/mockData';
+import { NotificationBell } from './NotificationBell';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { Modal } from '../ui';
 import { ChangePasswordForm } from '../settings/SystemPanels';
 import { endSession } from '../../settings/session';
-import { NotificationItem, UserRoleId } from '../../types';
+import { UserRoleId } from '../../types';
 
 const QUICK_ADD_ITEMS = [
   { label: 'Register visitor', path: '/visitors', icon: UserPlus, tileBg: 'bg-[#F1F8E0]', tileColor: 'text-[#1B2A4E]' },
@@ -82,23 +81,17 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
 
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   // "Used in" links from Settings > Security open the change password box directly.
   useEffect(() => {
     if (new URLSearchParams(location.search).get('password') === 'change') setPasswordOpen(true);
   }, [location.search]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    SAMPLE_NOTIFICATIONS,
-  );
 
   const roleRef = useRef<HTMLDivElement>(null);
   const quickAddRef = useRef<HTMLDivElement>(null);
-  const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = notifications.filter((n) => n.unread).length;
   const { dateLabel, countdown } = useMemo(() => getNextServiceCountdown(), []);
   const greeting = useMemo(() => getTimeGreeting(), []);
 
@@ -110,9 +103,6 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
       if (quickAddRef.current && !quickAddRef.current.contains(e.target as Node)) {
         setQuickAddOpen(false);
       }
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setNotifOpen(false);
-      }
       if (userRef.current && !userRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
       }
@@ -121,7 +111,6 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
       if (e.key === 'Escape') {
         setRoleMenuOpen(false);
         setQuickAddOpen(false);
-        setNotifOpen(false);
         setUserMenuOpen(false);
       }
     };
@@ -229,8 +218,7 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
               onClick={() => {
                 setRoleMenuOpen((prev) => !prev);
                 setQuickAddOpen(false);
-                setNotifOpen(false);
-                setUserMenuOpen(false);
+                        setUserMenuOpen(false);
               }}
               aria-expanded={roleMenuOpen}
               aria-haspopup="listbox"
@@ -294,8 +282,7 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
               onClick={() => {
                 setQuickAddOpen((prev) => !prev);
                 setRoleMenuOpen(false);
-                setNotifOpen(false);
-                setUserMenuOpen(false);
+                        setUserMenuOpen(false);
               }}
               aria-expanded={quickAddOpen}
               aria-haspopup="menu"
@@ -348,79 +335,13 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
             )}
           </div>
 
-          {/* Notification Bell with count */}
-          <div className="relative" ref={notifRef}>
-            <button
-              type="button"
-              onClick={() => {
-                setNotifOpen((prev) => !prev);
-                setRoleMenuOpen(false);
-                setQuickAddOpen(false);
-                setUserMenuOpen(false);
-              }}
-              aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-              className="gf-soft-shadow relative flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#1B2A4E] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B2A4E]"
-            >
-              <Bell className="h-5 w-5" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#E5534B] px-1 text-[10.5px] font-extrabold tabular-nums text-white ring-2 ring-[#F4F6FA]">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-
-            {notifOpen && (
-              <div
-                className="absolute right-0 z-40 mt-2.5 w-[310px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[20px] bg-white p-2"
-                style={{ boxShadow: '0 14px 36px rgba(27, 42, 78, 0.14)' }}
-              >
-                <div className="flex items-center justify-between px-3.5 pt-2 pb-2">
-                  <span className="text-sm font-bold text-[#1B2A4E]">Alerts</span>
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setNotifications((prev) =>
-                          prev.map((n) => ({ ...n, unread: false })),
-                        )
-                      }
-                      className="text-xs font-semibold text-[#2B4373] hover:underline"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-                <ul className="space-y-1">
-                  {notifications.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNotifications((prev) =>
-                            prev.map((n) =>
-                              n.id === item.id ? { ...n, unread: false } : n,
-                            ),
-                          );
-                          setNotifOpen(false);
-                          navigate(item.path);
-                        }}
-                        className={`block w-full rounded-[14px] px-3.5 py-2.5 text-left transition-colors ${
-                          item.unread ? 'bg-[#F1F8E0]/60' : 'hover:bg-[#F2F4F8]'
-                        }`}
-                      >
-                        <p className="text-[13px] font-semibold text-[#1B2A4E]">
-                          {item.title}
-                        </p>
-                        <p className="mt-0.5 text-xs text-[#8A919A]">
-                          {item.time}
-                        </p>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+          <NotificationBell
+            onOpen={() => {
+              setRoleMenuOpen(false);
+              setQuickAddOpen(false);
+              setUserMenuOpen(false);
+            }}
+          />
 
           {/* Avatar */}
           <div className="relative" ref={userRef}>
@@ -430,8 +351,7 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
                 setUserMenuOpen((prev) => !prev);
                 setRoleMenuOpen(false);
                 setQuickAddOpen(false);
-                setNotifOpen(false);
-              }}
+                      }}
               aria-label="Account menu"
               className="gf-soft-shadow flex h-11 w-11 items-center justify-center rounded-full bg-[#1B2A4E] text-[13px] font-bold text-white ring-2 ring-white transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B2A4E]"
             >

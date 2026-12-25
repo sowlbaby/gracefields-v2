@@ -60,7 +60,7 @@ const ONE_WORD_LABELS: Record<string, string> = {
   prayer: 'Prayer',
   services: 'Services',
   finance: 'Finance',
-  communication: 'SMS',
+  communication: 'Communication',
   reports: 'Analytics',
   settings: 'Settings',
   'mobile-akwaaba': 'Akwaaba',

@@ -195,3 +195,20 @@ export function profileGaps(p: APerson): ProfileGap[] {
   if (hash('marital', p.i) < 0.03) gaps.push('Marital status');
   return gaps;
 }
+
+/** Wedding date for a married person whose People record has none: a stable sample date. */
+export function sampleWedding(p: APerson, age: number): string | null {
+  if (maritalOf(p, age) !== 'Married') return null;
+  const years = 1 + Math.floor(hash('wed-years', p.i) * Math.max(1, age - 22));
+  return addDays(`${Number(TODAY.slice(0, 4)) - years}-01-01`, Math.floor(hash('wed-day', p.i) * 365));
+}
+
+/** Bible study classes. A person's class follows their stage and age, so the sample stays the same. */
+export const BIBLE_CLASSES = ['New believers', 'Youth', 'Young adults', 'Adults'] as const;
+export type BibleClass = (typeof BIBLE_CLASSES)[number];
+
+/** The teacher of a class: one of the branch's group leaders, the same every time. */
+export function classTeacher(leaders: number[], cls: BibleClass): number | null {
+  if (!leaders.length) return null;
+  return leaders[Math.floor(hash(`teacher-${cls}`, leaders.length) * leaders.length)];
+}

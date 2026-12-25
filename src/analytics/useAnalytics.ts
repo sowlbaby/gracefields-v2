@@ -69,22 +69,25 @@ export const STALL_KEYS: Record<string, string> = {
 const GOAL_KEYS = ['reach', 'connect', 'grow', 'serve', 'give', 'care'].map((g) => `targets.${g}`);
 const TARGET_KEYS = [...new Set([...(METRICS.map((m) => m.target).filter(Boolean) as string[]), ...GOAL_KEYS]), 'insights.changePct', 'insights.minPeople'];
 
+/** The Settings values analytics reads. Also used to build reports for each recipient of an email. */
+export function analyticsSettingsOf(state: Parameters<typeof activityRule>[0]): AnalyticsSettings {
+  const num = (key: string) => Number(getSetting(state, key, 'church').value);
+  return {
+    targets: Object.fromEntries(TARGET_KEYS.map((k) => [k, Number(getSetting(state, k, 'church').value)])),
+    activity: activityRule(state),
+    absentWorship: num('attendance.absentWorship'),
+    duplicateThreshold: num('people.duplicateThreshold'),
+    stall: Object.fromEntries(Object.entries(STALL_KEYS).map(([stage, key]) => [stage, num(key)])),
+  };
+}
+
 /** Everything the analytics service needs: data, the viewer's access, filters and Settings. */
 export function useAnalytics(filters: Filters) {
   const { index, error, retry } = useAnalyticsIndex();
   const { state, user } = useSettings();
   const { entries, reports, transfers, reconciliations } = useFinance();
   const viewer = useMemo(() => buildViewer(state, user), [state, user]);
-  const settings = useMemo<AnalyticsSettings>(() => {
-    const num = (key: string) => Number(getSetting(state, key, 'church').value);
-    return {
-      targets: Object.fromEntries(TARGET_KEYS.map((k) => [k, Number(getSetting(state, k, 'church').value)])),
-      activity: activityRule(state),
-      absentWorship: num('attendance.absentWorship'),
-      duplicateThreshold: num('people.duplicateThreshold'),
-      stall: Object.fromEntries(Object.entries(STALL_KEYS).map(([stage, key]) => [stage, num(key)])),
-    };
-  }, [state]);
+  const settings = useMemo<AnalyticsSettings>(() => analyticsSettingsOf(state), [state]);
   const ctx = useMemo<Ctx | null>(() => (index ? { idx: index, state, viewer, filters, settings, finance: { entries, reports, transfers, reconciliations } } : null), [index, state, viewer, filters, settings, entries, reports, transfers, reconciliations]);
   return { ctx, viewer, loading: !index && !error, error, retry };
 }

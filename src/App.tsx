@@ -33,7 +33,7 @@ import { ImportAttendancePage } from './pages/ImportAttendancePage';
 import { AttendanceReportsPage } from './pages/AttendanceReportsPage';
 import { ChildrenCheckInPage } from './pages/ChildrenCheckInPage';
 import { ChildrenPage } from './pages/ChildrenPage';
-import { CommunicationPage } from './pages/CommunicationPage';
+import { CommunicationLayout } from './pages/communication/CommunicationLayout';
 import { FinancePage } from './pages/FinancePage';
 import { CollectionsPage } from './pages/CollectionsPage';
 import { CollectionSheetPage } from './pages/CollectionSheetPage';
@@ -210,7 +210,7 @@ export default function App() {
                       <Route path="/finance/monthly" element={<FeatureGate feature="finance"><MonthlyReportPage /></FeatureGate>} />
                       <Route path="/finance/library" element={<FeatureGate feature="finance"><ReportsLibraryPage /></FeatureGate>} />
                       <Route path="/finance/requisitions" element={<FeatureGate feature="finance"><RequisitionsPage /></FeatureGate>} />
-                      <Route path="/communication" element={<FeatureGate feature="communication"><CommunicationPage /></FeatureGate>} />
+                      <Route path="/communication/*" element={<FeatureGate feature="communication"><CommunicationLayout /></FeatureGate>} />
                       <Route path="/reports" element={<Navigate to="/analytics/reports" replace />} />
                       <Route path="/analytics/*" element={<AnalyticsLayout />} />
                       <Route path="/settings" element={<SettingsLayout />}>

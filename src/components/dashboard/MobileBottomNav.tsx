@@ -35,19 +35,20 @@ export function MobileBottomNav() {
   const { setSidebarOpen } = useAuthRole();
   const [fabOpen, setFabOpen] = useState(false);
 
-  const isDashboard = location.pathname === '/';
+  // Chat has its own send button where the quick add button would sit.
+  const hideQuickAdd = location.pathname === '/' || location.pathname.startsWith('/communication/chat');
 
   return (
     <div className="lg:hidden">
       {/* Floating quick-add menu (hidden on dashboard where Magic button replaces it) */}
-      {!isDashboard && fabOpen && (
+      {!hideQuickAdd && fabOpen && (
         <div
           className="fixed inset-0 z-40 bg-[#1B2A4E]/35 backdrop-blur-[1px]"
           onClick={() => setFabOpen(false)}
         />
       )}
 
-      {!isDashboard && fabOpen && (
+      {!hideQuickAdd && fabOpen && (
         <div className="fixed right-4 bottom-36 z-50 w-[216px] rounded-[20px] bg-white p-2 shadow-2xl">
           {FAB_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -70,7 +71,7 @@ export function MobileBottomNav() {
       )}
 
       {/* Floating lemon green '+' quick add button */}
-      {!isDashboard && (
+      {!hideQuickAdd && (
         <button
           type="button"
           onClick={() => setFabOpen((v) => !v)}

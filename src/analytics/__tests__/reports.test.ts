@@ -48,8 +48,10 @@ before(() => {
 });
 
 describe('report library', () => {
-  it('lists the standard reports outside the leadership packs as ready and the rest as coming later', () => {
-    assert.deepEqual(MVP, ['membership-register', 'membership-growth', 'worship-attendance', 'group-attendance', 'absentees', 'visitors', 'follow-up', 'assimilation', 'branch-finance', 'service-time', 'reconciliation', 'event-performance', 'care-summary']);
+  it('every report in the library is ready, standard and further reports alike', () => {
+    assert.deepEqual(MVP.slice(0, 13), ['membership-register', 'membership-growth', 'worship-attendance', 'group-attendance', 'absentees', 'visitors', 'follow-up', 'assimilation', 'branch-finance', 'service-time', 'reconciliation', 'event-performance', 'care-summary']);
+    assert.equal(REPORTS.filter((x) => !x.built).length, 0);
+    assert.equal(MVP.length, 28);
     for (const d of REPORTS.filter((x) => !x.built)) assert.equal(buildReport(d.id, ctxFor('u-asante')), null, d.id);
     for (const d of REPORTS) assert.ok(d.question.endsWith('?') && d.owner && d.frequency, d.id);
   });
@@ -66,17 +68,20 @@ describe('report library', () => {
 describe('every report', () => {
   for (const id of MVP) {
     it(`${id}: header, 3 to 5 summary sentences, figures, tables with totals, findings with owners`, () => {
-      const doc = buildReport(id, ctxFor('u-asante'))!;
+      // The tithe summary is Treasury only.
+      const user = REPORTS.find((d) => d.id === id)!.need === 'individual-giving' ? 'u-adjei-k' : 'u-asante';
+      const doc = buildReport(id, ctxFor(user))!;
       assert.ok(doc, id);
       assert.equal(doc.status, 'Draft');
       assert.equal(doc.version, 1);
       assert.ok(doc.summary.length >= 3 && doc.summary.length <= 5, `${id} summary ${doc.summary.length}`);
-      assert.ok(doc.figures.length >= 4);
+      // Standard reports carry at least 4 key figures; users and access has the one that fits it.
+      assert.ok(doc.figures.length >= (id === 'users-access' ? 1 : 4), `${id} figures`);
       assert.ok(doc.tables.length >= 1);
       for (const t of doc.tables) for (const row of t.rows) assert.equal(row.length, t.cols.length, `${id} ${t.id}`);
       for (const f of doc.findings) assert.ok(f.owner && f.due >= idx.ds.today, `${id} finding`);
       assert.ok(doc.notes.length >= doc.figures.length);
-      assert.equal(doc.preparedBy, 'Rev. Kwabena Asante');
+      assert.equal(doc.preparedBy, userOf(SEED_STATE, user)!.name);
     });
   }
 

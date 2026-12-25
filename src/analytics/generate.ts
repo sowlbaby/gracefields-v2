@@ -64,7 +64,7 @@ const weighted = <T,>(r: Rng, list: [T, number][]): T => {
   return list[0][0];
 };
 
-const parseLongDate = (s: string) => {
+export const parseLongDate = (s: string) => {
   const d = new Date(`${s} 12:00 UTC`);
   return Number.isNaN(d.getTime()) ? '2018-01-01' : d.toISOString().slice(0, 10);
 };

@@ -51,7 +51,7 @@ export const ledgersFor = (ctx: Ctx, branches: BranchId[]): LedgerId[] => (ctx.f
 const entries = (ctx: Ctx) => ctx.finance?.entries ?? [];
 const transfers = (ctx: Ctx) => ctx.finance?.transfers ?? INITIAL_TRANSFERS;
 const reconciliations = (ctx: Ctx) => ctx.finance?.reconciliations ?? INITIAL_RECONCILIATIONS;
-const BROUGHT_FORWARD = 'Brought forward from the books';
+export const BROUGHT_FORWARD = 'Brought forward from the books';
 
 /** Posted income or expenses in the period. Reversals are negative entries, so they reduce the total. */
 export function posted(ctx: Ctx, p: Period, branches: BranchId[], type: 'Income' | 'Expense'): FinanceEntry[] {

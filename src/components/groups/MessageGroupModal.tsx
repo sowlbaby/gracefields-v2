@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { MessageCircle, MessageSquare, Send } from 'lucide-react';
+import { MessageSquare, Send } from 'lucide-react';
 import { Modal } from '../ui';
 import { Group } from '../../data/groupsData';
 
-type Channel = 'SMS' | 'WhatsApp';
 type Audience = 'All members' | 'Leaders only' | 'Absent last meeting';
 
 interface MessageGroupModalProps {
@@ -12,9 +11,8 @@ interface MessageGroupModalProps {
   onSent: (summary: string) => void;
 }
 
-/** Compose an SMS or WhatsApp broadcast to a group. Sending is simulated in the prototype. */
+/** Compose an SMS to a group. WhatsApp stays as "Open in WhatsApp" on each member; the system never broadcasts on WhatsApp. */
 export function MessageGroupModal({ group, onClose, onSent }: MessageGroupModalProps) {
-  const [channel, setChannel] = useState<Channel>('SMS');
   const [audience, setAudience] = useState<Audience>('All members');
   const [text, setText] = useState('');
 
@@ -52,7 +50,7 @@ export function MessageGroupModal({ group, onClose, onSent }: MessageGroupModalP
             type="button"
             disabled={!text.trim() || recipients === 0}
             onClick={() => {
-              onSent(`${channel} sent to ${recipients} ${recipients === 1 ? 'person' : 'people'} in ${group.name}`);
+              onSent(`SMS sent to ${recipients} ${recipients === 1 ? 'person' : 'people'} in ${group.name}`);
               close();
             }}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#A6CE39] px-5 text-[13px] font-bold text-[#1B2A4E] disabled:opacity-40"
@@ -64,14 +62,6 @@ export function MessageGroupModal({ group, onClose, onSent }: MessageGroupModalP
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Channel">
-          {(['SMS', 'WhatsApp'] as Channel[]).map((c) => (
-            <button key={c} type="button" aria-pressed={channel === c} onClick={() => setChannel(c)} className={chip(channel === c)}>
-              {c === 'SMS' ? <MessageSquare className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
-              {c}
-            </button>
-          ))}
-        </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Recipients">
           {(['All members', 'Leaders only', 'Absent last meeting'] as Audience[]).map((a) => (
             <button key={a} type="button" aria-pressed={audience === a} onClick={() => setAudience(a)} className={chip(audience === a)}>
@@ -91,7 +81,7 @@ export function MessageGroupModal({ group, onClose, onSent }: MessageGroupModalP
           />
         </label>
         <p className="text-[11.5px] text-[#8A919A]">
-          {text.length} characters{channel === 'SMS' && ` · ${segments} SMS ${segments === 1 ? 'part' : 'parts'} per person`}
+          {text.length} characters · {segments} SMS {segments === 1 ? 'part' : 'parts'} per person
         </p>
       </div>
     </Modal>
