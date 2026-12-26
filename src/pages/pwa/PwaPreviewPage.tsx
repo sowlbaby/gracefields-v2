@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { CalendarDays, Church, EyeOff, HeartHandshake, Home, MessageCircle, Phone, ScanLine, ShieldCheck, User, UserRound, Users } from 'lucide-react';
 import {
+  ART_INFO,
   ART_NAMES,
   ActionBar,
   AppHeader,
@@ -61,6 +62,31 @@ const Block = ({ title, note, children }: { title: string; note?: string; childr
 );
 const Tag = ({ children }: { children: ReactNode }) => <p className="text-p-label font-medium text-p-quiet">{children}</p>;
 
+/** Every drawing made so far, with what it shows and where it goes. Tapping one jumps to it on navy. */
+function ArtList() {
+  return (
+    <div>
+      <h2 className="text-p-lead font-bold text-p-navy">All drawings ({ART_NAMES.length})</h2>
+      <p className="mb-3 text-p-label font-medium text-p-quiet">Code drawn for now. To be redone in Recraft at the end, same names.</p>
+      <ol className="space-y-2">
+        {ART_NAMES.map((n, i) => (
+          <li key={n}>
+            <a href={`#art-${n}`} onClick={(e) => { e.preventDefault(); document.getElementById(`art-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} className="flex items-center gap-3 rounded-p-ctl p-1 hover:bg-p-page">
+              <span className="w-5 shrink-0 text-right text-p-label font-bold text-p-quiet">{i + 1}</span>
+              <span className="shrink-0 rounded-p-ctl bg-p-soft-blue p-1"><Illustration name={n} className="h-[42px] w-[56px]" /></span>
+              <span className="min-w-0">
+                <span className="block text-p-label font-bold text-p-navy">{n}</span>
+                <span className="block text-p-label text-p-text">{ART_INFO[n].shows}</span>
+                <span className="block text-p-label text-p-quiet">Use: {ART_INFO[n].use}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 const BAR = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'services', label: 'Services', icon: CalendarDays },
@@ -77,7 +103,10 @@ export function PwaPreviewPage() {
   const days = ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].map((iso, i) => ({ iso, busy: [0, 2, 4].includes(i) }));
 
   return (
-    <div className="min-h-screen bg-p-page" data-pwa-preview>
+    <div className="min-h-screen bg-p-page lg:pr-80" data-pwa-preview>
+      <aside aria-label="All drawings" className="fixed inset-y-0 right-0 z-50 hidden w-80 overflow-y-auto border-l border-p-line bg-p-card p-4 lg:block" data-art-list="side">
+        <ArtList />
+      </aside>
       <AppHeader greeting="Good morning" name="Kofi Agyemang" branch="Ahodwo (Main)" initials="KA" page="Design preview" bell={3} onBell={() => setSheet(true)}>
         <div className={`mt-6 ${gutter}`}>
           <div className="mx-auto max-w-xl">
@@ -161,11 +190,17 @@ export function PwaPreviewPage() {
           </div>
         </Block>
 
+        <div className="lg:hidden" data-art-list="inline">
+          <Block title="All drawings">
+            <ArtList />
+          </Block>
+        </div>
+
         {(['navy', 'lemon', 'white'] as const).map((bg) => (
           <Block key={bg} title={`Drawings on ${bg}`} note={bg === 'navy' ? 'All 16, one style: flat, solid, rounded, no outlines.' : undefined}>
             <ul className="grid grid-cols-2 gap-3" data-art-set={bg}>
               {ART_NAMES.map((n) => (
-                <li key={n} className={`rounded-p-card p-2 ${bg === 'navy' ? 'bg-p-navy' : bg === 'lemon' ? 'bg-p-lemon' : 'border border-p-line bg-p-card'}`}>
+                <li key={n} id={bg === 'navy' ? `art-${n}` : undefined} className={`rounded-p-card p-2 ${bg === 'navy' ? 'bg-p-navy' : bg === 'lemon' ? 'bg-p-lemon' : 'border border-p-line bg-p-card'}`}>
                   <Illustration name={n} label={n} className="h-auto w-full" />
                   <p className={`px-1 text-p-label font-medium ${bg === 'navy' ? 'text-p-on-navy-quiet' : bg === 'lemon' ? 'text-p-navy' : 'text-p-quiet'}`}>{n}</p>
                 </li>
