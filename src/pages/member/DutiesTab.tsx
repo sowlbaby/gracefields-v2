@@ -1,10 +1,11 @@
+import { DateBlock, EmptyState, StatusPill } from '../../components/pwa';
 import { FormEvent, useState } from 'react';
 import { ArrowLeftRight, CalendarOff, CalendarPlus, CheckCircle2, Clock, UserCheck, UserX } from 'lucide-react';
 import { useServices } from '../../context/ServicesContext';
 import { useSettings } from '../../context/SettingsContext';
 import { Scope, fmtDay, membersFor } from '../../data/servicesData';
 import { MyDuty, awayOf, clearAway, myDuties, setAway } from '../../member/services';
-import { ErrorText, Note, Primary, Secondary, card, field, label } from '../../components/member/memberUi';
+import { ErrorText, Note, Primary, Secondary, card, field, label, TextButton } from '../../components/member/memberUi';
 import { calendarFile, time12 } from './ServicesTab';
 
 const REASONS = ['Travelling', 'Working that day', 'Unwell', 'Family matter', 'Other'];
@@ -50,38 +51,39 @@ export function DutiesTab() {
   };
 
   return (
-    <div className="space-y-4" data-member-duties>
+    <div className="space-y-3" data-member-duties>
       {note && <Note>{note}</Note>}
-      {!upcoming.length && <p className={`${card} p-5 text-[16px] text-[#5C636B]`} data-empty>No duties coming up.</p>}
+      {!upcoming.length && <div data-empty><EmptyState art="usher" title="No duties coming up" detail="When you are on a roster, it shows here." /></div>}
       {upcoming.map((x) => {
         const status = x.duty.status;
         const asked = x.duty.swap?.status === 'Requested';
         const isOpen = open?.id === x.duty.id;
         return (
           <section key={x.duty.id} className={`${card} p-4`} data-duty={x.duty.id} data-duty-status={status}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="text-[18px] font-bold text-[#1B2A4E]">{x.duty.role}</h3>
-                <p className="text-[16px] text-[#363F48]">{x.service.name} · {fmtDay(x.service.date)}</p>
+            <div className="flex items-start gap-3">
+              <DateBlock iso={x.service.date} tone={status === 'Pending' ? 'amber' : 'navy'} />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-p-lead font-semibold text-p-navy">{x.duty.role}</h3>
+                <p className="text-p-label font-medium text-p-quiet">{x.service.name} · {fmtDay(x.service.date)}</p>
+                <div className="mt-1.5">
+                  <StatusPill tone={status === 'Confirmed' || status === 'Swapped' ? 'ok' : status === 'Declined' ? 'info' : 'wait'}>{status === 'Pending' ? 'Please confirm' : status}</StatusPill>
+                </div>
               </div>
-              <span className={`shrink-0 rounded-full px-3 py-1 text-[14px] font-bold ${status === 'Confirmed' || status === 'Swapped' ? 'bg-[#EEF6DA] text-[#3D5A0A]' : status === 'Declined' ? 'bg-[#F2F4F8] text-[#5C636B]' : 'bg-[#FFF4E5] text-[#8A4B00]'}`}>
-                {status === 'Pending' ? 'Please confirm' : status}
-              </span>
             </div>
-            <p className="mt-2 flex items-center gap-2 text-[16px] text-[#363F48]"><Clock className="h-4 w-4 text-[#2B4373]" aria-hidden="true" />Arrive by {time12(x.arrive)}</p>
-            {x.team.length > 0 && <p className="text-[15px] text-[#5C636B]">Team: {x.team.slice(0, 3).join(', ')}{x.team.length > 3 ? ' and others' : ''}</p>}
-            {asked && <p className="mt-2 rounded-[12px] bg-[#E8ECF5] px-3 py-2 text-[15px] font-semibold text-[#2B4373]">Swap with {x.duty.swap!.with} asked. Waiting for the roster leader.</p>}
+            <p className="mt-3 flex items-center gap-2 text-p-body text-p-text"><Clock className="h-5 w-5 text-p-navy" aria-hidden="true" />Arrive by {time12(x.arrive)}</p>
+            {x.team.length > 0 && <p className="text-p-body text-p-quiet">Team: {x.team.slice(0, 3).join(', ')}{x.team.length > 3 ? ' and others' : ''}</p>}
+            {asked && <p className="mt-2 rounded-p-ctl bg-p-soft-blue px-3 py-2 text-p-body font-semibold text-p-blue">Swap with {x.duty.swap!.with} asked. Waiting for the roster leader.</p>}
 
             {!isOpen && status !== 'Declined' && (
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-2 gap-2">
                 {status === 'Pending' && (
-                  <Primary onClick={() => { respondDuty(x.service.id, x.duty.id, 'Confirmed', user.name); setNote(`Confirmed: ${x.duty.role}, ${fmtDay(x.service.date)}.`); }} data-duty-confirm>
+                  <Primary className="col-span-2" onClick={() => { respondDuty(x.service.id, x.duty.id, 'Confirmed', user.name); setNote(`Confirmed: ${x.duty.role}, ${fmtDay(x.service.date)}.`); }} data-duty-confirm>
                     <UserCheck className="h-5 w-5" aria-hidden="true" />Confirm
                   </Primary>
                 )}
                 {status !== 'Swapped' && <Secondary onClick={() => setOpen({ id: x.duty.id, kind: 'decline' })} data-duty-decline><UserX className="h-5 w-5" aria-hidden="true" />Decline</Secondary>}
-                {!asked && status !== 'Swapped' && <Secondary onClick={() => setOpen({ id: x.duty.id, kind: 'swap' })} data-duty-swap><ArrowLeftRight className="h-5 w-5" aria-hidden="true" />Request swap</Secondary>}
-                <Secondary onClick={() => calendarFile(`${x.duty.role} · ${x.service.name}`, x.service.date, x.arrive, x.service.end, `${x.service.venue}, ${x.service.branch}`)}><CalendarPlus className="h-5 w-5" aria-hidden="true" />Add to calendar</Secondary>
+                {!asked && status !== 'Swapped' && <Secondary onClick={() => setOpen({ id: x.duty.id, kind: 'swap' })} data-duty-swap><ArrowLeftRight className="h-5 w-5" aria-hidden="true" />Swap</Secondary>}
+                <TextButton className="col-span-2" onClick={() => calendarFile(`${x.duty.role} · ${x.service.name}`, x.service.date, x.arrive, x.service.end, `${x.service.venue}, ${x.service.branch}`)}><CalendarPlus className="mr-1.5 h-5 w-5" aria-hidden="true" />Add to calendar</TextButton>
               </div>
             )}
 
@@ -124,10 +126,10 @@ export function DutiesTab() {
       })}
 
       <section className={`${card} p-4`} aria-label="Days I am away" data-away>
-        <h3 className="flex items-center gap-2 text-[18px] font-bold text-[#1B2A4E]"><CalendarOff className="h-5 w-5 text-[#2B4373]" aria-hidden="true" />Days I am away</h3>
+        <h3 className="flex items-center gap-2 text-p-lead font-semibold text-p-navy"><span className="flex h-10 w-10 items-center justify-center rounded-p-ctl bg-p-soft-amber"><CalendarOff className="h-5 w-5 text-p-navy" aria-hidden="true" /></span>Days I am away</h3>
         {away ? (
           <div className="mt-2 space-y-2">
-            <p className="text-[16px] text-[#363F48]" data-away-now>{away.replace('Away ', 'Away from ').replace(' to ', ' to ')}</p>
+            <p className="text-p-body text-p-text" data-away-now>{away.replace('Away ', 'Away from ').replace(' to ', ' to ')}</p>
             <Secondary onClick={() => { clearAway(user.name); setAwayNow(null); setNote('Removed. You can be put on the roster again.'); }}>Remove</Secondary>
           </div>
         ) : (
@@ -150,12 +152,12 @@ export function DutiesTab() {
 
       {past.length > 0 && (
         <section className={`${card} p-4`} aria-label="Served">
-          <h3 className="text-[18px] font-bold text-[#1B2A4E]">Served</h3>
-          <ul className="mt-2 divide-y divide-[#E3E7EE]">
+          <h3 className="text-p-lead font-bold text-p-navy">Served</h3>
+          <ul className="mt-2 divide-y divide-p-line">
             {past.slice(0, 5).map((x) => (
               <li key={x.duty.id} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="text-[16px] text-[#1B2A4E]">{x.duty.role} · {fmtDay(x.service.date)}</span>
-                <CheckCircle2 className="h-5 w-5 text-[#3D7A1C]" aria-label="Served" />
+                <span className="text-p-body text-p-navy">{x.duty.role} · {fmtDay(x.service.date)}</span>
+                <CheckCircle2 className="h-5 w-5 text-p-ok" aria-label="Served" />
               </li>
             ))}
           </ul>

@@ -85,25 +85,25 @@ export function ProfileTab() {
 
   const row = (k: string, v: string) => (
     <div key={k} className="py-2.5">
-      <dt className="text-[15px] text-[#5C636B]">{k}</dt>
-      <dd className="break-words text-[16px] font-semibold text-[#1B2A4E]">{v || 'Not given'}</dd>
+      <dt className="text-p-body text-p-quiet">{k}</dt>
+      <dd className="break-words text-p-body font-semibold text-p-navy">{v || 'Not given'}</dd>
     </div>
   );
 
   return (
-    <div className="space-y-4" data-member-profile>
+    <div className="mx-auto max-w-xl space-y-4" data-member-profile>
       {note && <Note>{note}</Note>}
 
       {todo.length > 0 && (
-        <section className={`${card} p-4`} aria-label="Finish your profile" data-finish-profile>
-          <h2 className="text-[18px] font-bold text-[#1B2A4E]">Finish your profile</h2>
+        <section className="rounded-p-card border border-p-line bg-p-soft-lemon p-4" aria-label="Finish your profile" data-finish-profile>
+          <h2 className="text-p-lead font-bold text-p-navy">Finish your profile</h2>
           <ul className="mt-1">
             {todo.map((x) => (
               <li key={x.id}>
                 {x.id === 'photo' ? (
-                  <label htmlFor="profile-photo" className="flex min-h-[48px] cursor-pointer items-center justify-between text-[16px] font-semibold text-[#2B4373]">{x.label}<ChevronRight className="h-5 w-5" aria-hidden="true" /></label>
+                  <label htmlFor="profile-photo" className="flex min-h-12 cursor-pointer items-center justify-between text-p-body font-semibold text-p-navy underline underline-offset-4">{x.label}<ChevronRight className="h-5 w-5" aria-hidden="true" /></label>
                 ) : (
-                  <button type="button" onClick={startEdit} className="flex min-h-[48px] w-full items-center justify-between text-left text-[16px] font-semibold text-[#2B4373]" data-finish-item={x.id}>{x.label}<ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
+                  <button type="button" onClick={startEdit} className="flex min-h-12 w-full items-center justify-between text-left text-p-body font-semibold text-p-navy underline underline-offset-4" data-finish-item={x.id}>{x.label}<ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
                 )}
               </li>
             ))}
@@ -113,8 +113,8 @@ export function ProfileTab() {
 
       <section className={`${card} p-4`} aria-label="Photo">
         <div className="flex items-center gap-4">
-          {p.photo ? <img src={p.photo} alt="Your photo" className="h-20 w-20 rounded-full object-cover" data-profile-photo /> : <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#1B2A4E] text-[24px] font-bold text-[#A6CE39]">{a.initials}</span>}
-          <label htmlFor="profile-photo" className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[#DDE0E6] px-5 text-[16px] font-bold text-[#1B2A4E]">
+          {p.photo ? <img src={p.photo} alt="Your photo" className="h-20 w-20 rounded-full object-cover" data-profile-photo /> : <span className="flex h-20 w-20 items-center justify-center rounded-full bg-p-navy text-p-hero font-bold text-p-lemon">{a.initials}</span>}
+          <label htmlFor="profile-photo" className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-p-line px-5 text-p-body font-bold text-p-navy">
             <Camera className="h-5 w-5" aria-hidden="true" />
             {p.photo ? 'Change photo' : 'Add photo'}
           </label>
@@ -124,7 +124,7 @@ export function ProfileTab() {
 
       <section className={`${card} p-4`} aria-label="Contact and other details">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-bold text-[#1B2A4E]">You can change these</h2>
+          <h2 className="text-p-lead font-bold text-p-navy">You can change these</h2>
           {!editing && <TextButton onClick={startEdit} data-profile-edit>Edit</TextButton>}
         </div>
         {editing ? (
@@ -148,37 +148,37 @@ export function ProfileTab() {
             <Secondary onClick={() => setEditing(false)}>Cancel</Secondary>
           </form>
         ) : (
-          <dl className="divide-y divide-[#E3E7EE]">
+          <dl className="divide-y divide-p-line">
             {row('WhatsApp', p.whatsapp ? showPhone(p.whatsapp) : '')}
             {row('Email', p.email)}
             {row('Occupation', p.occupation)}
             {row('Emergency contact', p.emergencyName ? `${p.emergencyName}${p.emergencyPhone ? ` · ${showPhone(p.emergencyPhone)}` : ''}` : '')}
           </dl>
         )}
-        <button type="button" onClick={() => navigate('/mobile/member?tab=preferences')} className="mt-1 flex min-h-[48px] w-full items-center justify-between text-left text-[16px] font-bold text-[#2B4373]">
+        <button type="button" onClick={() => navigate('/mobile/member?tab=preferences')} className="mt-1 flex min-h-12 w-full items-center justify-between text-left text-p-body font-bold text-p-blue">
           Message choices <ChevronRight className="h-5 w-5" aria-hidden="true" />
         </button>
       </section>
 
       <section className={`${card} p-4`} aria-label="Phone number">
-        <h2 className="text-[18px] font-bold text-[#1B2A4E]">Phone number</h2>
-        <p className="mt-1 flex items-center gap-2 text-[16px] font-semibold text-[#1B2A4E]"><Phone className="h-4 w-4 text-[#2B4373]" aria-hidden="true" />{showPhone(a.phone)}</p>
+        <h2 className="text-p-lead font-bold text-p-navy">Phone number</h2>
+        <p className="mt-1 flex items-center gap-2 text-p-body font-semibold text-p-navy"><Phone className="h-4 w-4 text-p-blue" aria-hidden="true" />{showPhone(a.phone)}</p>
         <TextButton className="-ml-3" onClick={() => navigate('/mobile/member?tab=security&do=phone')} data-profile-phone>Change phone number</TextButton>
       </section>
 
       <section className={`${card} p-4`} aria-label="Needs approval" data-approval-fields>
-        <h2 className="text-[18px] font-bold text-[#1B2A4E]">The church office checks these</h2>
-        <p className="text-[15px] text-[#5C636B]">Ask for a change. Your details stay the same until it is approved.</p>
-        <dl className="mt-1 divide-y divide-[#E3E7EE]">
+        <h2 className="text-p-lead font-bold text-p-navy">The church office checks these</h2>
+        <p className="text-p-body text-p-quiet">Ask for a change. Your details stay the same until it is approved.</p>
+        <dl className="mt-1 divide-y divide-p-line">
           {APPROVAL_FIELDS.map((f) => {
             const waiting = mine.find((c) => c.field === f.id && c.status === 'Sent');
             return (
               <div key={f.id} className="py-2.5" data-approval-field={f.id}>
-                <dt className="text-[15px] text-[#5C636B]">{f.label}</dt>
+                <dt className="text-p-body text-p-quiet">{f.label}</dt>
                 <dd className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="break-words text-[16px] font-semibold text-[#1B2A4E]">{f.id === 'dob' ? fmtDob(p.dob) : p[f.id]}</span>
+                  <span className="break-words text-p-body font-semibold text-p-navy">{f.id === 'dob' ? fmtDob(p.dob) : p[f.id]}</span>
                   {waiting ? (
-                    <span className="inline-flex items-center gap-1 text-[15px] font-semibold text-[#8A4B00]"><Clock className="h-4 w-4" aria-hidden="true" />Change sent</span>
+                    <span className="inline-flex items-center gap-1 text-p-body font-semibold text-p-wait"><Clock className="h-4 w-4" aria-hidden="true" />Change sent</span>
                   ) : asking !== f.id && (
                     <TextButton onClick={() => startAsk(f.id)} data-ask-change={f.id}>Ask to change</TextButton>
                   )}
@@ -209,15 +209,15 @@ export function ProfileTab() {
 
       {mine.length > 0 && (
         <section className={`${card} p-4`} aria-label="My requests" data-change-requests>
-          <h2 className="text-[18px] font-bold text-[#1B2A4E]">My requests</h2>
-          <ul className="mt-1 divide-y divide-[#E3E7EE]">
+          <h2 className="text-p-lead font-bold text-p-navy">My requests</h2>
+          <ul className="mt-1 divide-y divide-p-line">
             {mine.map((c) => (
               <li key={c.id} className="py-2.5" data-change-request={c.status}>
-                <p className="flex flex-wrap items-center justify-between gap-2 text-[16px] font-semibold text-[#1B2A4E]">
+                <p className="flex flex-wrap items-center justify-between gap-2 text-p-body font-semibold text-p-navy">
                   {APPROVAL_FIELDS.find((f) => f.id === c.field)!.label}: {c.field === 'dob' ? fmtDob(c.to) : c.to}
-                  <span className={`rounded-full px-3 py-0.5 text-[14px] font-bold ${c.status === 'Approved' ? 'bg-[#EEF6DA] text-[#3D5A0A]' : c.status === 'Sent' ? 'bg-[#FFF4E5] text-[#8A4B00]' : 'bg-[#F2F4F8] text-[#5C636B]'}`}>{c.status}</span>
+                  <span className={`rounded-full px-3 py-0.5 text-p-label font-bold ${c.status === 'Approved' ? 'bg-p-soft-lemon text-p-ok' : c.status === 'Sent' ? 'bg-p-wait-soft text-p-wait' : 'bg-p-page text-p-quiet'}`}>{c.status}</span>
                 </p>
-                {c.reason && <p className="text-[15px] text-[#5C636B]">Reason: {c.reason}</p>}
+                {c.reason && <p className="text-p-body text-p-quiet">Reason: {c.reason}</p>}
               </li>
             ))}
           </ul>

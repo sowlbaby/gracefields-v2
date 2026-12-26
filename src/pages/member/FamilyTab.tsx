@@ -1,3 +1,4 @@
+import { EmptyState, Illustration } from '../../components/pwa';
 import { FormEvent, useState } from 'react';
 import { Baby, Phone, UserMinus, UserPlus } from 'lucide-react';
 import { useMemberAccount } from '../../member/useMemberApp';
@@ -34,11 +35,11 @@ export function FamilyTab() {
   };
 
   return (
-    <div className="space-y-4" data-member-family>
+    <div className="mx-auto max-w-xl space-y-4" data-member-family>
       {note && <Note>{note}</Note>}
       {toAnswer.map((f) => (
-        <section key={f.id} className={`${card} space-y-3 border-[#2B4373] p-4`} data-family-agree={f.id}>
-          <p className="text-[16px] text-[#1B2A4E]">
+        <section key={f.id} className={`${card} space-y-3 border-p-blue p-4`} data-family-agree={f.id}>
+          <p className="text-p-body text-p-navy">
             <strong>{accountOf(f.userId)?.firstName}</strong> asked to {f.kind === 'add' ? 'add' : 'remove'} <strong>{f.person}</strong>{f.relation ? ` (${f.relation.toLowerCase()})` : ''} {f.kind === 'add' ? 'to' : 'from'} your household. Do you agree?
           </p>
           <Primary onClick={() => { answerFamily(f.id, a.userId, true); setNote('Thank you. The church office will check it.'); }} data-family-yes>I agree</Primary>
@@ -47,34 +48,42 @@ export function FamilyTab() {
       ))}
 
       {!h ? (
-        <p className={`${card} p-5 text-[16px] text-[#5C636B]`} data-empty>No household on your record yet. Ask to add someone below.</p>
+        <div data-empty><EmptyState art="family" title="No household on your record yet" detail="Ask to add someone below." /></div>
       ) : (
-        <section className={`${card} p-4`} aria-label={h.name}>
-          <h2 className="text-[18px] font-bold text-[#1B2A4E]">{h.name}</h2>
-          <ul className="mt-1 divide-y divide-[#E3E7EE]">
+        <section className={`${card} overflow-hidden`} aria-label={h.name}>
+          <div className="flex items-end justify-between gap-3 bg-p-soft-purple px-4 pt-4">
+            <h2 className="pb-4 text-p-title font-bold text-p-navy">{h.name}</h2>
+            <Illustration name="family" large className="h-[84px] w-auto max-w-[40%]" />
+          </div>
+          <ul className="divide-y divide-p-line px-4">
             {h.others.map((p) => {
               const see = visibleAbout(h.me, p, h.isParent);
               return (
                 <li key={p.name} className="py-3" data-family-person={p.name}>
-                  <p className="text-[17px] font-bold text-[#1B2A4E]">{p.name}</p>
-                  <p className="text-[15px] text-[#5C636B]">{p.relation}{p.age !== undefined ? ` · ${p.age} years` : ''}</p>
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-p-soft-blue text-p-body font-bold text-p-navy" aria-hidden="true">{p.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>
+                    <div className="min-w-0">
+                      <p className="text-p-lead font-semibold text-p-navy">{p.name}</p>
+                      <p className="text-p-label font-medium text-p-quiet">{p.relation}{p.age !== undefined ? ` · ${p.age} years` : ''}</p>
+                    </div>
+                  </div>
                   {see.includes('contact') && p.phone && !p.child && (
-                    <a href={`tel:${p.phone}`} className="mt-1 inline-flex min-h-[44px] items-center gap-2 text-[16px] font-bold text-[#2B4373]"><Phone className="h-4 w-4" aria-hidden="true" />{showPhone(p.phone)}</a>
+                    <a href={`tel:${p.phone}`} className="mt-1 inline-flex min-h-11 items-center gap-2 text-p-body font-bold text-p-blue"><Phone className="h-4 w-4" aria-hidden="true" />{showPhone(p.phone)}</a>
                   )}
                   {see.includes('child') && p.child && (
-                    <dl className="mt-2 space-y-1 rounded-[12px] bg-[#F4F6FA] p-3 text-[15px]" data-child-details>
-                      <div><dt className="inline text-[#5C636B]">Class: </dt><dd className="inline font-semibold text-[#1B2A4E]">{p.child.className}</dd></div>
-                      <div><dt className="inline text-[#5C636B]">Last check in: </dt><dd className="inline font-semibold text-[#1B2A4E]">{p.child.lastCheckIn}</dd></div>
-                      <div><dt className="inline text-[#5C636B]">Pickup people: </dt><dd className="inline font-semibold text-[#1B2A4E]">{p.child.pickup.join(', ')}</dd></div>
-                      {p.child.allergies && <div><dt className="inline text-[#5C636B]">Allergies: </dt><dd className="inline font-semibold text-[#1B2A4E]">{p.child.allergies}</dd></div>}
+                    <dl className="mt-3 space-y-1 rounded-p-ctl bg-p-soft-lemon p-3 text-p-body" data-child-details>
+                      <div><dt className="inline text-p-quiet">Class: </dt><dd className="inline font-semibold text-p-navy">{p.child.className}</dd></div>
+                      <div><dt className="inline text-p-quiet">Last check in: </dt><dd className="inline font-semibold text-p-navy">{p.child.lastCheckIn}</dd></div>
+                      <div><dt className="inline text-p-quiet">Pickup people: </dt><dd className="inline font-semibold text-p-navy">{p.child.pickup.join(', ')}</dd></div>
+                      {p.child.allergies && <div><dt className="inline text-p-quiet">Allergies: </dt><dd className="inline font-semibold text-p-navy">{p.child.allergies}</dd></div>}
                     </dl>
                   )}
                 </li>
               );
             })}
-            {!h.others.length && <li className="py-3 text-[16px] text-[#5C636B]">Only you are on this household.</li>}
+            {!h.others.length && <li className="py-3 text-p-body text-p-quiet">Only you are on this household.</li>}
           </ul>
-          {h.isParent && <p className="mt-2 flex items-center gap-2 text-[15px] text-[#5C636B]"><Baby className="h-4 w-4" aria-hidden="true" />To change pickup people, speak to the children’s church desk.</p>}
+          {h.isParent && <p className="flex items-center gap-2 border-t border-p-line px-4 py-3 text-p-label text-p-quiet"><Baby className="h-4 w-4" aria-hidden="true" />To change pickup people, speak to the children’s church desk.</p>}
         </section>
       )}
 
@@ -109,7 +118,7 @@ export function FamilyTab() {
               </select>
             </div>
           )}
-          {otherAdult && <p className="text-[15px] text-[#5C636B]">{accountOf(otherAdult)?.firstName} will be asked to agree first.</p>}
+          {otherAdult && <p className="text-p-body text-p-quiet">{accountOf(otherAdult)?.firstName} will be asked to agree first.</p>}
           <ErrorText>{error}</ErrorText>
           <Primary type="submit" data-family-send>Send</Primary>
           <Secondary onClick={() => setMode(null)}>Cancel</Secondary>
@@ -118,12 +127,12 @@ export function FamilyTab() {
 
       {mine.length > 0 && (
         <section className={`${card} p-4`} aria-label="My requests">
-          <h2 className="text-[18px] font-bold text-[#1B2A4E]">My requests</h2>
-          <ul className="mt-1 divide-y divide-[#E3E7EE]">
+          <h2 className="text-p-lead font-bold text-p-navy">My requests</h2>
+          <ul className="mt-1 divide-y divide-p-line">
             {mine.map((f) => (
               <li key={f.id} className="py-2.5" data-family-request={f.status}>
-                <p className="text-[16px] font-semibold text-[#1B2A4E]">{f.kind === 'add' ? 'Add' : 'Remove'} {f.person}</p>
-                <p className="text-[15px] text-[#5C636B]">{f.status}{f.reason ? `. ${f.reason}` : ''}</p>
+                <p className="text-p-body font-semibold text-p-navy">{f.kind === 'add' ? 'Add' : 'Remove'} {f.person}</p>
+                <p className="text-p-body text-p-quiet">{f.status}{f.reason ? `. ${f.reason}` : ''}</p>
               </li>
             ))}
           </ul>

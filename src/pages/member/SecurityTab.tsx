@@ -77,11 +77,11 @@ export function SecurityTab() {
   };
 
   return (
-    <div className="space-y-4" data-member-security>
+    <div className="mx-auto max-w-xl space-y-4" data-member-security>
       {note && <Note>{note}</Note>}
 
       <section className={`${card} p-4`} aria-label="PIN">
-        <h2 className="flex items-center gap-2 text-[18px] font-bold text-[#1B2A4E]"><KeyRound className="h-5 w-5 text-[#2B4373]" aria-hidden="true" />PIN</h2>
+        <h2 className="flex items-center gap-3 text-p-lead font-semibold text-p-navy"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue"><KeyRound className="h-5 w-5 text-p-navy" aria-hidden="true" /></span>PIN</h2>
         {open !== 'pin' ? (
           <TextButton className="-ml-3" onClick={() => { setOpen('pin'); setError(''); }} data-security-pin>{hasPin ? 'Change PIN' : 'Set a PIN'}</TextButton>
         ) : (
@@ -108,8 +108,8 @@ export function SecurityTab() {
       </section>
 
       <section className={`${card} p-4`} aria-label="Phone number">
-        <h2 className="flex items-center gap-2 text-[18px] font-bold text-[#1B2A4E]"><Phone className="h-5 w-5 text-[#2B4373]" aria-hidden="true" />Phone number</h2>
-        <p className="text-[16px] font-semibold text-[#1B2A4E]" data-security-phone-now>{showPhone(a.phone)}</p>
+        <h2 className="flex items-center gap-3 text-p-lead font-semibold text-p-navy"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue"><Phone className="h-5 w-5 text-p-navy" aria-hidden="true" /></span>Phone number</h2>
+        <p className="text-p-body font-semibold text-p-navy" data-security-phone-now>{showPhone(a.phone)}</p>
         {open !== 'phone' ? (
           <TextButton className="-ml-3" onClick={() => { setOpen('phone'); setError(''); }} data-security-phone>Change phone number</TextButton>
         ) : !codeSent ? (
@@ -118,7 +118,7 @@ export function SecurityTab() {
               <label htmlFor="sec-phone" className={label}>New phone number</label>
               <input id="sec-phone" type="tel" inputMode="tel" autoComplete="tel" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} className={field} />
             </div>
-            <p className="text-[15px] text-[#5C636B]">We will send a code to the new number and tell your old number. Giving and statements wait {HOLD_HOURS} hours after a change.</p>
+            <p className="text-p-body text-p-quiet">We will send a code to the new number and tell your old number. Giving and statements wait {HOLD_HOURS} hours after a change.</p>
             <ErrorText>{error}</ErrorText>
             <Primary type="submit" data-phone-send>Send code</Primary>
             <Secondary onClick={() => setOpen(null)}>Cancel</Secondary>
@@ -137,17 +137,17 @@ export function SecurityTab() {
       </section>
 
       <section className={`${card} p-4`} aria-label="My devices" data-devices>
-        <h2 className="flex items-center gap-2 text-[18px] font-bold text-[#1B2A4E]"><Smartphone className="h-5 w-5 text-[#2B4373]" aria-hidden="true" />My devices</h2>
-        <ul className="mt-1 divide-y divide-[#E3E7EE]">
+        <h2 className="flex items-center gap-3 text-p-lead font-semibold text-p-navy"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue"><Smartphone className="h-5 w-5 text-p-navy" aria-hidden="true" /></span>My devices</h2>
+        <ul className="mt-1 divide-y divide-p-line">
           <li className="py-2.5">
-            <p className="text-[16px] font-semibold text-[#1B2A4E]">{thisDeviceName()}</p>
-            <p className="text-[14px] text-[#5C636B]">This device</p>
+            <p className="text-p-body font-semibold text-p-navy">{thisDeviceName()}</p>
+            <p className="text-p-label text-p-quiet">This device</p>
           </li>
           {others.map((d) => (
             <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5" data-device={d.id}>
               <div>
-                <p className="text-[16px] font-semibold text-[#1B2A4E]">{d.name}</p>
-                <p className="text-[14px] text-[#5C636B]">Last used {WHEN(d.lastSeen)}</p>
+                <p className="text-p-body font-semibold text-p-navy">{d.name}</p>
+                <p className="text-p-label text-p-quiet">Last used {WHEN(d.lastSeen)}</p>
               </div>
               <TextButton onClick={() => { signOutOther(a.userId, d.id); setNote(`${d.name} is signed out.`); }} data-device-signout><LogOut className="mr-1 h-4 w-4" aria-hidden="true" />Sign out</TextButton>
             </li>
@@ -156,29 +156,29 @@ export function SecurityTab() {
       </section>
 
       <section className={`${card} p-4`} aria-label="Recent sign ins" data-signins>
-        <h2 className="text-[18px] font-bold text-[#1B2A4E]">Recent sign ins</h2>
+        <h2 className="text-p-lead font-bold text-p-navy">Recent sign ins</h2>
         {signIns.length ? (
-          <ul className="mt-1 divide-y divide-[#E3E7EE]">
+          <ul className="mt-1 divide-y divide-p-line">
             {signIns.slice(0, 5).map((s, i) => (
               <li key={i} className="py-2.5">
-                <p className="text-[16px] text-[#1B2A4E]">{s.device}</p>
-                <p className="text-[14px] text-[#5C636B]">{WHEN(s.at)} · near {s.place}</p>
+                <p className="text-p-body text-p-navy">{s.device}</p>
+                <p className="text-p-label text-p-quiet">{WHEN(s.at)} · near {s.place}</p>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-[16px] text-[#5C636B]">Only this device so far.</p>
+          <p className="mt-1 text-p-body text-p-quiet">Only this device so far.</p>
         )}
-        <p className="mt-2 text-[15px] text-[#5C636B]">Do not know one of these? Use “I lost my phone” below.</p>
+        <p className="mt-2 text-p-body text-p-quiet">Do not know one of these? Use “I lost my phone” below.</p>
       </section>
 
       <section className={`${card} space-y-3 p-4`} aria-label="I lost my phone">
-        <h2 className="flex items-center gap-2 text-[18px] font-bold text-[#1B2A4E]"><ShieldAlert className="h-5 w-5 text-[#2B4373]" aria-hidden="true" />I lost my phone</h2>
+        <h2 className="flex items-center gap-3 text-p-lead font-semibold text-p-navy"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue"><ShieldAlert className="h-5 w-5 text-p-navy" aria-hidden="true" /></span>I lost my phone</h2>
         {open !== 'lost' ? (
           <Secondary onClick={() => setOpen('lost')} data-security-lost>Sign out everywhere else</Secondary>
         ) : (
           <>
-            <p className="text-[16px] text-[#1B2A4E]">Every other phone will be signed out now. You stay signed in here.</p>
+            <p className="text-p-body text-p-navy">Every other phone will be signed out now. You stay signed in here.</p>
             <Primary onClick={() => { const n = signOutEverywhereElse(a.userId); close(n ? `Signed out on ${n} other ${n === 1 ? 'phone' : 'phones'}.` : 'No other phones were signed in.'); }} data-lost-confirm>Sign out everywhere else</Primary>
             <Secondary onClick={() => setOpen(null)}>Cancel</Secondary>
           </>

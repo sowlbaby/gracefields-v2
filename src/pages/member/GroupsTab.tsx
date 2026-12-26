@@ -1,13 +1,14 @@
+import { Button as PwaButton, EmptyState } from '../../components/pwa';
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, Clock, LogOut, MapPin, MessageCircle, Search, User, UserPlus } from 'lucide-react';
+import { ArrowLeftRight, Clock, LogOut, MapPin, MessageCircle, Search, User, UserPlus, Users } from 'lucide-react';
 import { useGroups } from '../../context/GroupsContext';
 import { Group } from '../../data/groupsData';
 import { useMemberAccount, useChatOn } from '../../member/useMemberApp';
 import { MemberAccount } from '../../member/accounts';
 import { showPhone } from '../../member/signin';
 import { useGroupTypesHere, useSettingValue } from '../../settings/useProcessRules';
-import { ErrorText, Note, Primary, Secondary, TextButton, card, field, label } from '../../components/member/memberUi';
+import { ErrorText, Note, Primary, Secondary, card, field, label, segBox, segBtn } from '../../components/member/memberUi';
 import { nextMeeting } from './HomeTab';
 import { time12 } from './ServicesTab';
 
@@ -71,13 +72,20 @@ export function GroupsTab() {
     const pending = pendingFor(g);
     return (
       <li key={g.id} className={`${card} p-4`} data-group={g.id}>
-        <p className="text-[13px] font-bold uppercase tracking-wide text-[#5C636B]">{g.type}</p>
-        <h3 className="text-[18px] font-bold text-[#1B2A4E]">{g.name}</h3>
-        {leader && <p className="flex items-center gap-2 text-[15px] text-[#363F48]"><User className="h-4 w-4 text-[#2B4373]" aria-hidden="true" />Led by {leader.name}</p>}
-        <p className="flex items-center gap-2 text-[15px] text-[#363F48]"><Clock className="h-4 w-4 text-[#2B4373]" aria-hidden="true" />{isMine ? `Next: ${nextMeeting(g.day)} · ` : `${g.day} · `}{time12(g.time)}</p>
-        <p className="flex items-center gap-2 text-[15px] text-[#363F48]"><MapPin className="h-4 w-4 text-[#2B4373]" aria-hidden="true" />{g.locality}</p>
+        <div className="flex items-start gap-3">
+          <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-p-ctl ${g.type === 'Homecell' ? 'bg-p-soft-lemon' : g.type === 'Ministry' ? 'bg-p-soft-purple' : 'bg-p-soft-teal'} text-p-navy`}><Users className="h-6 w-6" aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-p-label font-bold text-p-quiet">{g.type}</p>
+            <h3 className="text-p-lead font-semibold text-p-navy">{g.name}</h3>
+          </div>
+        </div>
+        <div className="mt-3 space-y-1">
+          {leader && <p className="flex items-center gap-2 text-p-body text-p-text"><User className="h-5 w-5 text-p-navy" aria-hidden="true" />Led by {leader.name}</p>}
+          <p className="flex items-center gap-2 text-p-body text-p-text"><Clock className="h-5 w-5 text-p-navy" aria-hidden="true" />{isMine ? `Next: ${nextMeeting(g.day)} · ` : `${g.day} · `}{time12(g.time)}</p>
+          <p className="flex items-center gap-2 text-p-body text-p-text"><MapPin className="h-5 w-5 text-p-navy" aria-hidden="true" />{g.locality}</p>
+        </div>
         {pending ? (
-          <p className="mt-2 rounded-[12px] bg-[#FFF4E5] px-3 py-2 text-[15px] font-semibold text-[#8A4B00]" data-group-pending>{pending.kind === 'Leave' ? 'Request to leave sent' : 'Request sent'}. Pending.</p>
+          <p className="mt-2 rounded-p-ctl bg-p-wait-soft px-3 py-2 text-p-body font-semibold text-p-wait" data-group-pending>{pending.kind === 'Leave' ? 'Request to leave sent' : 'Request sent'}. Pending.</p>
         ) : isMine ? (
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {chatOn && <Secondary onClick={() => navigate('/mobile/member?tab=chat')} data-group-chat><MessageCircle className="h-5 w-5" aria-hidden="true" />Open chat</Secondary>}
@@ -91,7 +99,7 @@ export function GroupsTab() {
         )}
         {asking?.g.id === g.id && (
           <form onSubmit={send} className="mt-3 space-y-3" noValidate data-group-form>
-            {asking.kind === 'join' && moving(g) && <p className="rounded-[12px] bg-[#E8ECF5] px-3 py-2 text-[15px] text-[#1B2A4E]" data-one-homecell>You can be in one Homecell. If approved, {g.name} replaces {myHomecell!.name}.</p>}
+            {asking.kind === 'join' && moving(g) && <p className="rounded-p-ctl bg-p-soft-blue px-3 py-2 text-p-body text-p-navy" data-one-homecell>You can be in one Homecell. If approved, {g.name} replaces {myHomecell!.name}.</p>}
             <div>
               <label htmlFor="grp-why" className={label}>{asking.kind === 'leave' ? 'Why are you leaving?' : 'A note for the leader (optional)'}</label>
               <input id="grp-why" value={why} onChange={(e) => setWhy(e.target.value)} className={field} />
@@ -106,15 +114,15 @@ export function GroupsTab() {
   };
 
   return (
-    <div className="space-y-4" data-member-groups>
-      <div role="tablist" aria-label="Groups" className="grid grid-cols-2 gap-1 rounded-full border border-[#DDE0E6] bg-white p-1">
+    <div className="mx-auto max-w-xl space-y-4" data-member-groups>
+      <div role="tablist" aria-label="Groups" className={segBox}>
         {(
           [
             ['mine', 'My groups'],
             ['find', 'Find a group'],
           ] as const
         ).map(([id, l]) => (
-          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`min-h-[44px] rounded-full text-[16px] font-bold ${view === id ? 'bg-[#1B2A4E] text-white' : 'text-[#1B2A4E]'}`} data-groups-view={id}>{l}</button>
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={segBtn(view === id)} data-groups-view={id}>{l}</button>
         ))}
       </div>
       {note && <Note>{note}</Note>}
@@ -123,19 +131,18 @@ export function GroupsTab() {
         <>
           <ul className="space-y-3">{mine.map((g) => groupCard(g, true))}</ul>
           {!mine.length && (
-            <div className={`${card} space-y-3 p-5`} data-empty>
-              <p className="text-[16px] text-[#5C636B]">You are not in a group yet.</p>
-              <TextButton className="-ml-3" onClick={() => setView('find')}>Find a group</TextButton>
+            <div data-empty>
+              <EmptyState art="homecell" title="You are not in a group yet" detail="A homecell is a good place to start." action={<PwaButton tone="navy" onClick={() => setView('find')}>Find a group</PwaButton>} />
             </div>
           )}
           {requests.length > 0 && (
             <section className={`${card} p-4`} aria-label="My requests" data-group-requests>
-              <h2 className="text-[18px] font-bold text-[#1B2A4E]">My requests</h2>
-              <ul className="mt-1 divide-y divide-[#E3E7EE]">
+              <h2 className="text-p-lead font-bold text-p-navy">My requests</h2>
+              <ul className="mt-1 divide-y divide-p-line">
                 {requests.map(({ g, r }) => (
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                    <span className="text-[16px] text-[#1B2A4E]">{r.kind === 'Leave' ? 'Leave' : r.kind === 'Transfer' ? 'Move to' : 'Join'} {g.name}</span>
-                    <span className="text-[15px] font-bold text-[#5C636B]" data-request-status={r.status}>{STATUS[r.status]}</span>
+                    <span className="text-p-body text-p-navy">{r.kind === 'Leave' ? 'Leave' : r.kind === 'Transfer' ? 'Move to' : 'Join'} {g.name}</span>
+                    <span className="text-p-body font-bold text-p-quiet" data-request-status={r.status}>{STATUS[r.status]}</span>
                   </li>
                 ))}
               </ul>
@@ -146,7 +153,7 @@ export function GroupsTab() {
         <>
           <div className="relative">
             <label htmlFor="grp-q" className="sr-only">Search groups</label>
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#5C636B]" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-p-quiet" aria-hidden="true" />
             <input id="grp-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search groups" className={`${field} pl-12`} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -166,7 +173,7 @@ export function GroupsTab() {
             </div>
           </div>
           <ul className="space-y-3">{found.map((g) => groupCard(g, false))}</ul>
-          {!found.length && <p className={`${card} p-5 text-[16px] text-[#5C636B]`} data-empty>No groups match. Try another type or area.</p>}
+          {!found.length && <div data-empty><EmptyState art="homecell" title="No groups match" detail="Try another type or area." /></div>}
         </>
       )}
     </div>

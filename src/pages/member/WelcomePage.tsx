@@ -22,10 +22,8 @@ export function WelcomePage() {
   if (roleId === 'member' && session) return <Navigate to={next ?? '/mobile/member'} replace />;
 
   return (
-    <AuthScreen testId="welcome">
-      <h1 className="text-[28px] font-bold leading-tight text-[#1B2A4E]">Welcome</h1>
-      <p className="text-[16px] text-[#5C636B]">{t('welcome.tagline')}</p>
-      <div className="space-y-3 pt-2">
+    <AuthScreen testId="welcome" title="Welcome" intro={t('welcome.tagline')} art="welcome">
+      <div className="space-y-3">
         <Primary onClick={() => navigate(`/welcome/sign-in${carry}`)} data-welcome="phone">
           <Phone className="h-5 w-5" aria-hidden="true" />
           {t('welcome.continue')}
@@ -33,9 +31,9 @@ export function WelcomePage() {
         <Secondary onClick={() => navigate(`/welcome/new${carry}`)} data-welcome="new">{t('welcome.new')}</Secondary>
         <Secondary onClick={() => setSheet(sheet === 'help' ? null : 'help')} aria-expanded={sheet === 'help'}>{t('welcome.help')}</Secondary>
       </div>
-      {sheet === 'help' && <p className={`${card} p-4 text-[16px] text-[#1B2A4E]`}>{t('welcome.helpText')}</p>}
+      {sheet === 'help' && <p className={`${card} p-4 text-p-body text-p-navy`}>{t('welcome.helpText')}</p>}
 
-      <button type="button" onClick={() => navigate('/help-now')} className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#B42318] bg-white px-5 text-[16px] font-bold text-[#B42318]" data-welcome="help-now">
+      <button type="button" onClick={() => navigate('/help-now')} className="p-press flex min-h-13 w-full items-center justify-center gap-2 rounded-p-ctl border-2 border-p-stop bg-p-card px-5 text-p-body font-bold text-p-stop focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-p-navy" data-welcome="help-now">
         <LifeBuoy className="h-5 w-5" aria-hidden="true" />
         {t('welcome.helpNow')}
       </button>
@@ -52,18 +50,18 @@ export function WelcomePage() {
       </div>
 
       {sheet === 'privacy' && (
-        <section className={`${card} space-y-2 p-4 text-[16px] text-[#363F48]`} aria-label={t('welcome.privacy')}>
+        <section className={`${card} space-y-2 p-4 text-p-body text-p-text`} aria-label={t('welcome.privacy')}>
           <p>Gracefields Chapel keeps your record so we can care for you, plan services and keep children safe.</p>
           <p>Prayer requests, giving and care are private. Only the people you choose, or who must, can see them.</p>
           <p>You can ask for a copy of your data, a correction, or to close your account at any time.</p>
         </section>
       )}
       {sheet === 'times' && (
-        <ul className={`${card} divide-y divide-[#E3E7EE]`} aria-label={t('welcome.times')} data-service-times>
+        <ul className={`${card} divide-y divide-p-line`} aria-label={t('welcome.times')} data-service-times>
           {TIMES.map((s) => (
             <li key={s.id} className="px-4 py-3">
-              <p className="text-[16px] font-bold text-[#1B2A4E]">{s.name}</p>
-              <p className="text-[15px] text-[#5C636B]">{recurrenceLabel(s)} · {s.venue}</p>
+              <p className="text-p-body font-bold text-p-navy">{s.name}</p>
+              <p className="text-p-body text-p-quiet">{recurrenceLabel(s)} · {s.venue}</p>
             </li>
           ))}
         </ul>

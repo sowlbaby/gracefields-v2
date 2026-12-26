@@ -143,21 +143,21 @@ export function MemberShell() {
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-p-page text-p-body text-p-text lg:pl-[240px]" data-member-shell>
       {/* Desktop: the same items in the dark blue sidebar. */}
-      <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col bg-[#1B2A4E] px-3 py-5 lg:flex" aria-label={t('nav.main')}>
+      <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col bg-p-navy px-3 py-5 lg:flex" aria-label={t('nav.main')}>
         <div className="flex items-center gap-3 px-3 pb-6">
-          <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-white/10 text-[15px] font-bold text-[#A6CE39]" aria-hidden="true">GF</span>
-          <span className="text-[16px] font-bold text-white">Gracefields</span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-p-ctl bg-white/10 text-p-body font-bold text-p-lemon" aria-hidden="true">GF</span>
+          <span className="text-p-body font-bold text-white">Gracefields</span>
         </div>
         <nav className="flex-1 space-y-1">
           {items.map((i) => (
             <Link key={i.id} to={i.to} aria-current={i.active ? 'page' : undefined} data-member-side={i.id}
-              className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 text-[16px] font-semibold ${i.active ? 'bg-[#A6CE39] text-[#1B2A4E]' : i.centre ? 'text-[#A6CE39] hover:bg-white/10' : 'text-white/85 hover:bg-white/10'}`}>
+              className={`flex min-h-12 items-center gap-3 rounded-p-ctl px-3 text-p-body font-semibold ${i.active ? 'bg-p-lemon text-p-navy' : i.centre ? 'text-p-lemon hover:bg-white/10' : 'text-white/85 hover:bg-white/10'}`}>
               <i.icon className="h-5 w-5" aria-hidden="true" />
               {i.label}
             </Link>
           ))}
         </nav>
-        <button type="button" onClick={() => setSigningOut(true)} className="flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 text-[16px] font-semibold text-white/85 hover:bg-white/10">
+        <button type="button" onClick={() => setSigningOut(true)} className="flex min-h-12 items-center gap-3 rounded-p-ctl px-3 text-p-body font-semibold text-white/85 hover:bg-white/10">
           <LogOut className="h-5 w-5" aria-hidden="true" />
           {t('me.signOut')}
         </button>

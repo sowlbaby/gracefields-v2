@@ -9,7 +9,7 @@ import { accountOf } from '../../member/accounts';
 import { showPhone } from '../../member/signin';
 import { getMember, setMember, useMember } from '../../member/session';
 import { scopeName } from '../../settings/branches';
-import { AuthScreen, Note, Primary, Secondary, TextButton, card } from '../../components/member/memberUi';
+import { AuthScreen, Note, Primary, Secondary, TextButton, card, CheckCard } from '../../components/member/memberUi';
 
 type Step = 0 | 1 | 2 | 3;
 const STEPS = ['setup.privacy', 'setup.messages', 'setup.details', 'setup.notifications'] as const;
@@ -39,22 +39,21 @@ export function SetupPage() {
   };
   const next = () => (step === 3 ? done() : setStep((step + 1) as Step));
   const box = (k: keyof typeof consent, text: string) => (
-    <label className="flex min-h-[48px] items-center gap-3 text-[16px] text-[#1B2A4E]">
-      <input type="checkbox" checked={consent[k]} onChange={(e) => setConsent({ ...consent, [k]: e.target.checked })} className="h-5 w-5 accent-[#2B4373]" data-consent={k} />
+    <CheckCard checked={consent[k]} onChange={(v) => setConsent({ ...consent, [k]: v })} data-consent={k}>
       {text}
-    </label>
+    </CheckCard>
   );
 
   return (
-    <AuthScreen title={t(STEPS[step])} testId={`setup-${step}`}>
+    <AuthScreen title={t(STEPS[step])} testId={`setup-${step}`} progress={[step + 1, STEPS.length]}>
       <div className="flex items-center justify-between">
-        <p className="text-[15px] font-bold text-[#5C636B]">{t('setup.title')} · {step + 1} of 4</p>
+        <p className="text-p-body font-bold text-p-quiet">{t('setup.title')} · {step + 1} of {STEPS.length}</p>
         <TextButton onClick={done} data-setup="skip">{t('setup.skip')}</TextButton>
       </div>
-      <div className={`${card} space-y-1 p-4`}>
+      <div className={step === 2 ? `${card} space-y-1 p-4` : 'space-y-3'}>
         {step === 0 && (
           <>
-            <p className="pb-2 text-[16px] text-[#363F48]">{t('setup.privacyText')}</p>
+            <p className="pb-2 text-p-body text-p-text">{t('setup.privacyText')}</p>
             {box('photos', t('setup.photos'))}
             {box('directory', t('setup.directory'))}
           </>
@@ -68,11 +67,11 @@ export function SetupPage() {
         )}
         {step === 2 && (
           <>
-            <dl className="space-y-2 pb-2 text-[16px]">
+            <dl className="space-y-2 pb-2 text-p-body">
               {[['Name', a.fullName], ['Phone', showPhone(a.phone)], ['Branch', scopeName(a.branchId)], ...(a.membershipNo ? [['Membership number', a.membershipNo]] : [])].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3">
-                  <dt className="text-[#5C636B]">{k}</dt>
-                  <dd className="text-right font-bold text-[#1B2A4E]">{v}</dd>
+                  <dt className="text-p-quiet">{k}</dt>
+                  <dd className="text-right font-bold text-p-navy">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -81,7 +80,7 @@ export function SetupPage() {
         )}
         {step === 3 && (
           <>
-            <p className="pb-2 text-[16px] text-[#363F48]">{t('setup.notificationsText')}</p>
+            <p className="pb-2 text-p-body text-p-text">{t('setup.notificationsText')}</p>
             <Secondary
               onClick={() => {
                 if ('Notification' in window) Notification.requestPermission().catch(() => undefined);

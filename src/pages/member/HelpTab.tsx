@@ -1,3 +1,4 @@
+import { EmptyState } from '../../components/pwa';
 import { FormEvent, useState } from 'react';
 import { Bell, CalendarCheck, ChevronDown, Download, HeartHandshake, KeyRound, MapPin, Phone, ScanLine, Search, Smartphone, UserCheck } from 'lucide-react';
 import { getBranch } from '../../settings/branches';
@@ -40,43 +41,43 @@ export function HelpTab() {
   };
 
   return (
-    <div className="space-y-4" data-member-help>
+    <div className="mx-auto max-w-xl space-y-4" data-member-help>
       <div className="relative">
         <label htmlFor="help-q" className="sr-only">Search help</label>
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#5C636B]" aria-hidden="true" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-p-quiet" aria-hidden="true" />
         <input id="help-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search help" className={`${field} pl-12`} />
       </div>
 
       <ul className="space-y-2" aria-label="Guides">
         {shown.map((g) => (
           <li key={g.id} className={card}>
-            <button type="button" onClick={() => setOpen(open === g.id ? null : g.id)} aria-expanded={open === g.id} className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 text-left text-[17px] font-bold text-[#1B2A4E]" data-help-guide={g.id}>
+            <button type="button" onClick={() => setOpen(open === g.id ? null : g.id)} aria-expanded={open === g.id} className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left text-p-lead font-bold text-p-navy" data-help-guide={g.id}>
               {g.title}
-              <ChevronDown className={`h-5 w-5 shrink-0 text-[#5C636B] transition-transform ${open === g.id ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <ChevronDown className={`h-5 w-5 shrink-0 text-p-quiet transition-transform ${open === g.id ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
             {open === g.id && (
               <ol className="space-y-3 px-4 pb-4">
                 {g.steps.map(([Icon, text], i) => (
                   <li key={i} className="flex items-center gap-3">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[#E8ECF5] text-[#2B4373]"><Icon className="h-6 w-6" aria-hidden="true" /></span>
-                    <span className="text-[16px] text-[#1B2A4E]">{i + 1}. {text}</span>
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue text-p-blue"><Icon className="h-6 w-6" aria-hidden="true" /></span>
+                    <span className="text-p-body text-p-navy">{i + 1}. {text}</span>
                   </li>
                 ))}
               </ol>
             )}
           </li>
         ))}
-        {!shown.length && <li className={`${card} p-4 text-[16px] text-[#5C636B]`} data-empty>Nothing found. Try other words, or contact your branch below.</li>}
+        {!shown.length && <li data-empty><EmptyState art="chat" title="Nothing found" detail="Try other words, or contact your branch below." /></li>}
       </ul>
 
       <section className={`${card} space-y-2 p-4`} aria-label="Contact my branch" data-help-contact>
-        <h2 className="text-[18px] font-bold text-[#1B2A4E]">Contact {branch.name}</h2>
-        <a href={`tel:${branch.phone.replace(/\s/g, '')}`} className="flex min-h-[48px] items-center gap-3 text-[16px] font-bold text-[#2B4373]"><Phone className="h-5 w-5" aria-hidden="true" />{branch.phone}</a>
-        <p className="flex items-start gap-3 text-[16px] text-[#363F48]"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#2B4373]" aria-hidden="true" />{branch.address}</p>
+        <h2 className="text-p-lead font-bold text-p-navy">Contact {branch.name}</h2>
+        <a href={`tel:${branch.phone.replace(/\s/g, '')}`} className="flex min-h-12 items-center gap-3 text-p-body font-bold text-p-blue"><Phone className="h-5 w-5" aria-hidden="true" />{branch.phone}</a>
+        <p className="flex items-start gap-3 text-p-body text-p-text"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-p-blue" aria-hidden="true" />{branch.address}</p>
       </section>
 
       <section className={`${card} p-4`} aria-label="Report a problem">
-        <h2 className="text-[18px] font-bold text-[#1B2A4E]">Report a problem</h2>
+        <h2 className="text-p-lead font-bold text-p-navy">Report a problem</h2>
         {sent ? (
           <div className="mt-2"><Note>Thank you. The church office will look at it.</Note></div>
         ) : (

@@ -1,7 +1,7 @@
 /* Gracefields service worker: works offline for the app shell and shows push notifications.
    Lock screens never show private content: private items only ever say the neutral line. */
-const CACHE = 'gfc-shell-v3';
-const SHELL = ['/', '/offline.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const CACHE = 'gfc-shell-v4';
+const SHELL = ['/', '/offline.html', '/illustrations/church-320.webp', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 const NEUTRAL = 'You have a new item in Gracefields CMS.';
 const PRIVATE = ['prayer', 'pastoral', 'welfare', 'safeguarding', 'giving'];
 

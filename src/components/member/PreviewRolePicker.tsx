@@ -23,15 +23,15 @@ export function PreviewRolePicker() {
   };
   return (
     <div className="relative" ref={ref}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox" aria-label="Switch preview role" className="flex min-h-[44px] items-center gap-1 rounded-full border border-[#DDE0E6] bg-white px-3 text-[15px] font-semibold text-[#1B2A4E]">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox" aria-label="Switch preview role" className="flex min-h-11 items-center gap-1 rounded-full border border-p-line bg-white px-3 text-p-body font-semibold text-p-navy">
         <span className="max-w-[72px] truncate">{role.shortLabel}</span>
-        <ChevronDown className="h-4 w-4 text-[#8A919A]" aria-hidden="true" />
+        <ChevronDown className="h-4 w-4 text-p-quiet" aria-hidden="true" />
       </button>
       {open && (
-        <ul role="listbox" aria-label="Switch preview role" className="absolute right-0 z-50 mt-2 max-h-[340px] w-[260px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[16px] border border-[#DDE0E6] bg-white p-2 shadow-lg">
+        <ul role="listbox" aria-label="Switch preview role" className="absolute right-0 z-50 mt-2 max-h-[340px] w-[260px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-p-card border border-p-line bg-white p-2 shadow-lg">
           {ROLES.map((r) => (
             <li key={r.id}>
-              <button type="button" role="option" aria-selected={r.id === roleId} onClick={() => pick(r.id)} className={`flex min-h-[44px] w-full items-center rounded-[12px] px-3 text-left text-[14px] font-semibold ${r.id === roleId ? 'bg-[#F1F8E0] text-[#1B2A4E]' : 'text-[#363F48] hover:bg-[#F2F4F8]'}`}>
+              <button type="button" role="option" aria-selected={r.id === roleId} onClick={() => pick(r.id)} className={`flex min-h-11 w-full items-center rounded-p-ctl px-3 text-left text-p-label font-semibold ${r.id === roleId ? 'bg-p-soft-lemon text-p-navy' : 'text-p-text hover:bg-p-page'}`}>
                 {r.label}
               </button>
             </li>

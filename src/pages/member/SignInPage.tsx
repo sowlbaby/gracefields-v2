@@ -158,34 +158,34 @@ export function SignInPage({ start = 'phone' }: { start?: 'phone' | 'new' }) {
 
   if (step === 'phone')
     return (
-      <AuthScreen title={forgot ? t('pin.forgot') : t('phone.title')} onBack={back} testId="phone">
+      <AuthScreen title={forgot ? t('pin.forgot') : t('phone.title')} onBack={back} testId="phone" progress={forgot ? undefined : [1, 4]}>
         <form onSubmit={send} className="space-y-4" noValidate>
           <div>
             <label htmlFor="m-phone" className={label}>{t('phone.label')}</label>
             <div className="flex gap-2">
-              <span className="inline-flex min-h-[48px] items-center rounded-[12px] border border-[#DDE0E6] bg-[#F4F6FA] px-3 text-[16px] font-bold text-[#1B2A4E]" aria-hidden="true">+233</span>
+              <span className="inline-flex min-h-12 items-center rounded-p-ctl border border-p-line bg-p-page px-3 text-p-body font-bold text-p-navy" aria-hidden="true">+233</span>
               <input id="m-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('phone.hint')} className={field} aria-describedby="m-phone-hint" />
             </div>
-            <p id="m-phone-hint" className="mt-1.5 text-[15px] text-[#5C636B]">{t('phone.hint')}</p>
+            <p id="m-phone-hint" className="mt-1.5 text-p-body text-p-quiet">{t('phone.hint')}</p>
           </div>
           <ErrorText>{error}</ErrorText>
           <Primary type="submit" data-signin="send">{t('phone.send')}</Primary>
         </form>
         <details className={`${card} p-4`} data-sample-numbers>
-          <summary className="min-h-[32px] cursor-pointer text-[16px] font-bold text-[#1B2A4E]">{t('phone.samples')}</summary>
-          <ul className="mt-2 divide-y divide-[#E3E7EE]">
+          <summary className="min-h-[32px] cursor-pointer text-p-body font-bold text-p-navy">{t('phone.samples')}</summary>
+          <ul className="mt-2 divide-y divide-p-line">
             {[...new Map(MEMBER_ACCOUNTS.map((a) => [a.phone, a])).values()].map((a) => (
               <li key={a.phone}>
-                <button type="button" onClick={() => setPhone(showPhone(a.phone))} className="flex min-h-[48px] w-full items-center justify-between gap-3 py-2 text-left" data-sample-phone={a.phone}>
-                  <span className="text-[15px] text-[#363F48]">{MEMBER_ACCOUNTS.filter((x) => x.phone === a.phone).map((x) => x.sample).join(' · ')}</span>
-                  <span className="shrink-0 text-[15px] font-bold tabular-nums text-[#1B2A4E]">{showPhone(a.phone)}</span>
+                <button type="button" onClick={() => setPhone(showPhone(a.phone))} className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left" data-sample-phone={a.phone}>
+                  <span className="text-p-body text-p-text">{MEMBER_ACCOUNTS.filter((x) => x.phone === a.phone).map((x) => x.sample).join(' · ')}</span>
+                  <span className="shrink-0 text-p-body font-bold tabular-nums text-p-navy">{showPhone(a.phone)}</span>
                 </button>
               </li>
             ))}
             <li>
-              <button type="button" onClick={() => setPhone('024 999 9999')} className="flex min-h-[48px] w-full items-center justify-between gap-3 py-2 text-left" data-sample-phone="unknown">
-                <span className="text-[15px] text-[#363F48]">Number we do not know</span>
-                <span className="shrink-0 text-[15px] font-bold tabular-nums text-[#1B2A4E]">024 999 9999</span>
+              <button type="button" onClick={() => setPhone('024 999 9999')} className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left" data-sample-phone="unknown">
+                <span className="text-p-body text-p-text">Number we do not know</span>
+                <span className="shrink-0 text-p-body font-bold tabular-nums text-p-navy">024 999 9999</span>
               </button>
             </li>
           </ul>
@@ -195,20 +195,20 @@ export function SignInPage({ start = 'phone' }: { start?: 'phone' | 'new' }) {
 
   if (step === 'code')
     return (
-      <AuthScreen title={t('code.title')} onBack={() => go('phone')} testId="code">
+      <AuthScreen title={t('code.title')} onBack={() => go('phone')} testId="code" progress={[2, 4]}>
         {/* The same words for every number: nothing here says whether the number belongs to anyone. */}
         <Note>{t('code.sentTo', { phone })}</Note>
         <form onSubmit={verify} className="space-y-4" noValidate>
           <div>
             <label htmlFor="m-code" className={label}>{t('code.label')}</label>
-            <input id="m-code" ref={codeRef} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))} className={`${field} text-center text-[22px] font-bold tracking-[0.3em]`} />
-            <p className="mt-1.5 text-[15px] text-[#5C636B]">{t('code.sample')}</p>
+            <input id="m-code" ref={codeRef} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))} className={`${field} text-center text-p-title font-bold tracking-[0.3em]`} />
+            <p className="mt-1.5 text-p-body text-p-quiet">{t('code.sample')}</p>
           </div>
           <ErrorText>{error}</ErrorText>
           <Primary type="submit" data-signin="verify">{t('code.check')}</Primary>
         </form>
         <div className="flex flex-wrap justify-between">
-          <TextButton onClick={() => send()} disabled={wait > 0} className="disabled:text-[#8A919A] disabled:no-underline" data-signin="resend">
+          <TextButton onClick={() => send()} disabled={wait > 0} className="disabled:text-p-quiet disabled:no-underline" data-signin="resend">
             {wait > 0 ? t('code.resendIn', { s: wait }) : t('code.resend')}
           </TextButton>
           <TextButton onClick={() => go('phone')}>{t('code.otherNumber')}</TextButton>
@@ -218,10 +218,10 @@ export function SignInPage({ start = 'phone' }: { start?: 'phone' | 'new' }) {
 
   if (step === 'who')
     return (
-      <AuthScreen title={t('who.title')} onBack={() => go('phone')} testId="who">
+      <AuthScreen title={t('who.title')} onBack={() => go('phone')} testId="who" progress={[3, 4]}>
         <div className="space-y-3">
           {who.map((w) => (
-            <Secondary key={w.userId} onClick={() => choose(w.userId)} className="justify-start text-[18px]" data-who={w.firstName}>
+            <Secondary key={w.userId} onClick={() => choose(w.userId)} className="justify-start text-p-lead" data-who={w.firstName}>
               {w.firstName}
             </Secondary>
           ))}
@@ -231,12 +231,12 @@ export function SignInPage({ start = 'phone' }: { start?: 'phone' | 'new' }) {
 
   if (step === 'check')
     return (
-      <AuthScreen title={t('check.title')} onBack={() => go('phone')} testId="check">
-        <p className="text-[16px] text-[#5C636B]">{t('check.intro')}</p>
+      <AuthScreen title={t('check.title')} onBack={() => go('phone')} testId="check" progress={[3, 4]}>
+        <p className="text-p-body text-p-quiet">{t('check.intro')}</p>
         <div role="radiogroup" aria-label={t('check.title')} className="grid gap-2">
           {(['dob', 'membership', 'invite'] as const).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={checkKind === k} onClick={() => { setCheckKind(k); setCheckValue(''); setError(''); }}
-              className={`min-h-[48px] rounded-[12px] border px-4 text-left text-[16px] font-bold ${checkKind === k ? 'border-[#2B4373] bg-[#E8ECF5] text-[#1B2A4E]' : 'border-[#DDE0E6] bg-white text-[#363F48]'}`} data-check-kind={k}>
+              className={`min-h-12 rounded-p-ctl border px-4 text-left text-p-body font-bold ${checkKind === k ? 'border-p-blue bg-p-soft-blue text-p-navy' : 'border-p-line bg-white text-p-text'}`} data-check-kind={k}>
               {t(k === 'dob' ? 'check.dob' : k === 'membership' ? 'check.membership' : 'check.invite')}
             </button>
           ))}
@@ -254,17 +254,17 @@ export function SignInPage({ start = 'phone' }: { start?: 'phone' | 'new' }) {
 
   if (step === 'pin')
     return (
-      <AuthScreen title={t('pin.create')} testId="pin">
+      <AuthScreen title={t('pin.create')} testId="pin" progress={[4, 4]}>
         <form onSubmit={makePin} className="space-y-4" noValidate>
           <div>
             <label htmlFor="m-pin1" className={label}>{t('pin.createHint')}</label>
-            <input id="m-pin1" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin1} onChange={(e) => setPin1(e.target.value.replace(/\D/g, ''))} className={`${field} text-center text-[22px] tracking-[0.4em]`} />
+            <input id="m-pin1" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin1} onChange={(e) => setPin1(e.target.value.replace(/\D/g, ''))} className={`${field} text-center text-p-title tracking-[0.4em]`} />
           </div>
           <div>
             <label htmlFor="m-pin2" className={label}>{t('pin.confirm')}</label>
-            <input id="m-pin2" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} className={`${field} text-center text-[22px] tracking-[0.4em]`} />
+            <input id="m-pin2" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} className={`${field} text-center text-p-title tracking-[0.4em]`} />
           </div>
-          <label className="flex min-h-[48px] items-center gap-3 text-[16px] text-[#1B2A4E]">
+          <label className="flex min-h-12 items-center gap-3 text-p-body text-p-navy">
             <input type="checkbox" checked={trusted} onChange={(e) => setTrusted(e.target.checked)} className="h-5 w-5 accent-[#2B4373]" />
             {t('pin.trust')}
           </label>
@@ -285,7 +285,7 @@ export function SignInPage({ start = 'phone' }: { start?: 'phone' | 'new' }) {
   if (step === 'not-allowed')
     return (
       <AuthScreen title={t('notAllowed.title')} onBack={back} testId="not-allowed">
-        <p className={`${card} p-4 text-[16px] text-[#1B2A4E]`}>{notAllowed}</p>
+        <p className={`${card} p-4 text-p-body text-p-navy`}>{notAllowed}</p>
       </AuthScreen>
     );
 

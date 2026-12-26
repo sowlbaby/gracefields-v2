@@ -168,7 +168,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function DateBlock({ iso, tone = 'navy' }: { iso: string; tone?: 'navy' | Soft }) {
   const [, m, d] = iso.split('-').map(Number);
   return (
-    <span className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-p-ctl ${tone === 'navy' ? 'bg-p-navy text-p-on-navy' : `${SOFT_BG[tone]} text-p-navy`}`} aria-hidden="true">
+    <span className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-p-ctl ${tone === 'navy' ? 'bg-p-navy text-p-on-navy' : `${SOFT_BG[tone]} text-p-navy`}`} aria-hidden="true" data-p-date>
       <span className="text-p-title font-bold leading-none">{d}</span>
       <span className="mt-0.5 text-p-label font-medium uppercase leading-none">{MONTHS[m - 1]}</span>
     </span>

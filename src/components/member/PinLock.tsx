@@ -35,11 +35,11 @@ export function PinLock({ userId, onUnlock }: { userId: string; onUnlock: () => 
   };
 
   return (
-    <AuthScreen title={t('pin.welcomeBack', { name: a?.firstName ?? '' })} testId="lock">
+    <AuthScreen title={t('pin.welcomeBack', { name: a?.firstName ?? '' })} testId="lock" calm>
       <form onSubmit={unlock} className="space-y-4" noValidate>
         <div>
           <label htmlFor="m-unlock" className={label}>{t('pin.enter')}</label>
-          <input id="m-unlock" type="password" inputMode="numeric" autoComplete="current-password" maxLength={6} autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className={`${field} text-center text-[22px] tracking-[0.4em]`} />
+          <input id="m-unlock" type="password" inputMode="numeric" autoComplete="current-password" maxLength={6} autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className={`${field} text-center text-p-title tracking-[0.4em]`} />
         </div>
         <ErrorText>{error}</ErrorText>
         <Primary type="submit" data-lock="unlock">{t('pin.unlock')}</Primary>

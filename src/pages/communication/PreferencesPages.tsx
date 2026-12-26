@@ -79,20 +79,21 @@ export function PreferencesPage() {
         <ul className={`space-y-3 ${compact ? '' : 'sm:hidden'}`} data-pref-list>
           {TOPICS.map((t) => (
             <li key={t} className="border-t border-[#EEF0F3] pt-2 first:border-0 first:pt-0">
-              <p className="text-[13.5px] font-semibold text-[#1B2A4E]">{TOPIC_LABEL[t]}</p>
-              <div className="mt-1 flex flex-wrap gap-x-3">
+              <p className={compact ? 'text-p-body font-semibold text-p-navy' : 'text-[13.5px] font-semibold text-[#1B2A4E]'}>{TOPIC_LABEL[t]}</p>
+              <div className={compact ? 'mt-2 flex flex-wrap gap-x-2' : 'mt-1 flex flex-wrap gap-x-3'}>
                 {GRID_CHANNELS.map((c) => {
                   const lock = lockReason(t, c);
                   const on = cellOn(prefs, base, t, c);
                   return lock ? (
-                    <span key={c} className="inline-flex h-11 items-center gap-1.5 text-[12.5px] text-[#8A919A]" title={lock}>
+                    <span key={c} className={compact ? 'mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-p-page px-3 text-p-label font-medium text-p-quiet' : 'inline-flex h-11 items-center gap-1.5 text-[12.5px] text-[#8A919A]'} title={lock}>
                       {on ? <Check className="h-4 w-4 text-[#2F7D4F]" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
                       {SHORT[c]}
                       <span className="sr-only">{`${on ? 'on' : 'off'}, locked. ${lock}`}</span>
                     </span>
                   ) : (
-                    <label key={c} className="inline-flex h-11 cursor-pointer items-center gap-1.5 text-[12.5px] font-semibold text-[#363F48]">
-                      <input type="checkbox" checked={on} onChange={(e) => save(setCell(prefs, base, t, c, e.target.checked), 'Saved.')} className="h-5 w-5 accent-[#2B4373]" aria-label={`${TOPIC_LABEL[t]} by ${CHANNEL_LABEL[c]}`} />
+                    <label key={c} className={compact ? `p-press mb-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-2 px-4 text-p-label font-bold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-p-navy ${on ? 'border-p-navy bg-p-navy text-p-on-navy' : 'border-p-line bg-p-card text-p-navy'}` : 'inline-flex h-11 cursor-pointer items-center gap-1.5 text-[12.5px] font-semibold text-[#363F48]'}>
+                      <input type="checkbox" checked={on} onChange={(e) => save(setCell(prefs, base, t, c, e.target.checked), 'Saved.')} className={compact ? 'sr-only' : 'h-5 w-5 accent-[#2B4373]'} aria-label={`${TOPIC_LABEL[t]} by ${CHANNEL_LABEL[c]}`} />
+                      {compact && on && <Check className="h-4 w-4 text-p-lemon" aria-hidden="true" />}
                       {SHORT[c]}
                     </label>
                   );
