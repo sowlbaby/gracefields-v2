@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { PwaPreviewPage } from './pages/pwa/PwaPreviewPage';
 import { CareSettingsBridge } from './care/CareSettingsBridge';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ShellFor } from './components/member/ShellFor';
@@ -135,6 +136,7 @@ export default function App() {
                     <Route path="/login" element={<LoginPage />} />
                     {/* Open without signing in: emergency contacts only. */}
                     <Route path="/help-now" element={<HelpNowPage />} />
+                    <Route path="/pwa-preview" element={<PwaPreviewPage />} />
                     <Route path="/welcome" element={<WelcomePage />} />
                     <Route path="/welcome/sign-in" element={<SignInPage />} />
                     <Route path="/welcome/new" element={<SignInPage start="new" />} />

@@ -1,0 +1,120 @@
+/*
+ * Phone design tokens (PWA redesign). The only place for phone colours, sizes, radius and motion.
+ * Every name starts with "p-" so desktop screens are not touched. `static` keeps all variables
+ * available, because the drawings read them directly.
+ */
+@theme static {
+  /* Brand */
+  --color-p-navy: #1B2A4E;
+  --color-p-blue: #2B4373;
+  --color-p-lemon: #A6CE39;
+  --color-p-lemon-band: #B9DA63;
+  --color-p-page: #F4F6FA;
+  --color-p-card: #FFFFFF;
+  --color-p-line: #DDE0E6;
+  --color-p-text: #363F48;
+  --color-p-quiet: #5C636B;
+  --color-p-on-navy: #FFFFFF;
+  --color-p-on-navy-quiet: #C9D3E8;
+  /* Input borders need 3 to 1 against white. */
+  --color-p-field: #8C939C;
+
+  /* Soft tile colours: backgrounds only, text always navy. One colour per feature, everywhere. */
+  --color-p-soft-blue: #E8ECF5; /* services, attendance */
+  --color-p-soft-lemon: #F1F8E0; /* check in, groups */
+  --color-p-soft-teal: #E1F3F1; /* journey, classes */
+  --color-p-soft-amber: #FDF2E4; /* events, duties */
+  --color-p-soft-rose: #FBEBEF; /* prayer, care */
+  --color-p-soft-purple: #ECEBF9; /* family, children */
+  /* Deeper partners of the soft colours, for drawings and pill icons (3 to 1 or more on the soft colour). */
+  --color-p-deep-teal: #1F7A70;
+  --color-p-deep-amber: #B4630B;
+  --color-p-deep-rose: #B23A5B;
+  --color-p-deep-purple: #5847B8;
+
+  /* States: always with an icon and words, never colour alone. Red only for urgent safety. */
+  --color-p-ok: #246E4C;
+  --color-p-ok-soft: #E3F4EA;
+  --color-p-wait: #8A4B00;
+  --color-p-wait-soft: #FFF1DC;
+  --color-p-stop: #A42E27;
+  --color-p-stop-soft: #FBE7E5;
+
+  /* Drawings: natural Ghanaian skin tones, hair, and print fabric colours from the palette. */
+  --color-p-skin-1: #5A3825;
+  --color-p-skin-2: #6E4429;
+  --color-p-skin-3: #8A5636;
+  --color-p-skin-4: #A86F47;
+  --color-p-hair: #1E1A1A;
+  --color-p-wood: #9A6B47;
+  --color-p-paper: #FFFDF7;
+
+  /* Type */
+  --text-p-hero: 1.625rem;
+  --text-p-hero--line-height: 1.2;
+  --text-p-title: 1.375rem;
+  --text-p-title--line-height: 1.25;
+  --text-p-lead: 1.0625rem;
+  --text-p-lead--line-height: 1.35;
+  --text-p-body: 1rem;
+  --text-p-body--line-height: 1.5;
+  --text-p-label: 0.8125rem;
+  --text-p-label--line-height: 1.35;
+
+  /* Below 375px wide the side margin drops from 20px to 16px. */
+  --breakpoint-p-sm: 375px;
+
+  /* Shape */
+  --radius-p-hero: 24px;
+  --radius-p-card: 20px;
+  --radius-p-ctl: 16px;
+  --radius-p-sheet: 28px;
+
+  /* Motion */
+  --ease-p: cubic-bezier(0.2, 0, 0, 1);
+  --animate-p-tick: p-tick 420ms var(--ease-p) 1 both;
+  --animate-p-sheet: p-sheet 260ms var(--ease-p) 1 both;
+  --animate-p-page: p-page 220ms var(--ease-p) 1 both;
+  --animate-p-fields: p-fields 900ms var(--ease-p) 1 both;
+
+  @keyframes p-tick {
+    from { stroke-dashoffset: 60; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes p-sheet {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes p-page {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes p-fields {
+    from { transform: translateX(-12px); }
+    to { transform: none; }
+  }
+}
+
+/* Layout sizes used by the shell: bar 72px plus the safe area; pages pad by the bar plus 24px. */
+:root {
+  --p-bar: 72px;
+  --p-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --p-safe-top: env(safe-area-inset-top, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='animate-p-'] {
+    animation: none !important;
+  }
+  .p-press:active {
+    transform: none !important;
+  }
+}
+
+/* Press: 120 ms, slight shrink. */
+.p-press {
+  transition: transform 120ms var(--ease-p), background-color 120ms var(--ease-p);
+}
+.p-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
