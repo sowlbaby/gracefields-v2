@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useMember } from '../member/session';
+import { useAuthRole } from '../context/AuthRoleContext';
 import {
   ArrowRight,
   CalendarCheck,
@@ -464,5 +466,13 @@ function SelfCheckInFlow() {
 /** Remounts the flow per link, so each scanned code (or demo state) starts fresh. */
 export function SelfCheckInPage() {
   const location = useLocation();
+  const { roleId } = useAuthRole();
+  const { session } = useMember();
+  const { serviceId } = useParams();
+  const [sp] = useSearchParams();
+  if (roleId === 'member' && session && serviceId) {
+    const t = sp.get('t');
+    return <Navigate to={`/mobile/member?tab=checkin&s=${encodeURIComponent(serviceId)}${t ? `&t=${encodeURIComponent(t)}` : ''}`} replace />;
+  }
   return <SelfCheckInFlow key={location.pathname + location.search} />;
 }

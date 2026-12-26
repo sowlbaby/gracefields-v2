@@ -5,7 +5,11 @@
 
 import { CareSettingsBridge } from './care/CareSettingsBridge';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AppShell } from './components/layout/AppShell';
+import { ShellFor } from './components/member/ShellFor';
+import { UpdateBanner } from './components/member/UpdateBanner';
+import { WelcomePage } from './pages/member/WelcomePage';
+import { SignInPage } from './pages/member/SignInPage';
+import { SetupPage } from './pages/member/SetupPage';
 import { AuthRoleProvider } from './context/AuthRoleContext';
 import { PeopleProvider } from './context/PeopleContext';
 import { VisitorsProvider } from './context/VisitorsContext';
@@ -126,13 +130,18 @@ export default function App() {
               <EventRegProvider>
                 <HashRouter>
                   <CareSettingsBridge />
+                  <UpdateBanner />
                   <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     {/* Open without signing in: emergency contacts only. */}
                     <Route path="/help-now" element={<HelpNowPage />} />
+                    <Route path="/welcome" element={<WelcomePage />} />
+                    <Route path="/welcome/sign-in" element={<SignInPage />} />
+                    <Route path="/welcome/new" element={<SignInPage start="new" />} />
+                    <Route path="/welcome/setup" element={<SetupPage />} />
                     <Route path="/attendance/qr/:id" element={<ServiceQrDisplayPage />} />
                     <Route path="/check-in/:serviceId" element={<SelfCheckInPage />} />
-                    <Route element={<AppShell />}>
+                    <Route element={<ShellFor />}>
                       <Route element={<FinanceGate />}>
                         <Route path="/" element={<LeadershipDashboardPage />} />
                       </Route>

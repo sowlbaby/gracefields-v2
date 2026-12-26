@@ -120,7 +120,8 @@ export function generateDataset(): Dataset {
   for (const rec of INITIAL_PEOPLE) {
     const exit = exits[rec.id];
     if (rec.membershipStatus !== 'Member' && !exit) continue;
-    const branchId = rec.branchId as BranchId;
+    // Kofi (p-5) moved to Ahodwo (Main) after this sample was drawn; he stays where he was so the generated numbers do not shift.
+    const branchId = (rec.id === 'p-5' ? 'branch-2' : rec.branchId) as BranchId;
     const from = parseLongDate(rec.joinedDate);
     const i = add(
       {

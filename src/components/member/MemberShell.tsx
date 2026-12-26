@@ -1,0 +1,220 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, CalendarDays, Home, LogOut, Megaphone, MessageCircle, ScanLine, User, WifiOff } from 'lucide-react';
+import { t, MemberKey } from '../../member/i18n';
+import { endSession, getMember, previewAsKofi, touch, useMember } from '../../member/session';
+import { needsPin, sessionExpired } from '../../member/signin';
+import { useChatOn } from '../../member/useMemberApp';
+import { MemberGate } from '../layout/MemberGate';
+import { useSettings } from '../../context/SettingsContext';
+import { useComms } from '../../comms/store';
+import { getDirectory } from '../../comms/directory';
+import { unreadTotal } from '../../comms/chat';
+import { accessOf } from '../../settings/access';
+import { DemoUser } from '../../settings/types';
+import { NotificationBell } from '../layout/NotificationBell';
+import { PinLock } from './PinLock';
+import { PreviewRolePicker } from './PreviewRolePicker';
+import { SignOutSheet } from './SignOutSheet';
+import { useMemberCheckIn } from '../../member/useCheckIn';
+
+/** Sends check ins saved offline as soon as the connection is back, whatever screen is open. */
+function CheckInSync() {
+  useMemberCheckIn();
+  return null;
+}
+
+/** Portal sections opened from Me, and from Home. Back returns to their parent tab. */
+export const UNDER_ME = ['attendance', 'giving', 'details', 'preferences', 'install'];
+const UNDER_HOME = ['prayer', 'news', 'card'];
+const TITLES: Record<string, MemberKey> = {
+  attendance: 'title.attendance', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card',
+};
+
+function pathTitle(pathname: string): MemberKey | null {
+  if (/^\/services\/events\/[^/]+\/register$/.test(pathname)) return 'title.event';
+  if (pathname === '/services/events') return 'title.events';
+  if (pathname === '/services/calendar') return 'title.calendar';
+  if (pathname.startsWith('/groups')) return 'title.groups';
+  return null;
+}
+
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [last, setLast] = useState(() => new Date());
+  useEffect(() => {
+    const up = () => { setOnline(true); setLast(new Date()); };
+    const down = () => { setOnline(false); setLast(new Date()); };
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+  return { online, last };
+}
+
+/**
+ * The member app: a bottom bar on phones (Home, Services, Check in, Chat or Updates, Me) and the same items
+ * in a dark sidebar on desktop, content up to 960px. Only the content scrolls.
+ */
+export function MemberShell() {
+  const m = useMember();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const chatOn = useChatOn();
+  const { online, last } = useOnline();
+  const { state, user } = useSettings();
+  const { store } = useComms();
+  // Unread chats, shown on the Chat tab.
+  const unread = useMemo(() => {
+    const users = Object.fromEntries(accessOf(state).users.map((u) => [u.id, u])) as Record<string, DemoUser>;
+    return chatOn ? unreadTotal(user, { dir: getDirectory(), users, store: store.chat }).total : 0;
+  }, [chatOn, state, user, store.chat]);
+  const [locked, setLocked] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const lockedRef = useRef(false);
+  lockedRef.current = locked;
+
+  // The role switcher's Member persona starts as Kofi. After sign out, the Welcome screen shows instead.
+  useEffect(() => {
+    if (!m.session && !m.signedOut) previewAsKofi();
+  }, [m.session, m.signedOut]);
+
+  // Ask for the PIN after 5 minutes away. Checked before any tap counts as activity.
+  const userId = m.session?.userId;
+  useEffect(() => {
+    if (!userId) return;
+    const away = () => {
+      const s = getMember();
+      return !!s.session && !!s.records.pins[s.session.userId] && needsPin(s.session, new Date().toISOString());
+    };
+    const check = () => { if (away()) setLocked(true); };
+    const act = () => {
+      if (lockedRef.current) return;
+      if (away()) setLocked(true);
+      else touch();
+    };
+    check();
+    const id = window.setInterval(check, 15000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pointerdown', act, true);
+    window.addEventListener('keydown', act, true);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pointerdown', act, true);
+      window.removeEventListener('keydown', act, true);
+    };
+  }, [userId]);
+
+  if (!m.session) return m.signedOut ? <Navigate to="/welcome" replace /> : null;
+  if (sessionExpired(m.session, new Date().toISOString())) {
+    void endSession();
+    return <Navigate to="/welcome" replace />;
+  }
+  if (locked) return <PinLock userId={m.session.userId} onUnlock={() => setLocked(false)} />;
+
+  const tab = new URLSearchParams(search).get('tab') ?? 'home';
+  const onPortal = pathname === '/mobile/member';
+  const items: { id: string; label: string; to: string; icon: typeof Home; active: boolean; centre?: boolean }[] = [
+    { id: 'home', label: t('nav.home'), to: '/mobile/member', icon: Home, active: onPortal && (tab === 'home' || tab === 'prayer' || tab === 'card' || (tab === 'news' && chatOn)) },
+    { id: 'services', label: t('nav.services'), to: '/services/my-duties', icon: CalendarDays, active: pathname.startsWith('/services') },
+    { id: 'checkin', label: t('nav.checkin'), to: '/mobile/member?tab=checkin', icon: ScanLine, active: onPortal && tab === 'checkin', centre: true },
+    chatOn
+      ? { id: 'chat', label: t('nav.chat'), to: '/mobile/member?tab=chat', icon: MessageCircle, active: onPortal && tab === 'chat' }
+      : { id: 'updates', label: t('nav.updates'), to: '/mobile/member?tab=news', icon: Megaphone, active: onPortal && tab === 'news' },
+    { id: 'me', label: t('nav.me'), to: '/mobile/member?tab=me', icon: User, active: (onPortal && (tab === 'me' || UNDER_ME.includes(tab))) || pathname.startsWith('/groups') },
+  ];
+
+  // Main tabs show their title; inner pages show Back and their own title.
+  const main = items.find((i) => i.to === pathname + search || (i.id === 'home' && onPortal && tab === 'home') || (i.id === 'services' && pathname === '/services/my-duties'));
+  const innerKey = onPortal ? TITLES[tab] : pathTitle(pathname);
+  const title = main ? main.label : innerKey ? t(innerKey) : t('nav.home');
+  const back = () => {
+    if (onPortal && UNDER_ME.includes(tab)) return navigate('/mobile/member?tab=me');
+    if (onPortal && UNDER_HOME.includes(tab)) return navigate('/mobile/member');
+    if (window.history.length > 1) return navigate(-1);
+    navigate('/mobile/member');
+  };
+
+  return (
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#F4F6FA] text-[16px] text-[#363F48] lg:pl-[240px]" data-member-shell>
+      {/* Desktop: the same items in the dark blue sidebar. */}
+      <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col bg-[#1B2A4E] px-3 py-5 lg:flex" aria-label={t('nav.main')}>
+        <div className="flex items-center gap-3 px-3 pb-6">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-white/10 text-[15px] font-bold text-[#A6CE39]" aria-hidden="true">GF</span>
+          <span className="text-[16px] font-bold text-white">Gracefields</span>
+        </div>
+        <nav className="flex-1 space-y-1">
+          {items.map((i) => (
+            <Link key={i.id} to={i.to} aria-current={i.active ? 'page' : undefined} data-member-side={i.id}
+              className={`flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 text-[16px] font-semibold ${i.active ? 'bg-[#A6CE39] text-[#1B2A4E]' : i.centre ? 'text-[#A6CE39] hover:bg-white/10' : 'text-white/85 hover:bg-white/10'}`}>
+              <i.icon className="h-5 w-5" aria-hidden="true" />
+              {i.label}
+            </Link>
+          ))}
+        </nav>
+        <button type="button" onClick={() => setSigningOut(true)} className="flex min-h-[48px] items-center gap-3 rounded-[12px] px-3 text-[16px] font-semibold text-white/85 hover:bg-white/10">
+          <LogOut className="h-5 w-5" aria-hidden="true" />
+          {t('me.signOut')}
+        </button>
+      </aside>
+
+      <header className="shrink-0 border-b border-[#DDE0E6] bg-white pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex min-h-[56px] w-full max-w-[960px] items-center gap-2 px-4">
+          {!main && (
+            <button type="button" onClick={back} aria-label={t('nav.back')} className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-[#1B2A4E] hover:bg-[#F2F4F8]" data-member-back>
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
+          <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold text-[#1B2A4E]" data-member-title>{title}</h1>
+          <PreviewRolePicker />
+          <NotificationBell />
+        </div>
+        {!online && (
+          <p role="status" className="flex items-center justify-center gap-2 bg-[#1B2A4E] px-4 py-1.5 text-[14px] font-semibold text-white" data-offline-bar>
+            <WifiOff className="h-4 w-4" aria-hidden="true" />
+            {t('session.offline')} · {t('session.lastUpdated', { time: last.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }) })}
+          </p>
+        )}
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain" id="member-main">
+        <div key={pathname + search} className="mx-auto w-full max-w-[960px] px-4 py-4">
+          <MemberGate>
+            <Outlet />
+          </MemberGate>
+        </div>
+      </main>
+
+      {/* Phone: the bottom bar, with Check in in the centre. Leaves room for the phone's safe area. */}
+      <nav className="shrink-0 border-t border-[#DDE0E6] bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label={t('nav.main')} data-member-bar>
+        <ul className="mx-auto grid max-w-[560px] grid-cols-5">
+          {items.map((i) => (
+            <li key={i.id} className="flex justify-center">
+              <Link to={i.to} aria-current={i.active ? 'page' : undefined} data-member-tab={i.id}
+                className={`flex min-h-[60px] w-full flex-col items-center justify-center gap-0.5 text-[12px] font-bold ${i.active ? 'text-[#1B2A4E]' : 'text-[#5C636B]'}`}>
+                {i.centre ? (
+                  <span className={`-mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#A6CE39] text-[#1B2A4E] shadow-md ${i.active ? 'ring-4 ring-[#1B2A4E]/15' : ''}`}>
+                    <i.icon className="h-6 w-6" aria-hidden="true" />
+                  </span>
+                ) : (
+                  <span className={`relative flex h-8 w-12 items-center justify-center rounded-full ${i.active ? 'bg-[#F1F8E0]' : ''}`}>
+                    <i.icon className="h-5 w-5" aria-hidden="true" />
+                    {i.id === 'chat' && unread > 0 && (
+                      <span className="absolute -right-0.5 -top-1 min-w-[20px] rounded-full bg-[#A6CE39] px-1 text-center text-[12px] font-bold leading-[20px] text-[#1B2A4E]" aria-label={`${unread} unread`} data-chat-unread>
+                        {unread > 99 ? '99+' : unread}
+                      </span>
+                    )}
+                  </span>
+                )}
+                <span className="max-w-full truncate px-0.5">{i.label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <CheckInSync />
+      {signingOut && <SignOutSheet onClose={() => setSigningOut(false)} />}
+    </div>
+  );
+}

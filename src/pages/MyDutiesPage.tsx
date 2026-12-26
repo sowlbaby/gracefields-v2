@@ -5,6 +5,7 @@ import { ghostButton, inputClass, labelClass, primaryButton } from '../component
 import { ServicesHeroCard, ServicesToast, useServicesToast } from '../components/services/servicesUi';
 import { Initials } from '../components/services/orderOfService';
 import { useAuthRole } from '../context/AuthRoleContext';
+import { useSettings } from '../context/SettingsContext';
 import { useServices } from '../context/ServicesContext';
 import { Duty, SVC_TODAY, ServiceOccurrence, dutyConflicts, fmtDay, fmtTime, membersFor } from '../data/servicesData';
 
@@ -33,7 +34,9 @@ export default function MyDutiesPage() {
   const [toast, showToast] = useServicesToast();
   const [declining, setDeclining] = useState<Item | null>(null);
   const [swapping, setSwapping] = useState<Item | null>(null);
-  const me = role.personaName;
+  const { user } = useSettings();
+  // Members see their own duties: the person who signed in to the member app.
+  const me = role.id === 'member' ? user.name : role.personaName;
 
   const mine: Item[] = instances.flatMap((s) => s.roster.filter((d) => d.person === me).map((d) => ({ s, d })));
   const upcoming = mine.filter(({ s }) => s.date >= SVC_TODAY).sort((a, b) => a.s.date.localeCompare(b.s.date));

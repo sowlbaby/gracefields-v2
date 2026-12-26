@@ -3,7 +3,7 @@
   "short_name": "Gracefields",
   "description": "Church app for Gracefields Chapel: chats, announcements, check in, giving and prayer.",
   "id": "/",
-  "start_url": "/#/",
+  "start_url": "/#/mobile/member",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -16,7 +16,7 @@
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "Chats", "short_name": "Chats", "url": "/#/communication/chat", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Announcements", "short_name": "News", "url": "/#/communication/announcements", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Check in", "short_name": "Check in", "url": "/#/mobile/member?tab=checkin", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Chats", "short_name": "Chats", "url": "/#/mobile/member?tab=chat", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

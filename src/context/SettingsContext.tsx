@@ -1,6 +1,8 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuthRole } from './AuthRoleContext';
 import { accessOf } from '../settings/access';
+import { accountOf, memberUser } from '../member/accounts';
+import { useMember } from '../member/session';
 import { LEGACY_USER } from '../settings/people';
 import { AccessDecision, can, getSetting, hiddenNavIds, isFeatureOn, RecordContext, Resource } from '../settings/resolver';
 import { SEED_STATE } from '../settings/seed';
@@ -96,7 +98,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   // Users live in the settings store so suspending or changing roles takes effect straight away.
   const users = accessOf(state).users;
-  const user = users.find((u) => u.id === LEGACY_USER[roleId]) ?? users[0];
+  // In the member app, the person who signed in (Kofi for the Member persona).
+  const member = useMember();
+  const account = roleId === 'member' ? accountOf(member.session?.userId) : undefined;
+  const user = useMemo(
+    () => (account && account.userId !== LEGACY_USER.member ? memberUser(account) : users.find((u) => u.id === LEGACY_USER[roleId]) ?? users[0]),
+    [account, users, roleId],
+  );
   const actor = useMemo(() => ({ name: user.name, device: deviceLabel(), userId: user.id }), [user.name, user.id]);
 
   const value: SettingsContextValue = {

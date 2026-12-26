@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext, useState } from 'react';
 import { ROLE_MAP } from '../config/roles';
+import { setMember } from '../member/session';
 import { RoleConfig, UserRoleId } from '../types';
 
 interface AuthRoleContextValue {
@@ -37,6 +38,7 @@ export function AuthRoleProvider({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
 
   const setRoleId = (nextRole: UserRoleId) => {
+    if (nextRole === 'member') setMember({ session: null, signedOut: false });
     setRoleIdState(nextRole);
     try {
       window.localStorage.setItem(STORAGE_KEY, nextRole);

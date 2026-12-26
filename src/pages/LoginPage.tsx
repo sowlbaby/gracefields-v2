@@ -7,6 +7,8 @@ import {
   inputBaseClasses,
 } from '../components/ui';
 import { useAuthRole } from '../context/AuthRoleContext';
+import { ROLE_MAP } from '../config/roles';
+import { UserRoleId } from '../types';
 import { useSettings } from '../context/SettingsContext';
 import { LogoBadge } from '../components/settings/SystemPanels';
 import { needsTwoFactor } from '../settings/issues';
@@ -15,11 +17,14 @@ import { useChurch, useSettingValue } from '../settings/useProcessRules';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { role } = useAuthRole();
+  const { role, setRoleId } = useAuthRole();
   const { state, user } = useSettings();
   const church = useChurch();
   const lockAfter = useSettingValue<number>('security.lockout');
   const [params] = useSearchParams();
+  // Switch to work view from the member app: the staff sign in, always with the two factor step.
+  const workParam = params.get('work');
+  const workView = workParam && workParam in ROLE_MAP && workParam !== 'member' ? (workParam as UserRoleId) : null;
   const ended = params.get('ended');
   const twoFactor = needsTwoFactor(user, state);
   const [fails, setFails] = useState(failedAttempts);
@@ -47,12 +52,16 @@ export function LoginPage() {
     clearFailures();
     setFails(0);
     setError('');
-    if (twoFactor) setStep('twofactor');
+    if (twoFactor || workView) setStep('twofactor');
     else signIn();
   };
 
   const signIn = () => {
     startSession();
+    if (workView) {
+      setRoleId(workView);
+      return navigate(ROLE_MAP[workView].defaultPath);
+    }
     navigate(role.defaultPath);
   };
 

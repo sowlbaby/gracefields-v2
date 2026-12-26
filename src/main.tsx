@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { watchForUpdates } from './member/pwa';
 
 createRoot(document.getElementById('root')!).render(<App />);
 
@@ -8,7 +9,7 @@ createRoot(document.getElementById('root')!).render(<App />);
 // Only in the built app, so development always loads fresh files.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register('/sw.js').then(watchForUpdates).catch(() => {
       // The app works without it; push then falls back to in app and SMS.
     });
   });

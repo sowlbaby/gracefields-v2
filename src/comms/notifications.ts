@@ -3,6 +3,9 @@ import { DemoUser } from '../settings/types';
 import { NEUTRAL_TEXT } from './types';
 import { alertsFor } from '../care/safeguarding';
 import { readCare } from '../care/store';
+import { getMember } from '../member/session';
+import { accountOf } from '../member/accounts';
+import { showPhone } from '../member/signin';
 
 /**
  * Notification centre (comms spec P1): Needs action, Updates, Mentions. Each item opens the exact
@@ -46,7 +49,28 @@ const SAMPLE: (Notice & { roles: string[] | 'any' })[] = [
 
 export function noticesFor(user: DemoUser): Notice[] {
   const care: Notice[] = alertsFor(user, readCare()).map((a) => ({ id: a.id, tab: 'action', title: NEUTRAL_TEXT, ago: 0, path: a.path, private: true }));
-  return [...care, ...sampleNotices(user)];
+  return [...care, ...officeNotices(user), ...sampleNotices(user)];
+}
+
+/** Member app requests for the Church Secretary. Never says which sign in detail was wrong. */
+function officeNotices(user: DemoUser): Notice[] {
+  if (!user.assignments.some((a) => isLive(a) && a.roleId === 'branch-admin')) return [];
+  const m = getMember();
+  const ago = (at: string) => Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000));
+  return [
+    ...m.records.officeRequests.map((r, i) => {
+      const a = accountOf(r.userId);
+      return { id: `nt-signin-${i}-${r.at}`, tab: 'action' as const, title: `${a?.fullName ?? 'A member'} needs help signing in`, detail: a ? `Call ${showPhone(a.phone)}` : undefined, ago: ago(r.at), path: '/people' };
+    }),
+    ...m.officeQueue.map((q, i) => ({
+      id: `nt-office-${i}-${q.at}`,
+      tab: 'action' as const,
+      title: q.kind === 'visitor' ? `New visitor from the app: ${q.name}` : 'A member asked to link their record',
+      detail: `${showPhone(q.phone)}${q.duplicateOf ? ` · may be ${q.duplicateOf}` : ''}`,
+      ago: ago(q.at),
+      path: q.kind === 'visitor' ? '/visitors' : '/people',
+    })),
+  ];
 }
 
 function sampleNotices(user: DemoUser): Notice[] {

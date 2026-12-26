@@ -124,6 +124,7 @@ const BASE_SETTINGS: SettingDef[] = [
 
   /* ---------------- Member portal ---------------- */
   s({ key: 'portal.giving', page: 'portal', card: 'What members see', label: 'Own giving history', help: 'Members see their own gifts and pledges. Never anyone else’s.', type: 'boolean', default: true, wiredIn: 7, keywords: ['giving', 'portal', 'member app'], usedIn: [{ label: 'Member app', path: '/mobile/member' }] }),
+  s({ key: 'portal.chat', page: 'portal', card: 'What members see', label: 'Chat', help: 'Members chat with their groups. When off, the app shows Updates instead.', type: 'boolean', default: true, wiredIn: 7, usedIn: [{ label: 'Member app', path: '/mobile/member' }] }),
   s({ key: 'portal.checkIn', page: 'portal', card: 'What members see', label: 'Self check in', help: 'Members can check themselves in from the app.', type: 'boolean', default: true, wiredIn: 7, usedIn: [{ label: 'Member app', path: '/mobile/member' }] }),
   s({ key: 'portal.editContact', page: 'portal', card: 'What members can do', label: 'Edit own contact details', help: 'Phone, email and address. Changes are logged.', type: 'boolean', default: true, wiredIn: 7, usedIn: [{ label: 'Member app', path: '/mobile/member' }] }),
   s({ key: 'portal.prayer', page: 'portal', card: 'What members can do', label: 'Send prayer requests', help: 'Requests go to the prayer team with the chosen visibility.', type: 'boolean', default: true, wiredIn: 7, usedIn: [{ label: 'Member app', path: '/mobile/member' }] }),
