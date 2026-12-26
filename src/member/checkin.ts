@@ -153,3 +153,10 @@ export function cardCode(userId: string, slot: number): string {
   return `GFC1-${(h >>> 0).toString(36).toUpperCase().padStart(7, '0')}`;
 }
 export const cardSlot = (now = Date.now()) => Math.floor(now / (CARD_SECONDS * 1000));
+
+// Dev only: lets browser checks open or close today's sample services to see each Home state.
+if (typeof window !== 'undefined' && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+  (window as unknown as { __checkinSample: unknown }).__checkinSample = {
+    setStatus: (status: ServiceInstance['status']) => SERVICE_INSTANCES.filter((s) => s.dayLabel === 'Today').forEach((s) => { s.status = status; }),
+  };
+}

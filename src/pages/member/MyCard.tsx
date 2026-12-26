@@ -3,7 +3,8 @@ import { QrCodeSvg } from '../../components/attendance/QrCodeSvg';
 import { CARD_SECONDS, cardCode, cardSlot } from '../../member/checkin';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { scopeName } from '../../settings/branches';
-import { card } from '../../components/member/memberUi';
+import { FieldPattern } from '../../components/pwa';
+import { profileOf, useRecords } from '../../member/records';
 
 type WakeLock = { release: () => Promise<void> };
 
@@ -14,6 +15,8 @@ type WakeLock = { release: () => Promise<void> };
  */
 export function MyCard() {
   const a = useMemberAccount();
+  useRecords();
+  const photo = profileOf(a.userId).photo;
   const [slot, setSlot] = useState(cardSlot);
   useEffect(() => {
     const id = window.setInterval(() => setSlot(cardSlot()), 1000);
@@ -29,15 +32,26 @@ export function MyCard() {
   const left = CARD_SECONDS - Math.floor((Date.now() / 1000) % CARD_SECONDS);
 
   return (
-    <section className={`${card} mx-auto max-w-[420px] p-5 text-center`} data-my-card>
-      <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#1B2A4E] text-[26px] font-bold text-[#A6CE39]" aria-hidden="true">{a.initials}</span>
-      <h2 className="mt-3 text-[22px] font-bold text-[#1B2A4E]">{a.fullName}</h2>
-      <p className="text-[16px] text-[#5C636B]">{a.kind === 'visitor' ? 'Visitor' : a.membershipNo} · {scopeName(a.branchId)}</p>
-      <div className="mx-auto mt-4 w-fit rounded-[16px] border border-[#DDE0E6] bg-white p-3">
-        <QrCodeSvg value={code} size={220} label="Code for the usher desk" />
+    <section className="relative isolate mx-auto max-w-[420px] overflow-hidden rounded-p-hero bg-p-navy px-5 pb-6 pt-6 text-center text-p-on-navy" data-my-card>
+      <FieldPattern crop="card" className="-z-10" />
+      <p className="text-p-label font-bold uppercase tracking-wide text-p-lemon">Gracefields Chapel</p>
+      <div className="mt-4 flex items-center gap-4 text-left">
+        {photo ? (
+          <img src={photo} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover ring-4 ring-p-blue" />
+        ) : (
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-p-lemon text-p-title font-bold text-p-navy" aria-hidden="true">{a.initials}</span>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-p-title font-bold text-p-on-navy [overflow-wrap:anywhere]">{a.fullName}</h2>
+          <p className="text-p-body text-p-on-navy-quiet">{a.kind === 'visitor' ? 'Visitor' : a.membershipNo} · {scopeName(a.branchId)}</p>
+        </div>
       </div>
-      <p className="mt-3 text-[16px] font-bold tabular-nums text-[#1B2A4E]" data-card-code>{code}</p>
-      <p className="text-[15px] text-[#5C636B]">Show this at the usher desk. It changes in {left}s.</p>
+      {/* The code sits on white so the usher's scanner reads it in bright sun. */}
+      <div className="mx-auto mt-5 w-fit max-w-full rounded-p-card bg-p-card p-4">
+        <QrCodeSvg value={code} size={232} label="Code for the usher desk" />
+        <p className="mt-2 text-p-lead font-bold tabular-nums text-p-navy" data-card-code>{code}</p>
+      </div>
+      <p className="mt-4 text-p-body text-p-on-navy-quiet">Show this at the usher desk. It changes in {left}s.</p>
     </section>
   );
 }

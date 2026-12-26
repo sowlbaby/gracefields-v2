@@ -34,6 +34,7 @@ import { InstallApp } from '../../components/member/InstallApp';
 import { SignOutSheet } from '../../components/member/SignOutSheet';
 import { t } from '../../member/i18n';
 import { HomeTab } from '../member/HomeTab';
+import { Button as PwaButton, Illustration, Section as PwaSection, StatusPill } from '../../components/pwa';
 import { CheckInTab } from '../member/CheckInTab';
 import { MyCard } from '../member/MyCard';
 import { ServiceDetail, ServicesTab } from '../member/ServicesTab';
@@ -212,41 +213,41 @@ function MemberNews({ onAll }: { onAll: () => void }) {
   const now = new Date().toISOString();
   const list = sortForFeed(visibleTo(store.announcements, kofi, dir).filter((a) => isCurrent(a, now))).slice(0, 3);
   if (!list.length) return null;
+  // Home shows one card: the top announcement (pinned and important first). The rest are under See all.
+  const a = list[0];
   return (
-    <div className="gf-card space-y-3 p-5" data-member-news>
-      <div className="flex items-center justify-between">
-        <h3 className="text-[16px] font-bold text-[#1B2A4E]">Announcements</h3>
-        <button type="button" onClick={onAll} className="inline-flex h-11 items-center text-[13px] font-bold text-[#2B4373] underline" data-member-news-all>
-          See all
-        </button>
-      </div>
-      <ul className="divide-y divide-[#E3E7EE]">
-        {list.map((a) => (
-          <li key={a.id} className="py-3">
-            {(a.pinned || a.important) && <p className="text-[11px] font-bold text-[#8A5A00]">{a.urgent ? 'Urgent' : a.important ? 'Important' : 'Pinned'}</p>}
-            <p className="text-[14px] font-bold text-[#1B2A4E]">{a.title}</p>
-            <p className="mt-0.5 text-[13px] text-[#363F48]">{a.body}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {a.link && <span className="inline-flex h-11 items-center rounded-full bg-[#1B2A4E] px-4 text-[12.5px] font-bold text-white">{a.link.label}</span>}
+    <PwaSection title="Church news" action={<PwaButton tone="ghost" block={false} className="min-h-12 px-2" onClick={onAll} data-member-news-all>See all</PwaButton>}>
+      <article className="overflow-hidden rounded-p-card border border-p-line bg-p-card" data-member-news>
+        <div className="flex h-28 items-center justify-center bg-p-soft-blue">
+          <Illustration name="church" className="h-[104px] w-auto max-w-full" />
+        </div>
+        <div className="space-y-2 p-4">
+          {(a.pinned || a.important) && <StatusPill tone={a.urgent ? 'stop' : a.important ? 'wait' : 'info'}>{a.urgent ? 'Urgent' : a.important ? 'Important' : 'Pinned'}</StatusPill>}
+          <h3 className="text-p-lead font-semibold text-p-navy">{a.title}</h3>
+          <p className="line-clamp-3 text-p-body text-p-text">{a.body}</p>
+          {(a.link || a.confirm) && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {a.link && <span className="inline-flex min-h-11 items-center rounded-p-ctl bg-p-navy px-4 text-p-label font-bold text-p-on-navy">{a.link.label}</span>}
               {a.confirm &&
                 (hasConfirmed(a, me) ? (
-                  <span className="inline-flex h-11 items-center text-[12.5px] font-semibold text-[#3E5A0E]">Confirmed</span>
+                  <StatusPill tone="ok">Confirmed</StatusPill>
                 ) : (
-                  <button
-                    type="button"
+                  <PwaButton
+                    tone="white"
+                    block={false}
+                    className="min-h-11"
                     onClick={() => {
                       const s = readComms();
                       write({ ...s, announcements: s.announcements.map((x) => (x.id === a.id ? confirmRead(x, me, new Date().toISOString()) : x)) });
                     }}
-                    className="inline-flex h-11 items-center rounded-full border border-[#D3D8E0] px-4 text-[12.5px] font-bold text-[#1B2A4E]"
                   >
                     I have read this
-                  </button>
+                  </PwaButton>
                 ))}
             </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+          )}
+        </div>
+      </article>
+    </PwaSection>
   );
 }

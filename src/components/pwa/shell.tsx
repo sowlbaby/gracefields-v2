@@ -10,7 +10,7 @@ import { Button, IconButton, focusDark, gutter } from './core';
  * Main page header: solid navy up to the top of the screen, photo, greeting, name, branch and bell,
  * with field rows. It scrolls away; a 56px navy bar with the page name then stays.
  */
-export function AppHeader({ greeting, name, branch, photo, initials, page, bell, onBell, children }: { greeting: string; name: string; branch: string; photo?: string; initials: string; page: string; bell?: number; onBell?: () => void; children?: ReactNode }) {
+export function AppHeader({ greeting, name, branch, photo, initials, page, bell, onBell, right, stuckClassName = '', className = '', children }: { greeting: string; name: string; branch: string; photo?: string; initials: string; page: string; bell?: number; onBell?: () => void; /** Own controls in place of the bell. */ right?: ReactNode; stuckClassName?: string; className?: string; children?: ReactNode }) {
   const sentinel = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
@@ -22,19 +22,19 @@ export function AppHeader({ greeting, name, branch, photo, initials, page, bell,
   }, []);
   return (
     <>
-      <div className={`fixed inset-x-0 top-0 z-30 flex h-14 items-center bg-p-navy text-p-on-navy transition-transform duration-200 ${gutter} ${stuck ? 'translate-y-0' : '-translate-y-full'}`} style={{ paddingTop: 'var(--p-safe-top)' }} aria-hidden={!stuck} data-p-stuck-bar>
+      <div className={`fixed inset-x-0 top-0 z-30 flex h-14 items-center bg-p-navy text-p-on-navy transition-transform duration-200 ${gutter} ${stuckClassName} ${stuck ? 'translate-y-0' : '-translate-y-full'}`} style={{ paddingTop: 'var(--p-safe-top)' }} aria-hidden={!stuck} data-p-stuck-bar>
         <p className="flex-1 truncate text-center text-p-lead font-semibold">{page}</p>
       </div>
-      <header className="relative isolate overflow-hidden bg-p-navy pb-16 text-p-on-navy" style={{ paddingTop: 'calc(20px + var(--p-safe-top))' }} data-p-header>
+      <header className={`relative isolate overflow-hidden bg-p-navy pb-16 text-p-on-navy ${className}`} style={{ paddingTop: 'calc(20px + var(--p-safe-top))' }} data-p-header>
         <FieldPattern crop="header" className="-z-10" />
         <div className={`flex items-center gap-3 ${gutter}`}>
           {photo ? <img src={photo} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-p-lemon text-p-body font-bold text-p-navy" aria-hidden="true">{initials}</span>}
           <div className="min-w-0 flex-1">
-            <p className="text-p-label font-medium text-p-on-navy-quiet">{greeting},</p>
+            <p className="text-p-label font-medium text-p-on-navy-quiet">{greeting}</p>
             <h1 className="truncate text-p-hero font-bold text-p-on-navy">{name}</h1>
             <p className="truncate text-p-label font-medium text-p-on-navy-quiet">{branch}</p>
           </div>
-          {onBell && <IconButton label="Notifications" icon={Bell} onDark badge={bell} onClick={onBell} />}
+          {right ?? (onBell && <IconButton label="Notifications" icon={Bell} onDark badge={bell} onClick={onBell} />)}
         </div>
         {children}
         <div ref={sentinel} className="absolute bottom-0 h-px w-full" aria-hidden="true" />
@@ -143,14 +143,14 @@ export function BottomSheet({ open, title, onClose, children }: { open: boolean;
 /* ---------------- Result ---------------- */
 
 /** Full navy or lemon screen, drawing or tick, short message, one next step. */
-export function SuccessScreen({ tone = 'navy', title, detail, art, tick = true, action, actionLabel, onAction, fill = true }: { tone?: 'navy' | 'lemon'; title: string; detail?: string; art?: ArtName; tick?: boolean; action?: ReactNode; actionLabel?: string; onAction?: () => void; fill?: boolean }) {
+export function SuccessScreen({ tone = 'navy', title, detail, art, tick = true, action, actionLabel, onAction, fill = true, className = '', children }: { tone?: 'navy' | 'lemon'; title: string; detail?: string; art?: ArtName; tick?: boolean; action?: ReactNode; actionLabel?: string; onAction?: () => void; fill?: boolean; className?: string; /** Anything below the next step, such as a quiet second choice. */ children?: ReactNode }) {
   const navy = tone === 'navy';
   useEffect(() => {
     // A short vibration once, where the phone supports it.
     if (tick && fill && typeof navigator !== 'undefined' && 'vibrate' in navigator && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(30);
   }, [tick, fill]);
   return (
-    <section role="status" className={`relative isolate flex flex-col overflow-hidden ${fill ? 'min-h-dvh' : 'min-h-130 rounded-p-hero'} ${navy ? 'bg-p-navy text-p-on-navy' : 'bg-p-lemon text-p-navy'} ${gutter}`} style={{ paddingTop: 'calc(48px + var(--p-safe-top))', paddingBottom: 'calc(24px + var(--p-safe-bottom))' }} data-p-success={tone}>
+    <section role="status" className={`relative isolate flex flex-col overflow-hidden ${fill ? 'min-h-dvh' : 'min-h-130 rounded-p-hero'} ${navy ? 'bg-p-navy text-p-on-navy' : 'bg-p-lemon text-p-navy'} ${gutter} ${className}`} style={{ paddingTop: 'calc(48px + var(--p-safe-top))', paddingBottom: 'calc(24px + var(--p-safe-bottom))' }} data-p-success={tone}>
       <FieldPattern tone={tone} crop="full" moving className="-z-10" />
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         {tick && (
@@ -165,6 +165,7 @@ export function SuccessScreen({ tone = 'navy', title, detail, art, tick = true, 
       </div>
       <div className="mx-auto w-full max-w-xl">
         {action ?? (actionLabel && <Button tone={navy ? 'lemon' : 'navy'} onClick={onAction}>{actionLabel}</Button>)}
+        {children}
       </div>
     </section>
   );

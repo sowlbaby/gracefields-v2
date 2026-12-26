@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { CalendarX2, CheckCircle2, Clock, CloudOff, Download, Info, MapPin, MapPinOff, QrCode, ScanLine, ShieldAlert, Smartphone, UserCheck } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CalendarX2, CheckCircle2, ChevronDown, Clock, CloudOff, Download, Info, MapPinOff, QrCode, ScanLine, ShieldAlert, Smartphone, UserCheck } from 'lucide-react';
 import { CheckInSession, CheckState, FAR_TEXT, NO_LOCATION_TEXT, STATE_TEXT, nearVenue } from '../../member/checkin';
 import { clearRefused } from '../../member/checkinStore';
 import { useMemberCheckIn } from '../../member/useCheckIn';
 import { promptInstall, useInstallWay } from '../../member/pwa';
 import { t } from '../../member/i18n';
-import { Primary, Secondary, card } from '../../components/member/memberUi';
+import { Button, ChoiceCard, StatusPill, SuccessScreen, TimelineRow } from '../../components/pwa';
+import { ScanSheet } from '../../components/member/ScanSheet';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { scopeName } from '../../settings/branches';
 import { useMemberAccount } from '../../member/useMemberApp';
@@ -29,20 +30,25 @@ type Result = { kind: 'done' } | { kind: 'waiting' } | { kind: 'far' } | { kind:
 
 const ICON: Record<string, typeof Clock> = { opens: Clock, closed: CalendarX2, already: CheckCircle2, waiting: CloudOff, expired: QrCode, 'wrong-branch': MapPinOff, none: CalendarX2, far: MapPinOff, 'no-location': MapPinOff, refused: ShieldAlert };
 
+/** A calm result for anything other than "You are in": large icon, what happened, what to do next. */
 function StateCard({ kind, title, next, session }: { kind: string; title: string; next?: string; session?: CheckInSession }) {
   const Icon = ICON[kind] ?? Info;
   const good = kind === 'already' || kind === 'done';
+  const stop = ['refused', 'far', 'no-location', 'expired', 'wrong-branch'].includes(kind);
   return (
-    <section className={`${card} p-5 text-center`} role="status" data-checkin-state={kind}>
-      <span className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${good ? 'bg-[#EEF6DA] text-[#3D7A1C]' : 'bg-[#E8ECF5] text-[#2B4373]'}`}>
-        <Icon className="h-8 w-8" aria-hidden="true" />
+    <section className="rounded-p-card bg-p-card p-6 text-center" role="status" data-checkin-state={kind}>
+      <span className={`mx-auto flex h-20 w-20 items-center justify-center rounded-full ${good ? 'bg-p-ok-soft text-p-ok' : stop ? 'bg-p-stop-soft text-p-stop' : 'bg-p-soft-blue text-p-navy'}`}>
+        <Icon className="h-10 w-10" aria-hidden="true" />
       </span>
-      <h2 className="mt-3 text-[20px] font-bold text-[#1B2A4E]">{title}</h2>
-      {session && <p className="mt-1 text-[16px] text-[#5C636B]">{session.name} · {time(session.start)}</p>}
-      {next && <p className="mt-2 text-[16px] text-[#363F48]">{next}</p>}
+      <h2 className="mt-4 text-p-title font-bold text-p-navy">{title}</h2>
+      {session && <p className="mt-1 text-p-body text-p-quiet">{session.name} · {time(session.start)}</p>}
+      {next && <p className="mt-2 text-p-body text-p-text">{next}</p>}
     </section>
   );
 }
+
+// The result fills the space between the header and the bar.
+const FILL = '-mx-4 -my-4 !rounded-none min-h-[calc(100dvh-56px-var(--p-bar)-var(--p-safe-top)-var(--p-safe-bottom))] lg:min-h-[calc(100dvh-56px)]';
 
 /** K1 to K4, K7. Tap Check in > the open service > Check in. Bible study and the main service are separate. */
 export function CheckInTab() {
@@ -55,6 +61,8 @@ export function CheckInTab() {
   const [busy, setBusy] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [installHidden, setInstallHidden] = useState(installDismissed);
+  const [scanning, setScanning] = useState(false);
+  const navigate = useNavigate();
   const way = useInstallWay();
   // Settings > Member portal: self check in can be off for a branch; members then go to an usher.
   const allowed = useSettingValue<boolean>('portal.checkIn', scopeName(useMemberAccount().branchId));
@@ -84,23 +92,23 @@ export function CheckInTab() {
   };
 
   const how = (
-    <div className={`${card} p-4`}>
-      <button type="button" onClick={() => setHowOpen((o) => !o)} aria-expanded={howOpen} className="flex min-h-[48px] w-full items-center justify-between text-left text-[16px] font-bold text-[#1B2A4E]" data-checkin-how>
+    <div className="rounded-p-card border border-p-line bg-p-card px-4">
+      <button type="button" onClick={() => setHowOpen((o) => !o)} aria-expanded={howOpen} className="flex min-h-14 w-full items-center justify-between gap-3 text-left text-p-lead font-semibold text-p-navy" data-checkin-how>
         How to check in
-        <Info className="h-5 w-5 text-[#2B4373]" aria-hidden="true" />
+        <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${howOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {howOpen && (
-        <ol className="mt-2 space-y-3">
+        <ol className="space-y-3 pb-4">
           {[
             [Smartphone, 'Open the app and tap Check in.'],
             [ScanLine, 'Choose the service, or scan the code on the screen at church.'],
-            [UserCheck, 'Tap Check in. You will see "You are checked in".'],
+            [UserCheck, 'Tap Check in. You will see "You are in".'],
           ].map(([Icon, text], i) => {
             const I = Icon as typeof Clock;
             return (
               <li key={i} className="flex items-center gap-3">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[#E8ECF5] text-[#2B4373]"><I className="h-6 w-6" aria-hidden="true" /></span>
-                <span className="text-[16px] text-[#1B2A4E]">{i + 1}. {text as string}</span>
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-lemon text-p-navy"><I className="h-6 w-6" aria-hidden="true" /></span>
+                <span className="text-p-body text-p-text">{i + 1}. {text as string}</span>
               </li>
             );
           })}
@@ -108,103 +116,138 @@ export function CheckInTab() {
       )}
     </div>
   );
+  const scan = (
+    <>
+      <Button tone="white" icon={QrCode} onClick={() => setScanning(true)} data-checkin-scan>Scan QR</Button>
+      <ScanSheet open={scanning} onClose={() => setScanning(false)} />
+    </>
+  );
 
   if (!allowed) return <StateCard kind="closed" title="Check in with an usher" next="Ask an usher or go to the welcome desk." />;
 
   if (result) {
     const session = current;
+    if (result.kind === 'done') {
+      const at = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+      return (
+        <div data-checkin-state="done">
+          <SuccessScreen fill={false} className={FILL} title="You are in" detail={session ? `${session.name} · ${at}` : at} actionLabel="Show my card" onAction={() => navigate('/mobile/member?tab=card')}>
+            {way !== 'installed' && !installHidden && (
+              // Offered after a useful moment, never on the first screen. Dismissed: asked again after 30 days.
+              <div className="mt-4 rounded-p-card border border-p-blue bg-p-navy p-4 text-left" data-install-offer>
+                <p className="text-p-lead font-semibold text-p-on-navy">Add Gracefields to your home screen?</p>
+                {way === 'prompt' ? (
+                  <Button tone="white" className="mt-3" icon={Download} onClick={() => void promptInstall()}>{t('me.install')}</Button>
+                ) : (
+                  <p className="mt-1 text-p-body text-p-on-navy-quiet">Go to Me, then Install app, for the steps.</p>
+                )}
+                <Button
+                  tone="ghost"
+                  className="mt-1 text-p-on-navy"
+                  onClick={() => {
+                    try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch { /* not saved */ }
+                    setInstallHidden(true);
+                  }}
+                  data-install-later
+                >
+                  Not now
+                </Button>
+              </div>
+            )}
+          </SuccessScreen>
+        </div>
+      );
+    }
+    if (result.kind === 'waiting') {
+      return (
+        <div data-checkin-state="waiting">
+          <SuccessScreen fill={false} tone="lemon" tick={false} art="checkin" className={FILL} title="Saved on your phone" detail={`${session ? `${session.name}. ` : ''}${STATE_TEXT.waiting.title}. ${STATE_TEXT.waiting.next}`} actionLabel="Back to Home" onAction={() => navigate('/mobile/member')} />
+        </div>
+      );
+    }
     return (
       <div className="space-y-4">
-        {result.kind === 'done' && <StateCard kind="done" title="You are checked in. Welcome." session={session} />}
-        {result.kind === 'waiting' && <StateCard kind="waiting" title={STATE_TEXT.waiting.title} next={STATE_TEXT.waiting.next} session={session} />}
         {result.kind === 'far' && <StateCard kind="far" title={FAR_TEXT.title} next={FAR_TEXT.next} session={session} />}
         {result.kind === 'no-location' && <StateCard kind="no-location" title={NO_LOCATION_TEXT.title} next={NO_LOCATION_TEXT.next} session={session} />}
         {result.kind === 'refused' && <StateCard kind="refused" title="We could not check you in" next={`${result.why} Ask an usher to check you in.`} session={session} />}
-        {result.kind === 'done' && way !== 'installed' && !installHidden && (
-          // Offered after a useful moment, never on the first screen. Dismissed: asked again after 30 days.
-          <section className={`${card} space-y-3 p-4`} data-install-offer>
-            <p className="text-[16px] font-bold text-[#1B2A4E]">Add Gracefields to your home screen?</p>
-            {way === 'prompt' ? (
-              <Primary onClick={() => void promptInstall()}><Download className="h-5 w-5" aria-hidden="true" />{t('me.install')}</Primary>
-            ) : (
-              <p className="text-[16px] text-[#363F48]">Go to Me, then Install app, for the steps.</p>
-            )}
-            <Secondary
-              onClick={() => {
-                try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch { /* not saved */ }
-                setInstallHidden(true);
-              }}
-              data-install-later
-            >
-              Not now
-            </Secondary>
-          </section>
-        )}
-        {result.kind !== 'done' && result.kind !== 'waiting' && <Secondary onClick={() => setResult(null)}>Try again</Secondary>}
+        <Button onClick={() => setResult(null)}>Try again</Button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4" data-checkin>
+    <div className="mx-auto max-w-xl space-y-5" data-checkin>
       {refused && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <StateCard kind="refused" title="A saved check in was not accepted" next={`${refused.why} Ask an usher to check you in.`} />
-          <Secondary onClick={clearRefused}>OK</Secondary>
+          <Button tone="white" onClick={clearRefused}>OK</Button>
         </div>
       )}
-      {!navigator.onLine && <p className="rounded-[12px] bg-[#E8ECF5] px-4 py-3 text-[16px] text-[#1B2A4E]">No internet. Your check in will be saved and sent when you are back online.</p>}
+      {!navigator.onLine && <p className="rounded-p-card bg-p-wait-soft px-4 py-3 text-p-body text-p-navy">No internet. Your check in will be saved and sent when you are back online.</p>}
 
       {current ? (
         state === 'open' ? (
-          <section className={`${card} p-5`} data-checkin-confirm={current.id}>
-            <p className="text-[15px] font-bold text-[#5C636B]">{current.part === 'bible' ? 'Bible study' : 'Service'}</p>
-            <h2 className="text-[22px] font-bold text-[#1B2A4E]">{current.name}</h2>
-            <p className="mt-1 flex items-center gap-2 text-[16px] text-[#363F48]"><Clock className="h-4 w-4" aria-hidden="true" />{time(current.start)}</p>
-            <p className="flex items-center gap-2 text-[16px] text-[#363F48]"><MapPin className="h-4 w-4" aria-hidden="true" />{current.venue}</p>
+          /* T6: the service, then one very large round button. */
+          <section className="flex flex-col items-center pt-2 text-center" data-checkin-confirm={current.id}>
+            <StatusPill tone="ok">{current.part === 'bible' ? 'Bible study is open' : 'Check in is open'}</StatusPill>
+            <h2 className="mt-3 text-p-hero font-bold text-p-navy">{current.name}</h2>
+            <p className="mt-1 text-p-body text-p-quiet">{time(current.start)} · {current.venue}</p>
+            <button
+              type="button"
+              onClick={() => void go(current)}
+              disabled={busy}
+              aria-busy={busy}
+              className="p-press mt-7 flex h-48 w-48 flex-col items-center justify-center gap-2 rounded-full bg-p-lemon text-p-navy ring-8 ring-p-soft-lemon focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-p-navy disabled:opacity-70"
+              data-checkin-go
+            >
+              <UserCheck className="h-14 w-14" strokeWidth={2} aria-hidden="true" />
+              <span className="text-p-title font-bold">{busy ? 'Checking…' : 'Check in'}</span>
+            </button>
             {current.locationCheck && navigator.onLine && (
-              <p className="mt-3 rounded-[12px] bg-[#F4F6FA] px-4 py-3 text-[15px] text-[#363F48]">This service checks that you are at church. Your location is used once and not saved.</p>
+              <p className="mt-6 text-p-label font-medium text-p-quiet">This service checks that you are at church. Your location is used once and not saved.</p>
             )}
-            <Primary className="mt-4" onClick={() => void go(current)} disabled={busy} data-checkin-go>
-              <UserCheck className="h-5 w-5" aria-hidden="true" />
-              {busy ? 'Checking…' : 'Check in'}
-            </Primary>
-            {open.length > 1 && !fromQr && <Secondary className="mt-2" onClick={() => setPicked(null)}>Choose another</Secondary>}
+            <div className="mt-6 w-full space-y-2">
+              {!fromQr && scan}
+              {open.length > 1 && !fromQr && <Button tone="ghost" onClick={() => setPicked(null)}>Choose another</Button>}
+            </div>
           </section>
         ) : (
-          <StateCard kind={state} title={STATE_TEXT[state as Exclude<CheckState, 'open'>].title} next={STATE_TEXT[state as Exclude<CheckState, 'open'>].next} session={current} />
+          <>
+            <StateCard kind={state} title={STATE_TEXT[state as Exclude<CheckState, 'open'>].title} next={STATE_TEXT[state as Exclude<CheckState, 'open'>].next} session={current} />
+            {state === 'expired' && scan}
+          </>
         )
       ) : open.length > 1 ? (
-        <section className="space-y-3" aria-label="Choose what to check in to">
-          <h2 className="text-[18px] font-bold text-[#1B2A4E]">Which one?</h2>
+        <fieldset className="min-w-0 space-y-3" aria-label="Choose what to check in to">
+          <legend className="mb-3 text-p-title font-bold text-p-navy">Which one?</legend>
           {open.map((s) => (
-            <button key={s.id} type="button" onClick={() => setPicked(s.id)} className={`${card} flex min-h-[72px] w-full items-center justify-between gap-3 p-4 text-left`} data-checkin-pick={s.id}>
-              <span>
-                <span className="block text-[18px] font-bold text-[#1B2A4E]">{s.name}</span>
-                <span className="block text-[16px] text-[#5C636B]">{time(s.start)} · {s.venue}</span>
-              </span>
-              <UserCheck className="h-6 w-6 shrink-0 text-[#2B4373]" aria-hidden="true" />
-            </button>
+            <div key={s.id} data-checkin-pick={s.id}>
+              <ChoiceCard name="checkin-pick" value={s.id} icon={UserCheck} title={s.name} detail={`${time(s.start)} · ${s.venue}`} checked={false} onChange={() => setPicked(s.id)} />
+            </div>
           ))}
-        </section>
+          {scan}
+        </fieldset>
       ) : (
-        <StateCard kind="none" title={STATE_TEXT.none.title} next={STATE_TEXT.none.next} />
+        <>
+          <StateCard kind="none" title={STATE_TEXT.none.title} next={STATE_TEXT.none.next} />
+          {scan}
+        </>
       )}
 
       {/* Today at a glance: what else is open, done or coming. */}
       {shown.length > 1 && shown.some((s) => stateFor(s) !== 'open') && (
-        <ul className={`${card} divide-y divide-[#E3E7EE]`} aria-label="Today" data-checkin-today>
+        <section className="space-y-3" aria-label="Today" data-checkin-today>
+          <h2 className="text-p-title font-bold text-p-navy">Today</h2>
           {shown.map((s) => {
             const st = stateFor(s);
             const label = st === 'open' ? 'Open' : st === 'already' ? 'Checked in' : st === 'waiting' ? 'Waiting to send' : st === 'opens' ? `Opens ${time(s.opens)}` : STATE_TEXT[st as Exclude<CheckState, 'open'>]?.title ?? '';
+            const tone = st === 'already' || st === 'open' ? 'ok' : st === 'waiting' ? 'wait' : 'info';
             return (
-              <li key={s.id} className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-2">
-                <span className="text-[16px] font-bold text-[#1B2A4E]">{s.name}</span>
-                <span className="text-[15px] text-[#5C636B]" data-today-state={st}>{label}</span>
-              </li>
+              <TimelineRow key={s.id} time={time(s.start)} title={s.name} detail={s.venue} soft={s.part === 'bible' ? 'teal' : 'blue'}
+                right={<span data-today-state={st}><StatusPill tone={tone}>{label}</StatusPill></span>} />
             );
           })}
-        </ul>
+        </section>
       )}
       {how}
     </div>

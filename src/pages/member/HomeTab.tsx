@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
+import { ChevronRight, Gift, GraduationCap, IdCard, ScanLine, CalendarPlus, Ticket, UserCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarCheck, CalendarPlus, CheckCircle2, ChevronRight, Gift, GraduationCap, HeartHandshake, IdCard, ScanLine, Ticket, UserCheck, Users } from 'lucide-react';
 import { useServices } from '../../context/ServicesContext';
 import { useEventRegs } from '../../context/EventRegContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -16,7 +16,12 @@ import { useMemberCheckIn } from '../../member/useCheckIn';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { scopeName } from '../../settings/branches';
 import { useSettingValue } from '../../settings/useProcessRules';
-import { card, Primary } from '../../components/member/memberUi';
+import { memberServices } from '../../member/services';
+import { AppHeader, Button, DateBlock, FeatureTile, HeroCard, ProgressCard, Section, Sheet } from '../../components/pwa';
+import type { ArtName } from '../../components/pwa';
+import { NotificationBell } from '../../components/layout/NotificationBell';
+import { PreviewRolePicker } from '../../components/member/PreviewRolePicker';
+import { profileOf as photoOf } from '../../member/records';
 
 const time12 = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
@@ -25,10 +30,14 @@ const time12 = (hhmm: string) => {
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** The next date a weekly group meets, from the sample's today. */
 export function nextMeeting(day: string): string {
+  const iso = nextMeetingIso(day);
+  return iso === SVC_TODAY ? 'Today' : iso === addDays(SVC_TODAY, 1) ? 'Tomorrow' : fmtDay(iso);
+}
+/** The date of that next meeting. */
+export function nextMeetingIso(day: string): string {
   const today = new Date(`${SVC_TODAY}T12:00:00Z`).getUTCDay();
   const target = DAYS.indexOf(day);
-  const gap = target < 0 ? 0 : (target - today + 7) % 7;
-  return gap === 0 ? 'Today' : gap === 1 ? 'Tomorrow' : fmtDay(addDays(SVC_TODAY, gap));
+  return addDays(SVC_TODAY, target < 0 ? 0 : (target - today + 7) % 7);
 }
 
 /** A one-event calendar file for the next service. */
@@ -49,19 +58,20 @@ const isoOf = (d: string) => {
   return `${year}-${MONTHS[mon]}-${day.padStart(2, '0')}`;
 };
 
-function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
-  return (
-    <section className={`${card} p-4`} aria-label={title}>
-      <div className="flex min-h-[32px] items-center justify-between gap-3">
-        <h2 className="text-[18px] font-bold text-[#1B2A4E]">{title}</h2>
-        {action}
-      </div>
-      <div className="mt-2">{children}</div>
-    </section>
-  );
-}
+const greetingNow = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning,' : h < 17 ? 'Good afternoon,' : 'Good evening,';
+};
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** "You are ushering on Sunday" for the teams people name that way; otherwise the duty's own name. */
+const servingTitle = (role: string, iso: string) => {
+  const when = iso === SVC_TODAY ? 'today' : `on ${WEEKDAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]}`;
+  return /usher/i.test(role) ? `You are ushering ${when}` : /choir|music|singer/i.test(role) ? `You are singing ${when}` : `You are serving ${when}: ${role}`;
+};
 
-/** H1 to H7. One Today card, up to 3 things to do, shortcuts, updates, groups, journey. No giving figures. */
+interface Coming { id: string; iso: string; title: string; detail: string; to: string; group?: boolean }
+
+/** T1 Home: navy header with the one thing to do, then For you, My church, Coming up, My journey, Church news. No giving figures. */
 export function HomeTab({ news }: { news: ReactNode }) {
   const navigate = useNavigate();
   const a = useMemberAccount();
@@ -75,6 +85,9 @@ export function HomeTab({ news }: { news: ReactNode }) {
   const { sessions, stateFor } = useMemberCheckIn();
   const branch = scopeName(a.branchId);
   const allowPrayer = useSettingValue<boolean>('portal.prayer', branch);
+  // Ages 13 to 17 and visitors never see giving.
+  const showGiving = useSettingValue<boolean>('portal.giving', branch) && a.kind === 'member';
+  const visitor = a.kind === 'visitor';
 
   // Duties and bookings belong to this person only.
   const duties = instances
@@ -82,60 +95,44 @@ export function HomeTab({ news }: { news: ReactNode }) {
     .filter(({ s }) => s.date >= SVC_TODAY)
     .sort((x, y) => x.s.date.localeCompare(y.s.date));
   const pending = duties.filter(({ d }) => d.status === 'Pending');
-  const servingToday = duties.find(({ s }) => s.date === SVC_TODAY);
+  // A duty still to confirm in the coming week.
+  const servingSoon = pending.find(({ s }) => s.date <= addDays(SVC_TODAY, 6));
   const owing = regs.filter((r) => (r.personId === (a.userId === 'u-agyemang' ? 'p-5' : a.personId) || r.bookedBy === user.name) && r.status !== 'Cancelled' && balanceOf(r) > 0);
 
-  /* H1: the one most important thing right now. */
+  /* The hero: the one most important thing right now. */
   const openOnes = sessions.filter((s) => stateFor(s) === 'open');
   const doneOnes = sessions.filter((s) => stateFor(s) === 'already');
   const next = nextService();
-  let today: ReactNode;
+  let hero: ReactNode = null;
+  let heroState = '';
   if (openOnes.length) {
     const s = openOnes[0];
-    today = (
-      <div data-today="open">
-        <p className="text-[15px] font-bold text-[#5C636B]">Check in is open</p>
-        <p className="text-[20px] font-bold text-[#1B2A4E]">{openOnes.length > 1 ? openOnes.map((x) => x.name).join(' and ') : s.name}</p>
-        <p className="text-[16px] text-[#363F48]">{time12(s.start)} · {s.venue}</p>
-        <Primary className="mt-3" onClick={() => navigate('/mobile/member?tab=checkin')} data-today-go>
-          <ScanLine className="h-5 w-5" aria-hidden="true" />
-          Check in
-        </Primary>
-      </div>
+    heroState = 'open';
+    hero = (
+      <HeroCard tone="lemon" eyebrow="Check in is open" title={openOnes.length > 1 ? openOnes.map((x) => x.name).join(' and ') : s.name} detail={`${time12(s.start)}, ${s.venue}`} art="welcome"
+        action={<Button tone="navy" block={false} icon={ScanLine} onClick={() => navigate('/mobile/member?tab=checkin')} data-today-go>Check in</Button>} />
     );
-  } else if (servingToday && servingToday.d.status === 'Pending') {
-    today = (
-      <div data-today="serving">
-        <p className="text-[15px] font-bold text-[#5C636B]">You are serving</p>
-        <p className="text-[20px] font-bold text-[#1B2A4E]">{servingToday.d.role}</p>
-        <p className="text-[16px] text-[#363F48]">{servingToday.s.name} · {fmtTime(servingToday.s.start)}</p>
-        <Primary className="mt-3" onClick={() => navigate('/mobile/member?tab=duties')}>Confirm</Primary>
-      </div>
+  } else if (servingSoon && (servingSoon.s.date === SVC_TODAY || !doneOnes.length)) {
+    heroState = 'serving';
+    hero = (
+      <HeroCard title={servingTitle(servingSoon.d.role, servingSoon.s.date)} detail={`${servingSoon.s.name}, ${fmtTime(servingSoon.s.start)}`} art="usher"
+        action={<Button block={false} onClick={() => navigate('/mobile/member?tab=duties')}>Confirm</Button>} />
     );
   } else if (doneOnes.length) {
-    today = (
-      <div className="flex items-center gap-3" data-today="done">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EEF6DA] text-[#3D7A1C]"><CheckCircle2 className="h-6 w-6" aria-hidden="true" /></span>
-        <p className="text-[18px] font-bold text-[#1B2A4E]">You are checked in. Welcome.</p>
-      </div>
-    );
+    heroState = 'done';
+    hero = <HeroCard title={`You are in. Welcome, ${a.firstName}.`} detail={doneOnes.map((s) => s.name).join(' and ')} art="checkin" />;
   } else if (next) {
-    today = (
-      <div data-today="next">
-        <p className="text-[15px] font-bold text-[#5C636B]">Next service</p>
-        <p className="text-[20px] font-bold text-[#1B2A4E]">{next.name}</p>
-        <p className="text-[16px] text-[#363F48]">{next.dayLabel} {next.date} · {time12(next.startTime)} · {next.branch}</p>
-        <Primary className="mt-3" onClick={() => addToCalendar(next.name, isoOf(next.date), next.startTime, next.branch)}>
-          <CalendarPlus className="h-5 w-5" aria-hidden="true" />
-          Add to calendar
-        </Primary>
-      </div>
+    heroState = 'next';
+    hero = (
+      <HeroCard eyebrow="Next service" title={next.name} detail={`${next.dayLabel} ${next.date.split(' ').slice(0, 2).join(' ')}, ${time12(next.startTime)}`} art="church"
+        action={<Button block={false} icon={CalendarPlus} onClick={() => addToCalendar(next.name, isoOf(next.date), next.startTime, next.branch)}>Add to calendar</Button>} />
     );
   }
 
-  /* H2: up to three things that need doing. */
+  /* For you: only what needs doing, in one card. */
   const forYou: { id: string; label: string; detail: string; to: string; icon: typeof Ticket }[] = [
-    ...pending.slice(0, 1).map(({ s, d }) => ({ id: 'duty', label: `Confirm your duty: ${d.role}`, detail: `${s.name} · ${fmtDay(s.date)}`, to: '/mobile/member?tab=duties', icon: UserCheck })),
+    // Not repeated when the hero already asks to confirm it.
+    ...pending.filter((x) => !(heroState === 'serving' && x === servingSoon)).slice(0, 1).map(({ s, d }) => ({ id: 'duty', label: `Confirm your duty: ${d.role}`, detail: `${s.name} · ${fmtDay(s.date)}`, to: '/mobile/member?tab=duties', icon: UserCheck })),
     ...owing.slice(0, 1).map((r) => ({
       id: 'balance',
       label: 'Pay your event balance',
@@ -148,93 +145,128 @@ export function HomeTab({ news }: { news: ReactNode }) {
     ...(missing.length ? [{ id: 'profile', label: 'Finish your profile', detail: missing.slice(0, 2).map((m) => m.label).join(', '), to: '/mobile/member?tab=profile', icon: IdCard }] : []),
   ].slice(0, 3);
 
-  /* H3: six shortcuts at most. */
-  const shortcuts = [
-    ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', icon: HeartHandshake, to: '/mobile/member?tab=prayer' }] : []),
-    { id: 'groups', label: 'Groups', icon: Users, to: '/mobile/member?tab=groups' },
-    { id: 'events', label: 'Events', icon: Ticket, to: '/services/events' },
-    { id: 'attendance', label: 'My attendance', icon: CalendarCheck, to: '/mobile/member?tab=attendance' },
-    { id: 'card', label: 'My card', icon: IdCard, to: '/mobile/member?tab=card' },
-  ].slice(0, 6);
+  /* My church: six tiles at most. Visitors get Services, Events, Prayer and Help. */
+  const tiles: { id: string; label: string; art: ArtName; soft: 'rose' | 'lemon' | 'amber' | 'blue' | 'teal' | 'purple'; to: string }[] = visitor
+    ? [
+        { id: 'services', label: 'Services', art: 'church', soft: 'blue', to: '/mobile/member?tab=services' },
+        { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/services/events' },
+        ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', art: 'praying' as ArtName, soft: 'rose' as const, to: '/mobile/member?tab=prayer' }] : []),
+        { id: 'help', label: 'Help', art: 'chat', soft: 'teal', to: '/mobile/member?tab=help' },
+      ]
+    : [
+        ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', art: 'praying' as ArtName, soft: 'rose' as const, to: '/mobile/member?tab=prayer' }] : []),
+        { id: 'groups', label: 'Groups', art: 'homecell', soft: 'lemon', to: '/mobile/member?tab=groups' },
+        { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/services/events' },
+        ...(showGiving ? [{ id: 'give', label: 'Give', art: 'offering' as ArtName, soft: 'blue' as const, to: '/mobile/member?tab=giving' }] : []),
+        { id: 'attendance', label: 'Attendance', art: 'calendar', soft: 'blue', to: '/mobile/member?tab=attendance' },
+        { id: 'card', label: 'My card', art: 'checkin', soft: 'lemon', to: '/mobile/member?tab=card' },
+      ];
 
-  const groups = myGroupsOf(liveGroups, a);
-  // H7: one simple greeting on a birthday, unless a pastor has paused celebrations (never says why).
+  /* Coming up: the next three things, services, events and group meetings together. */
+  const groups = visitor ? [] : myGroupsOf(liveGroups, a);
+  const coming: Coming[] = [
+    ...memberServices(instances, 'mine', branch).filter((s) => s.date > SVC_TODAY).slice(0, 3).map((s) => ({ id: `s-${s.id}`, iso: s.date, title: s.name, detail: `${time12(s.start)} · ${s.venue}`, to: `/mobile/member?tab=service&id=${encodeURIComponent(s.id)}` })),
+    ...INITIAL_EVENTS.filter((e) => e.start >= SVC_TODAY && e.status !== 'Draft' && e.status !== 'Completed').map((e) => ({ id: `e-${e.id}`, iso: e.start, title: e.name, detail: `${time12(e.startTime)} · ${e.venue}`, to: e.registration ? `/services/events/${e.id}/register` : '/services/events' })),
+    ...groups.map((g) => ({ id: `g-${g.id}`, iso: nextMeetingIso(g.day), title: g.name, detail: `${time12(g.time)} · ${g.locality}`, to: '/mobile/member?tab=groups', group: true })),
+  ]
+    .sort((x, y) => x.iso.localeCompare(y.iso))
+    .slice(0, 3);
+
+  // One simple greeting on a birthday, unless a pastor has paused celebrations (never says why).
   const birthday = a.dob.slice(5) === SVC_TODAY.slice(5) && !celebrationPauses(care, SVC_TODAY).has(a.fullName.toLowerCase());
 
   return (
-    <div className="space-y-4" data-member-home>
-      <header className="gf-hero-gradient rounded-[16px] px-5 py-5 text-white">
-        <p className="text-[15px] text-white/80">{branch} · Sample data</p>
-        <h2 className="mt-0.5 text-[22px] font-bold text-white">{birthday ? `Happy birthday, ${a.firstName}!` : `Hi, ${a.firstName}`}</h2>
-        {birthday && <p className="mt-1 flex items-center gap-2 text-[16px] text-white/90" data-birthday><Gift className="h-5 w-5" aria-hidden="true" />We thank God for you today.</p>}
-      </header>
-
-      {today && <section className={`${card} p-5`} aria-label="Today" data-today-card>{today}</section>}
-
-      {forYou.length > 0 && (
-        <Section title="For you">
-          <ul className="divide-y divide-[#E3E7EE]" data-for-you>
-            {forYou.map((f) => (
-              <li key={f.id}>
-                {f.to ? (
-                  <button type="button" onClick={() => navigate(f.to)} className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left" data-for-you-item={f.id}>
-                    <f.icon className="h-5 w-5 shrink-0 text-[#2B4373]" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[16px] font-bold text-[#1B2A4E]">{f.label}</span>
-                      <span className="block truncate text-[15px] text-[#5C636B]">{f.detail}</span>
-                    </span>
-                    <ChevronRight className="h-5 w-5 shrink-0 text-[#8A919A]" aria-hidden="true" />
-                  </button>
-                ) : (
-                  <div className="flex min-h-[60px] items-center gap-3 py-2" data-for-you-item={f.id}>
-                    <f.icon className="h-5 w-5 shrink-0 text-[#2B4373]" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[16px] font-bold text-[#1B2A4E]">{f.label}</span>
-                      <span className="block truncate text-[15px] text-[#5C636B]">{f.detail}</span>
-                    </span>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      <nav aria-label="Shortcuts" className="grid grid-cols-3 gap-3" data-shortcuts>
-        {shortcuts.map((s) => (
-          <button key={s.id} type="button" onClick={() => navigate(s.to)} className={`${card} flex min-h-[88px] flex-col items-center justify-center gap-1.5 p-2 text-center`} data-shortcut={s.id}>
-            <s.icon className="h-6 w-6 text-[#2B4373]" aria-hidden="true" />
-            <span className="text-[15px] font-bold leading-tight text-[#1B2A4E]">{s.label}</span>
-          </button>
-        ))}
-      </nav>
-
-      {news}
-
-      {groups.length > 0 && (
-        <Section title="My groups">
-          <ul className="divide-y divide-[#E3E7EE]" data-my-groups>
-            {groups.map((g) => (
-              <li key={g.id} className="py-2.5">
-                <p className="text-[16px] font-bold text-[#1B2A4E]">{g.name}</p>
-                <p className="text-[15px] text-[#5C636B]">Next: {nextMeeting(g.day)} · {time12(g.time)} · {g.locality}</p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {a.journey && (
-        <Section title="My journey">
-          <div data-my-journey>
-            <p className="text-[16px] font-bold text-[#1B2A4E]">{a.journey.className}</p>
-            <div className="mt-2 h-3 overflow-hidden rounded-full bg-[#E8ECF5]" role="progressbar" aria-valuemin={0} aria-valuemax={a.journey.total} aria-valuenow={a.journey.done} aria-label="Lessons done">
-              <div className="h-full rounded-full bg-[#A6CE39]" style={{ width: `${(a.journey.done / a.journey.total) * 100}%` }} />
-            </div>
-            <p className="mt-1.5 text-[15px] text-[#363F48]">{a.journey.done} of {a.journey.total} lessons done · Next: {a.journey.nextWhen}</p>
+    <div data-member-home>
+      <AppHeader
+        greeting={birthday ? 'Happy birthday,' : greetingNow()}
+        name={a.firstName}
+        branch={branch}
+        photo={photoOf(a.userId).photo}
+        initials={a.initials}
+        page="Home"
+        stuckClassName="lg:left-[240px]"
+        // On a computer the header sits as a large card in the content column.
+        className="lg:mt-4 lg:rounded-p-hero"
+        right={
+          <div className="flex shrink-0 items-center gap-2">
+            <PreviewRolePicker />
+            <NotificationBell />
           </div>
+        }
+      >
+        <div className="mx-auto mt-5 max-w-xl space-y-3 px-4 p-sm:px-5">
+          {birthday && <p className="flex items-center gap-2 text-p-body text-p-on-navy" data-birthday><Gift className="h-5 w-5 shrink-0 text-p-lemon" aria-hidden="true" />We thank God for you today.</p>}
+          {hero && <div data-today-card><div data-today={heroState}>{hero}</div></div>}
+        </div>
+      </AppHeader>
+
+      <Sheet bar={false}>
+        {forYou.length > 0 && (
+          <Section title="For you">
+            <ul className="divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4" data-for-you>
+              {forYou.map((f) => {
+                const inner = (
+                  <>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-amber text-p-navy"><f.icon className="h-6 w-6" aria-hidden="true" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-p-lead font-semibold text-p-navy">{f.label}</span>
+                      <span className="block truncate text-p-label font-medium text-p-quiet">{f.detail}</span>
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={f.id}>
+                    {f.to ? (
+                      <button type="button" onClick={() => navigate(f.to)} className="p-press flex min-h-18 w-full items-center gap-3 py-3 text-left" data-for-you-item={f.id}>
+                        {inner}
+                        <ChevronRight className="h-5 w-5 shrink-0 text-p-quiet" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <div className="flex min-h-18 items-center gap-3 py-3" data-for-you-item={f.id}>{inner}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+        )}
+
+        <Section title="My church">
+          <nav aria-label="My church" className="grid grid-cols-2 gap-3" data-shortcuts>
+            {tiles.map((s) => (
+              <FeatureTile key={s.id} label={s.label} art={s.art} soft={s.soft} onClick={() => navigate(s.to)} data-shortcut={s.id} />
+            ))}
+          </nav>
         </Section>
-      )}
+
+        {coming.length > 0 && (
+          <Section title="Coming up" action={<Button tone="ghost" block={false} className="min-h-12 px-2" onClick={() => navigate('/mobile/member?tab=services')}>See all</Button>}>
+            <ul className="divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4" data-coming-up>
+              {coming.map((c) => (
+                <li key={c.id}>
+                  <button type="button" onClick={() => navigate(c.to)} className="p-press flex min-h-18 w-full items-center gap-3 py-3 text-left" data-coming={c.id} data-my-group={c.group ? '' : undefined}>
+                    <DateBlock iso={c.iso} tone={c.group ? 'lemon' : 'navy'} />
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      <span className="block text-p-lead font-semibold text-p-navy">{c.title}</span>
+                      <span className="block text-p-label font-medium text-p-quiet">{c.detail}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {a.journey && (
+          <Section title="My journey">
+            <div data-my-journey>
+              <ProgressCard title={a.journey.className} done={a.journey.done} total={a.journey.total} next={`Next: ${a.journey.nextWhen}`} />
+            </div>
+          </Section>
+        )}
+
+        {news}
+      </Sheet>
     </div>
   );
 }

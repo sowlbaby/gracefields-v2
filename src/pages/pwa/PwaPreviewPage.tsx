@@ -107,7 +107,7 @@ export function PwaPreviewPage() {
       <aside aria-label="All drawings" className="fixed inset-y-0 right-0 z-50 hidden w-80 overflow-y-auto border-l border-p-line bg-p-card p-4 lg:block" data-art-list="side">
         <ArtList />
       </aside>
-      <AppHeader greeting="Good morning" name="Kofi Agyemang" branch="Ahodwo (Main)" initials="KA" page="Design preview" bell={3} onBell={() => setSheet(true)}>
+      <AppHeader greeting="Good morning," name="Kofi Agyemang" branch="Ahodwo (Main)" initials="KA" page="Design preview" bell={3} onBell={() => setSheet(true)}>
         <div className={`mt-6 ${gutter}`}>
           <div className="mx-auto max-w-xl">
             <HeroCard tone="lemon" eyebrow="Check in is open" title="Multiplied Grace Service" detail="8:30 AM, Ahodwo" art="welcome" action={<Button tone="navy" icon={ScanLine} block={false}>Check in</Button>} />

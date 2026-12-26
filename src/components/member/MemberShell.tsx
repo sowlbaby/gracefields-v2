@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, Home, LogOut, Megaphone, MessageCircle, ScanLine, User, WifiOff } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Home, LogOut, Megaphone, MessageCircle, ScanLine, User } from 'lucide-react';
+import { OfflineBar } from '../pwa';
 import { t, MemberKey } from '../../member/i18n';
 import { endSession, getMember, previewAsKofi, touch, useMember } from '../../member/session';
 import { needsPin, sessionExpired } from '../../member/signin';
@@ -130,6 +131,7 @@ export function MemberShell() {
   const main = items.find((i) => i.to === pathname + search || (i.id === 'home' && onPortal && tab === 'home') || (i.id === 'services' && onPortal && tab === 'duties'));
   const innerKey = onPortal ? TITLES[tab] : pathTitle(pathname);
   const title = main ? main.label : innerKey ? t(innerKey) : t('nav.home');
+  const home = onPortal && tab === 'home';
   const back = () => {
     if (onPortal && UNDER_ME.includes(tab)) return navigate('/mobile/member?tab=me');
     if (onPortal && UNDER_HOME.includes(tab)) return navigate('/mobile/member');
@@ -139,7 +141,7 @@ export function MemberShell() {
   };
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#F4F6FA] text-[16px] text-[#363F48] lg:pl-[240px]" data-member-shell>
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-p-page text-p-body text-p-text lg:pl-[240px]" data-member-shell>
       {/* Desktop: the same items in the dark blue sidebar. */}
       <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col bg-[#1B2A4E] px-3 py-5 lg:flex" aria-label={t('nav.main')}>
         <div className="flex items-center gap-3 px-3 pb-6">
@@ -161,55 +163,59 @@ export function MemberShell() {
         </button>
       </aside>
 
-      <header className="shrink-0 border-b border-[#DDE0E6] bg-white pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex min-h-[56px] w-full max-w-[960px] items-center gap-2 px-4">
-          {!main && (
-            <button type="button" onClick={back} aria-label={t('nav.back')} className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-[#1B2A4E] hover:bg-[#F2F4F8]" data-member-back>
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-          )}
-          <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold text-[#1B2A4E]" data-member-title>{title}</h1>
-          <PreviewRolePicker />
-          <NotificationBell />
+      {/* Home draws its own navy header with the greeting; other pages get a navy bar with their title. */}
+      {home ? (
+        <h1 className="sr-only" data-member-title>{title}</h1>
+      ) : (
+        <header className="shrink-0 bg-p-navy text-p-on-navy" style={{ paddingTop: 'var(--p-safe-top)' }}>
+          <div className="mx-auto flex min-h-14 w-full max-w-[960px] items-center gap-2 px-4 py-1.5">
+            {!main && (
+              <button type="button" onClick={back} aria-label={t('nav.back')} className="p-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-p-blue text-p-on-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-p-lemon" data-member-back>
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+            <h1 className="min-w-0 flex-1 truncate text-p-lead font-semibold text-p-on-navy" data-member-title>{title}</h1>
+            <PreviewRolePicker />
+            <NotificationBell />
+          </div>
+        </header>
+      )}
+      {!online && (
+        <div className="shrink-0" data-offline-bar>
+          <OfflineBar updated={last.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })} />
         </div>
-        {!online && (
-          <p role="status" className="flex items-center justify-center gap-2 bg-[#1B2A4E] px-4 py-1.5 text-[14px] font-semibold text-white" data-offline-bar>
-            <WifiOff className="h-4 w-4" aria-hidden="true" />
-            {t('session.offline')} · {t('session.lastUpdated', { time: last.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }) })}
-          </p>
-        )}
-      </header>
+      )}
 
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain" id="member-main">
-        <div key={pathname + search} className="mx-auto w-full max-w-[960px] px-4 py-4">
+        <div key={pathname + search} className={home ? 'mx-auto w-full lg:max-w-[960px] lg:px-4' : 'mx-auto w-full max-w-[960px] px-4 py-4'}>
           <MemberGate>
             <Outlet />
           </MemberGate>
         </div>
       </main>
 
-      {/* Phone: the bottom bar, with Check in in the centre. Leaves room for the phone's safe area. */}
-      <nav className="shrink-0 border-t border-[#DDE0E6] bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label={t('nav.main')} data-member-bar>
-        <ul className="mx-auto grid max-w-[560px] grid-cols-5">
+      {/* Phone: the solid navy bar, Check in as a lemon circle inside it. Leaves room for the phone's safe area. */}
+      <nav className="shrink-0 rounded-t-p-sheet bg-p-navy lg:hidden" style={{ paddingBottom: 'var(--p-safe-bottom)' }} aria-label={t('nav.main')} data-member-bar>
+        <ul className="mx-auto grid min-h-18 max-w-[560px] grid-cols-5">
           {items.map((i) => (
-            <li key={i.id} className="flex justify-center">
+            <li key={i.id} className="flex">
               <Link to={i.to} aria-current={i.active ? 'page' : undefined} data-member-tab={i.id}
-                className={`flex min-h-[60px] w-full flex-col items-center justify-center gap-0.5 text-[12px] font-bold ${i.active ? 'text-[#1B2A4E]' : 'text-[#5C636B]'}`}>
+                className="p-press relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-p-lemon">
                 {i.centre ? (
-                  <span className={`-mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#A6CE39] text-[#1B2A4E] shadow-md ${i.active ? 'ring-4 ring-[#1B2A4E]/15' : ''}`}>
-                    <i.icon className="h-6 w-6" aria-hidden="true" />
+                  <span className={`-mt-1 flex h-12 w-12 items-center justify-center rounded-full bg-p-lemon text-p-navy ${i.active ? 'ring-4 ring-p-blue' : ''}`}>
+                    <i.icon className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
                   </span>
                 ) : (
-                  <span className={`relative flex h-8 w-12 items-center justify-center rounded-full ${i.active ? 'bg-[#F1F8E0]' : ''}`}>
-                    <i.icon className="h-5 w-5" aria-hidden="true" />
-                    {i.id === 'chat' && unread > 0 && (
-                      <span className="absolute -right-0.5 -top-1 min-w-[20px] rounded-full bg-[#A6CE39] px-1 text-center text-[12px] font-bold leading-[20px] text-[#1B2A4E]" aria-label={`${unread} unread`} data-chat-unread>
-                        {unread > 99 ? '99+' : unread}
-                      </span>
-                    )}
+                  <span className={`flex h-8 w-full max-w-14 items-center justify-center rounded-full ${i.active ? 'bg-p-lemon text-p-navy' : 'text-p-on-navy-quiet'}`}>
+                    <i.icon className="h-6 w-6" strokeWidth={2} fill={i.active ? 'var(--color-p-lemon-band)' : 'none'} aria-hidden="true" />
                   </span>
                 )}
-                <span className="max-w-full truncate px-0.5">{i.label}</span>
+                <span className={`max-w-full truncate px-1 text-p-label ${i.active ? 'font-bold text-p-on-navy' : 'font-medium text-p-on-navy-quiet'}`}>{i.label}</span>
+                {i.id === 'chat' && unread > 0 && (
+                  <span className="absolute right-[16%] top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-p-lemon px-1 text-p-label font-bold text-p-navy" aria-label={`${unread} unread`} data-chat-unread>
+                    {unread > 99 ? '99+' : unread}
+                  </span>
+                )}
               </Link>
             </li>
           ))}

@@ -133,14 +133,14 @@ export function Skeleton({ className = '' }: { className?: string }) {
 export function HeroCard({ tone = 'navy', title, detail, action, art, eyebrow }: { tone?: 'navy' | 'lemon'; title: string; detail?: string; action?: ReactNode; art?: ArtName; eyebrow?: string }) {
   const navy = tone === 'navy';
   return (
-    <section className={`relative isolate flex min-h-42 overflow-hidden rounded-p-hero p-5 ${navy ? 'bg-p-navy text-p-on-navy' : 'bg-p-lemon text-p-navy'}`} data-p-hero={tone}>
+    <section className={`relative isolate flex min-h-42 overflow-hidden rounded-p-hero p-5 ${navy ? 'bg-p-navy text-p-on-navy ring-1 ring-inset ring-p-blue' : 'bg-p-lemon text-p-navy'}`} data-p-hero={tone}>
       <FieldPattern tone={tone} crop="hero" className="-z-10" />
       {/* The title may run wider; detail and button keep clear of the drawing in the lower right. */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {eyebrow && <p className={`text-p-label font-bold ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{eyebrow}</p>}
         <h2 className={`line-clamp-2 pr-[14%] text-p-hero font-bold ${navy ? 'text-p-on-navy' : 'text-p-navy'}`}>{title}</h2>
         {detail && <p className={`mt-1 line-clamp-2 pr-[44%] text-p-body ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{detail}</p>}
-        {action && <div className="mt-auto pr-[44%] pt-4">{action}</div>}
+        {action && <div className="mt-auto pr-[34%] pt-4 [&_button]:whitespace-nowrap">{action}</div>}
       </div>
       {art && <Illustration name={art} className="absolute -bottom-3 -right-6 z-0 h-auto w-[46%] max-w-[208px]" />}
     </section>
@@ -148,9 +148,9 @@ export function HeroCard({ tone = 'navy', title, detail, action, art, eyebrow }:
 }
 
 /** 2 column tile: soft colour area with a drawing, label below, optional count. */
-export function FeatureTile({ label, art, soft, count, onClick, disabled }: { label: string; art: ArtName; soft: Soft; count?: number; onClick?: () => void; disabled?: boolean }) {
+export function FeatureTile({ label, art, soft, count, onClick, disabled, ...data }: { label: string; art: ArtName; soft: Soft; count?: number; onClick?: () => void; disabled?: boolean; [k: `data-${string}`]: string }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`p-press group flex w-full flex-col overflow-hidden rounded-p-card border border-p-line bg-p-card text-left disabled:opacity-50 ${focusLight}`} data-p-tile={label}>
+    <button type="button" onClick={onClick} disabled={disabled} {...data} className={`p-press group flex w-full flex-col overflow-hidden rounded-p-card border border-p-line bg-p-card text-left disabled:opacity-50 ${focusLight}`} data-p-tile={label}>
       <span className={`relative flex h-22 w-full items-center justify-center ${SOFT_BG[soft]}`}>
         <Illustration name={art} className="h-[80px] w-auto max-w-full" />
         {count !== undefined && <span className="absolute right-2.5 top-2.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-p-navy px-1.5 text-p-label font-bold text-p-on-navy">{count}</span>}
@@ -177,8 +177,10 @@ export function DateBlock({ iso, tone = 'navy' }: { iso: string; tone?: 'navy' |
 /** Solid navy, drawing, title, progress bar, "Lesson 4 of 7". */
 export function ProgressCard({ title, done, total, unit = 'Lesson', next, art = 'bible', onClick }: { title: string; done: number; total: number; unit?: string; next?: string; art?: ArtName; onClick?: () => void }) {
   const pct = Math.round((done / total) * 100);
+  // A card that opens something is a button; otherwise plain.
+  const Box = onClick ? 'button' : 'div';
   return (
-    <button type="button" onClick={onClick} className={`p-press relative flex w-full items-center gap-4 overflow-hidden rounded-p-card bg-p-navy p-5 text-left text-p-on-navy ${focusDark}`} data-p-progress>
+    <Box type={onClick ? 'button' : undefined} onClick={onClick} className={`${onClick ? `p-press ${focusDark}` : ''} relative flex w-full items-center gap-4 overflow-hidden rounded-p-card bg-p-navy p-5 text-left text-p-on-navy`} data-p-progress>
       <div className="min-w-0 flex-1">
         <p className="text-p-lead font-semibold">{title}</p>
         <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-p-blue" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${unit} ${done} of ${total}`}>
@@ -189,7 +191,7 @@ export function ProgressCard({ title, done, total, unit = 'Lesson', next, art = 
       <span className="flex h-18 w-18 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-teal">
         <Illustration name={art} className="h-[56px] w-auto max-w-full" />
       </span>
-    </button>
+    </Box>
   );
 }
 
