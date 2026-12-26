@@ -27,15 +27,13 @@ function CheckInSync() {
 
 /** Portal sections opened from Me, and from Home. Back returns to their parent tab. */
 export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
-const UNDER_HOME = ['prayer', 'news', 'card', 'give'];
+const UNDER_HOME = ['prayer', 'news', 'card', 'give', 'events'];
 const TITLES: Record<string, MemberKey> = {
   profile: 'title.profile', family: 'title.family', groups: 'title.groups', privacy: 'title.privacy', security: 'title.security',
-  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help',
+  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children',
 };
 
 function pathTitle(pathname: string): MemberKey | null {
-  if (/^\/services\/events\/[^/]+\/register$/.test(pathname)) return 'title.event';
-  if (pathname === '/services/events') return 'title.events';
   if (pathname === '/services/calendar') return 'title.calendar';
   if (pathname.startsWith('/groups')) return 'title.groups';
   return null;
@@ -114,6 +112,10 @@ export function MemberShell() {
     return <Navigate to="/welcome" replace />;
   }
   if (locked) return <PinLock userId={m.session.userId} onUnlock={() => setLocked(false)} />;
+  // Older event links (news, SMS, share) open the phone event screens.
+  if (pathname === '/services/events') return <Navigate to="/mobile/member?tab=events" replace />;
+  const evLink = pathname.match(/^\/services\/events\/([^/]+)(\/register)?$/);
+  if (evLink && evLink[1] !== 'new') return <Navigate to={`/mobile/member?tab=${evLink[2] ? 'register' : 'event'}&id=${evLink[1]}`} replace />;
 
   const tab = new URLSearchParams(search).get('tab') ?? 'home';
   const onPortal = pathname === '/mobile/member';
@@ -136,6 +138,10 @@ export function MemberShell() {
     if (onPortal && UNDER_ME.includes(tab)) return navigate('/mobile/member?tab=me');
     if (onPortal && UNDER_HOME.includes(tab)) return navigate('/mobile/member');
     if (onPortal && tab === 'service') return navigate('/mobile/member?tab=services');
+    const id = new URLSearchParams(search).get('id');
+    if (onPortal && tab === 'event') return navigate('/mobile/member?tab=events');
+    if (onPortal && tab === 'register') return navigate(`/mobile/member?tab=event&id=${id}`);
+    if (onPortal && tab === 'children') return navigate('/mobile/member?tab=checkin');
     if (window.history.length > 1) return navigate(-1);
     navigate('/mobile/member');
   };

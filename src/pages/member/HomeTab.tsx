@@ -139,7 +139,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
       label: 'Pay your event balance',
       // The whole household's balance for that event, under the event's name.
       detail: `GHS ${owing.filter((x) => x.eventId === r.eventId).reduce((n, x) => n + balanceOf(x), 0)} · ${INITIAL_EVENTS.find((e) => e.id === r.eventId)?.name ?? 'Event'}`,
-      to: `/services/events/${r.eventId}/register`,
+      to: '/mobile/member?tab=events&view=mine',
       icon: Ticket,
     })),
     ...(a.journey ? [{ id: 'lesson', label: `Class lesson ${a.journey.nextWhen.toLowerCase().startsWith('tomorrow') ? 'tomorrow' : a.journey.nextWhen}`, detail: a.journey.next, to: '/mobile/member?tab=journey', icon: GraduationCap }] : []),
@@ -150,14 +150,14 @@ export function HomeTab({ news }: { news: ReactNode }) {
   const tiles: { id: string; label: string; art: ArtName; soft: 'rose' | 'lemon' | 'amber' | 'blue' | 'teal' | 'purple'; to: string }[] = visitor
     ? [
         { id: 'services', label: 'Services', art: 'church', soft: 'blue', to: '/mobile/member?tab=services' },
-        { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/services/events' },
+        { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/mobile/member?tab=events' },
         ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', art: 'praying' as ArtName, soft: 'rose' as const, to: '/mobile/member?tab=prayer' }] : []),
         { id: 'help', label: 'Help', art: 'chat', soft: 'teal', to: '/mobile/member?tab=help' },
       ]
     : [
         ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', art: 'praying' as ArtName, soft: 'rose' as const, to: '/mobile/member?tab=prayer' }] : []),
         { id: 'groups', label: 'Groups', art: 'homecell', soft: 'lemon', to: '/mobile/member?tab=groups' },
-        { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/services/events' },
+        { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/mobile/member?tab=events' },
         ...(showGiving ? [{ id: 'give', label: 'Give', art: 'offering' as ArtName, soft: 'blue' as const, to: onlineGiving ? '/mobile/member?tab=giving' : '/mobile/member?tab=give' }] : []),
         { id: 'attendance', label: 'Attendance', art: 'calendar', soft: 'blue', to: '/mobile/member?tab=attendance' },
         { id: 'card', label: 'My card', art: 'checkin', soft: 'lemon', to: '/mobile/member?tab=card' },
@@ -167,7 +167,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
   const groups = visitor ? [] : myGroupsOf(liveGroups, a);
   const coming: Coming[] = [
     ...memberServices(instances, 'mine', branch).filter((s) => s.date > SVC_TODAY).slice(0, 3).map((s) => ({ id: `s-${s.id}`, iso: s.date, title: s.name, detail: `${time12(s.start)} · ${s.venue}`, to: `/mobile/member?tab=service&id=${encodeURIComponent(s.id)}` })),
-    ...INITIAL_EVENTS.filter((e) => e.start >= SVC_TODAY && e.status !== 'Draft' && e.status !== 'Completed').map((e) => ({ id: `e-${e.id}`, iso: e.start, title: e.name, detail: `${time12(e.startTime)} · ${e.venue}`, to: e.registration ? `/services/events/${e.id}/register` : '/services/events' })),
+    ...INITIAL_EVENTS.filter((e) => e.start >= SVC_TODAY && e.status !== 'Draft' && e.status !== 'Completed').map((e) => ({ id: `e-${e.id}`, iso: e.start, title: e.name, detail: `${time12(e.startTime)} · ${e.venue}`, to: `/mobile/member?tab=event&id=${e.id}` })),
     ...groups.map((g) => ({ id: `g-${g.id}`, iso: nextMeetingIso(g.day), title: g.name, detail: `${time12(g.time)} · ${g.locality}`, to: '/mobile/member?tab=groups', group: true })),
   ]
     .sort((x, y) => x.iso.localeCompare(y.iso))

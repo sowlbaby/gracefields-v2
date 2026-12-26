@@ -1,4 +1,4 @@
-import { BRANCHES, ChurchEvent, INITIAL_EVENTS, PayMethod, SVC_TODAY, Scope, addDays, daysBetween, eventSetup } from './servicesData';
+import { BRANCHES, ChurchEvent, INITIAL_EVENTS, PayMethod, SVC_TODAY, Scope, addDays, daysBetween, eventSetup, fmtDay } from './servicesData';
 
 /* ---------------- event registrations (S14 to S16, F7 to F9) ---------------- */
 
@@ -67,6 +67,19 @@ export function payStatus(r: Registration): PayStatus {
 }
 /** Holds a place: everything except the waitlist and cancellations. */
 export const holdsPlace = (r: Registration) => r.status !== 'Waitlist' && r.status !== 'Cancelled';
+
+export type GateState = 'open' | 'waitlist' | 'closed' | 'soon' | 'none' | 'draft' | 'full';
+/** Why the Register button is not available, if it is not. */
+export function regGate(e: ChurchEvent, regs: Registration[]): { state: GateState; text: string; left?: number } {
+  const x = eventSetup(e);
+  if (e.status === 'Draft') return { state: 'draft', text: 'Not published yet' };
+  if (!x.reg.required) return { state: 'none', text: 'No registration needed. Just come.' };
+  if (e.end < SVC_TODAY || x.reg.closes < SVC_TODAY || e.status === 'Closed') return { state: 'closed', text: 'Registration has closed' };
+  if (x.reg.opens > SVC_TODAY) return { state: 'soon', text: `Registration opens ${fmtDay(x.reg.opens, { weekday: 'short', day: 'numeric', month: 'long' })}` };
+  const taken = regs.filter(holdsPlace).length;
+  if (taken >= x.reg.capacity) return x.reg.waitlist ? { state: 'waitlist', text: 'Full. Join the waitlist and we will text you if a place opens.' } : { state: 'full', text: 'Full' };
+  return { state: 'open', text: `${x.reg.capacity - taken} places left`, left: x.reg.capacity - taken };
+}
 export const ageBand = (age: number) => (age < 13 ? 'Under 13' : age < 18 ? '13 to 17' : age < 25 ? '18 to 24' : age < 40 ? '25 to 39' : age < 60 ? '40 to 59' : '60+');
 export const AGE_BANDS = ['Under 13', '13 to 17', '18 to 24', '25 to 39', '40 to 59', '60+'];
 const PREFIX: Record<string, string> = { 'ev-koinonia-camp': 'KC27', 'ev-gospel-360': 'G360', 'ev-youth-retreat': 'YLR26', 'ev-charis-fire': 'CFC27' };
@@ -79,6 +92,9 @@ export const MEMBER_HOUSEHOLD = [
   { name: 'Esi Agyemang', relation: 'Daughter', gender: 'Female' as const, age: 14 },
   { name: 'Kwame Agyemang', relation: 'Son', gender: 'Male' as const, age: 9 },
 ];
+/** Where event fees are paid: the events MoMo number and account, with the registration number as reference. */
+export const EVENT_MOMO = { number: '055 123 4567', name: 'Gracefields Chapel' };
+export const EVENT_BANK = { bank: 'GCB Bank, Adum', account: '1021 3040 5011 22', name: 'Gracefields Chapel Events' };
 /** Demo OTP so the sign-in step can be tried. */
 export const DEMO_OTP = '123456';
 
@@ -174,11 +190,16 @@ function memberBooking(e: ChurchEvent, start: number): Registration[] {
   ];
 }
 
+/** Kofi went to the youth retreat as a leader and checked in, so the member app can ask for feedback and offer a certificate. */
+function memberAttended(e: ChurchEvent, n: number): Registration {
+  return { id: `${e.id}-kofi`, regNo: regNoFor(e.id, n), eventId: e.id, name: 'Kofi Agyemang', phone: '024 412 0412', branch: 'Ahodwo (Main)', gender: 'Male', age: 34, personId: 'p-5', contact: 'Member', ticketId: 't-std', amount: 80, payments: [{ id: 'kofi-yr-p1', at: '2026-10-12T10:00:00Z', amount: 80, method: 'MoMo', reference: 'MP254001122', receipt: `RCP-${regPrefix(e.id)}-${n}`, by: 'Deaconess Comfort Ansah' }], status: 'Confirmed', approval: 'Not needed', checkedIn: '2026-11-20T16:05:00Z', answers: {}, notes: [], history: [{ at: '2026-10-12T09:55:00Z', by: 'Kofi Agyemang', action: 'Registered' }], registeredAt: '2026-10-12T09:55:00Z' };
+}
 const ev = (id: string) => INITIAL_EVENTS.find((e) => e.id === id)!;
 export const INITIAL_REGISTRATIONS: Registration[] = [
   ...seedEvent(ev('ev-youth-retreat'), 112, 0, 0),
   ...seedEvent(ev('ev-koinonia-camp'), 297, 14, 36),
   ...memberBooking(ev('ev-koinonia-camp'), 312),
+  memberAttended(ev('ev-youth-retreat'), 113),
   ...seedEvent(ev('ev-gospel-360'), 46, 0, 9),
 ].map((r) => (r.eventId === 'ev-gospel-360' && Number(r.regNo.slice(-4)) % 11 === 0 ? { ...r, approval: 'Pending' as const, status: 'Pending approval' as const } : r));
 

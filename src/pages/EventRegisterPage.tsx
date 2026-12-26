@@ -9,7 +9,7 @@ import { EVENT_ROLES, useServices } from '../context/ServicesContext';
 import { NewRegistrant, useEventRegs } from '../context/EventRegContext';
 import { usePeople } from '../context/PeopleContext';
 import { BRANCHES, ChurchEvent, PREFILL_FROM, PayMethod, SVC_TODAY, Scope, eventSetup, fmtDay, fmtTime } from '../data/servicesData';
-import { DEMO_OTP, MEMBER_HOUSEHOLD, Registration, balanceOf, holdsPlace, payStatus } from '../data/eventRegData';
+import { DEMO_OTP, EVENT_BANK, EVENT_MOMO, MEMBER_HOUSEHOLD, Registration, balanceOf, holdsPlace, payStatus, regGate } from '../data/eventRegData';
 
 type Step = 'landing' | 'identify' | 'people' | 'form' | 'review' | 'pay' | 'done';
 interface Person extends NewRegistrant {
@@ -17,8 +17,8 @@ interface Person extends NewRegistrant {
   relation?: string;
   editable?: boolean;
 }
-const MOMO = { number: '055 123 4567', name: 'Gracefields Chapel' };
-const BANK = { bank: 'GCB Bank, Adum', account: '1021 3040 5011 22', name: 'Gracefields Chapel Events' };
+const MOMO = EVENT_MOMO;
+const BANK = EVENT_BANK;
 const digits = (s: string) => s.replace(/\D/g, '');
 const box = 'h-11 w-full rounded-[12px] border border-[#DDE0E6] bg-white px-3 text-[14px] text-[#1B2A4E] outline-none focus:ring-2 focus:ring-[#A6CE39]';
 const primary = 'flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#A6CE39] text-[14.5px] font-bold text-[#1B2A4E] hover:bg-[#96BC2F] disabled:opacity-40';
@@ -26,17 +26,6 @@ const secondary = 'flex h-12 w-full items-center justify-center gap-2 rounded-fu
 const card = 'rounded-[16px] border border-[#DDE0E6] bg-white p-5';
 let seq = 0;
 
-/** Why the Register button is not available, if it is not. */
-function gate(e: ChurchEvent, regs: Registration[]): { state: 'open' | 'waitlist' | 'closed' | 'soon' | 'none' | 'draft' | 'full'; text: string } {
-  const x = eventSetup(e);
-  if (e.status === 'Draft') return { state: 'draft', text: 'Not published yet' };
-  if (!x.reg.required) return { state: 'none', text: 'No registration needed. Just come.' };
-  if (e.end < SVC_TODAY || x.reg.closes < SVC_TODAY || e.status === 'Closed') return { state: 'closed', text: 'Registration has closed' };
-  if (x.reg.opens > SVC_TODAY) return { state: 'soon', text: `Registration opens ${fmtDay(x.reg.opens, { weekday: 'short', day: 'numeric', month: 'long' })}` };
-  const taken = regs.filter(holdsPlace).length;
-  if (taken >= x.reg.capacity) return x.reg.waitlist ? { state: 'waitlist', text: 'Full. Join the waitlist and we will text you if a place opens.' } : { state: 'full', text: 'Full' };
-  return { state: 'open', text: `${x.reg.capacity - taken} places left` };
-}
 function downloadIcs(e: ChurchEvent, regNo: string) {
   const stamp = (d: string, t: string) => `${d.replace(/-/g, '')}T${t.replace(':', '')}00`;
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gracefields Chapel//Events//EN', 'BEGIN:VEVENT', `UID:${regNo}@gracefields`, `DTSTART;TZID=Africa/Accra:${stamp(e.start, e.startTime)}`, `DTEND;TZID=Africa/Accra:${stamp(e.end, e.endTime)}`, `SUMMARY:${e.name}`, `DESCRIPTION:Registration ${regNo}`, `LOCATION:${e.venue}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -76,7 +65,7 @@ export default function EventRegisterPage() {
     );
   }
   const x = eventSetup(e);
-  const g = gate(e, eventRegs);
+  const g = regGate(e, eventRegs);
   const tickets = x.tickets.filter((t) => !t.until || SVC_TODAY <= t.until);
   const priceOf = (p: Person) => (x.paid ? x.tickets.find((t) => t.id === p.ticketId)?.price ?? 0 : 0);
   const total = people.reduce((n, p) => n + priceOf(p), 0);

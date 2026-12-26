@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarX2, CheckCircle2, ChevronDown, Clock, CloudOff, Download, Info, MapPinOff, QrCode, ScanLine, ShieldAlert, Smartphone, UserCheck } from 'lucide-react';
+import { Baby, CalendarX2, CheckCircle2, ChevronDown, Clock, CloudOff, Download, Info, MapPinOff, QrCode, ScanLine, ShieldAlert, Smartphone, UserCheck } from 'lucide-react';
 import { CheckInSession, CheckState, FAR_TEXT, NO_LOCATION_TEXT, STATE_TEXT, nearVenue } from '../../member/checkin';
 import { clearRefused } from '../../member/checkinStore';
 import { useMemberCheckIn } from '../../member/useCheckIn';
@@ -11,6 +11,7 @@ import { ScanSheet } from '../../components/member/ScanSheet';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { scopeName } from '../../settings/branches';
 import { useMemberAccount } from '../../member/useMemberApp';
+import { householdOf } from '../../member/family';
 
 const time = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
@@ -65,7 +66,10 @@ export function CheckInTab() {
   const navigate = useNavigate();
   const way = useInstallWay();
   // Settings > Member portal: self check in can be off for a branch; members then go to an usher.
-  const allowed = useSettingValue<boolean>('portal.checkIn', scopeName(useMemberAccount().branchId));
+  const account = useMemberAccount();
+  const allowed = useSettingValue<boolean>('portal.checkIn', scopeName(account.branchId));
+  // K5: parents and approved guardians check their children in from here.
+  const kids = householdOf(account.userId)?.isParent ?? false;
 
   const open = sessions.filter((s) => stateFor(s) === 'open');
   const shown = sessions.filter((s) => s.status !== 'Closed' || stateFor(s) === 'already');
@@ -249,6 +253,7 @@ export function CheckInTab() {
           })}
         </section>
       )}
+      {kids && <Button tone="white" icon={Baby} onClick={() => navigate('/mobile/member?tab=children')} data-checkin-children>Check in my children</Button>}
       {how}
     </div>
   );

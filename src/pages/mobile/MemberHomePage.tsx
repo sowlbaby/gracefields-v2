@@ -34,6 +34,10 @@ import { JourneyTab } from '../member/JourneyTab';
 import { GivingTab } from '../member/GivingTab';
 import { DocumentsTab } from '../member/DocumentsTab';
 import { WaysToGiveTab } from '../member/WaysToGiveTab';
+import { EventsTab } from '../member/EventsTab';
+import { EventDetail } from '../member/EventDetail';
+import { EventRegister } from '../member/EventRegister';
+import { ChildrenTab } from '../member/ChildrenTab';
 import { PinGate } from '../../components/member/PinGate';
 import { useChatOn, useMemberAccount } from '../../member/useMemberApp';
 import { showPhone } from '../../member/signin';
@@ -55,10 +59,10 @@ import { SecurityTab } from '../member/SecurityTab';
 import { moneyOpensAt, profileOf, useRecords } from '../../member/records';
 import { card } from '../../components/member/memberUi';
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
-const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents'];
+const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'children'];
 
 export function MemberHomePage() {
   // The open section lives in the address, so the bottom bar can open it and Back works.
@@ -138,6 +142,14 @@ export function MemberHomePage() {
         <div data-member-section="service">
           <ServiceDetail />
         </div>
+      )}
+      {(['events', 'event', 'register', 'children'] as const).map(
+        (k) =>
+          tab === k && (
+            <div key={k} data-member-section={k}>
+              {k === 'events' ? <EventsTab /> : k === 'event' ? <EventDetail /> : k === 'register' ? <EventRegister /> : <ChildrenTab />}
+            </div>
+          ),
       )}
       {tab === 'help' && (
         <div data-member-section="help">

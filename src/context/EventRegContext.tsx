@@ -27,7 +27,8 @@ interface EventRegValue {
   regs: Registration[];
   sms: SmsLog[];
   /** F7: places, waitlist or error. `pay` is what the registrant chose on the payment step. */
-  register: (eventId: string, people: NewRegistrant[], pay: { method: PayMethod | 'Free'; reference?: string }, by: string) => BookingResult | string;
+  /** `bookedBy`: the member app passes the signed in person, who may be booking only for their children. */
+  register: (eventId: string, people: NewRegistrant[], pay: { method: PayMethod | 'Free'; reference?: string }, by: string, bookedBy?: string) => BookingResult | string;
   /** F8: records a payment, posts income to the ledger tagged with the event, issues a receipt. */
   recordPayment: (regId: string, amount: number, method: PayMethod, reference: string | undefined, by: string) => string;
   waive: (regId: string, reason: string, by: string) => void;
@@ -73,7 +74,7 @@ export function EventRegProvider({ children }: { children: ReactNode }) {
     return 'Pending payment';
   };
 
-  const register = useCallback<EventRegValue['register']>((eventId, people, pay, by) => {
+  const register = useCallback<EventRegValue['register']>((eventId, people, pay, by, booker) => {
     const e = eventOf(eventId);
     if (!e) return 'Event not found';
     const x = eventSetup(e);
@@ -112,7 +113,7 @@ export function EventRegProvider({ children }: { children: ReactNode }) {
         notes: [],
         history: [{ at, by, action: wait ? `Joined the waitlist at position ${nextWait + i}` : i === 0 && people.length > 1 ? `Registered with ${people.length - 1} other${people.length > 2 ? 's' : ''}` : i > 0 ? `Registered by ${people[0].name}` : 'Registered' }],
         registeredAt: at,
-        bookedBy: i > 0 ? people[0].name : undefined,
+        bookedBy: booker ? (p.name === booker ? undefined : booker) : i > 0 ? people[0].name : undefined,
         waitPos: wait ? nextWait + i : undefined,
       };
       return { ...r, status: wait ? 'Waitlist' : settle(r, e) };

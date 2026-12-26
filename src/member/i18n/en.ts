@@ -108,6 +108,8 @@ export const en = {
   'title.journey': 'My journey',
   'title.documents': 'Documents',
   'title.give': 'Ways to give',
+  'title.register': 'Register',
+  'title.children': 'Children',
   'title.giving': 'Giving',
   'title.details': 'My details',
   'title.preferences': 'Notifications',
