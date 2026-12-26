@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { CareSettingsBridge } from './care/CareSettingsBridge';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { AuthRoleProvider } from './context/AuthRoleContext';
@@ -63,12 +64,13 @@ import { HouseholdsPage } from './pages/HouseholdsPage';
 import { ImportPeoplePage } from './pages/ImportPeoplePage';
 import { LeadershipDashboardPage } from './pages/LeadershipDashboardPage';
 import { LoginPage } from './pages/LoginPage';
+import { HelpNowPage } from './pages/care/HelpNowPage';
 import { MemberProfilePage } from './pages/MemberProfilePage';
 import { OutreachBoardPage } from './pages/OutreachBoardPage';
 import { PastorDashboardPage } from './pages/PastorDashboardPage';
 import { PeoplePage } from './pages/PeoplePage';
 import { PersonFormPage } from './pages/PersonFormPage';
-import { PrayerCarePage } from './pages/PrayerCarePage';
+import { CareLayout } from './pages/care/CareLayout';
 import { AnalyticsLayout } from './pages/analytics/AnalyticsLayout';
 import ServicesHomePage from './pages/ServicesHomePage';
 import ServicesCalendarPage from './pages/ServicesCalendarPage';
@@ -123,8 +125,11 @@ export default function App() {
               <ServicesProvider>
               <EventRegProvider>
                 <HashRouter>
+                  <CareSettingsBridge />
                   <Routes>
                     <Route path="/login" element={<LoginPage />} />
+                    {/* Open without signing in: emergency contacts only. */}
+                    <Route path="/help-now" element={<HelpNowPage />} />
                     <Route path="/attendance/qr/:id" element={<ServiceQrDisplayPage />} />
                     <Route path="/check-in/:serviceId" element={<SelfCheckInPage />} />
                     <Route element={<AppShell />}>
@@ -170,7 +175,8 @@ export default function App() {
                       <Route path="/groups/reports" element={<FeatureGate feature="groups"><GroupsReportsPage /></FeatureGate>} />
                       <Route path="/groups/:id" element={<FeatureGate feature="groups"><GroupDetailPage /></FeatureGate>} />
                       <Route path="/groups/:id/edit" element={<FeatureGate feature="groups"><GroupWizardPage /></FeatureGate>} />
-                      <Route path="/prayer" element={<FeatureGate feature="prayer"><PrayerCarePage /></FeatureGate>} />
+                      <Route path="/prayer" element={<Navigate to="/care" replace />} />
+                      <Route path="/care/*" element={<CareLayout />} />
                       <Route path="/services" element={<ServicesHomePage />} />
                       <Route path="/services/calendar" element={<ServicesCalendarPage />} />
                       <Route path="/services/types" element={<ServiceTypesPage />} />

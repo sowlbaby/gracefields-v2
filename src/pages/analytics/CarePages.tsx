@@ -150,7 +150,7 @@ export function CareOverview({ ctx, search }: { ctx: Ctx; search: string }) {
       <InsightPanel ctx={ctx} page="care" onPeople={open} />
       <AttentionList
         items={[
-          { key: 'waiting', title: 'requests have waited more than 7 days for a first response', detail: waitingByBranch.map((b) => `${b.label} (${sayCount(b.value)})`).join(', ') || 'None.', count: s.waiting.length, countLabel: total.waiting === null && s.waiting.length ? FEWER_THAN_5 : undefined, actions: [{ label: 'Open prayer requests', to: '/prayer' }] },
+          { key: 'waiting', title: 'requests have waited more than 7 days for a first response', detail: waitingByBranch.map((b) => `${b.label} (${sayCount(b.value)})`).join(', ') || 'None.', count: s.waiting.length, countLabel: total.waiting === null && s.waiting.length ? FEWER_THAN_5 : undefined, actions: [{ label: 'Open prayer requests', to: '/care' }] },
           { key: 'back', title: 'At risk members became Active again', detail: 'A short note of thanks to whoever reached out encourages the team.', count: d.reengaged.length, countLabel: total.back === null && d.reengaged.length ? FEWER_THAN_5 : undefined, actions: [{ label: 'See people', onClick: () => open({ title: 'Active again', people: d.reengaged, kind: 'people' }) }] },
         ]}
         empty="Nothing in care needs attention right now."

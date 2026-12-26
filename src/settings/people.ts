@@ -20,6 +20,10 @@ export const DEMO_USERS: DemoUser[] = [
   { id: 'u-darko', name: 'Rev. Eunice Darko', initials: 'ED', title: 'Resident Pastor · Branch 3', assignments: [{ roleId: 'resident-pastor', scope: 'own-branch', branchId: 'branch-3', start: '2017-09-03' }], twoFactor: true, status: 'Active', lastActive: '2026-12-23T19:10:00Z' },
   { id: 'u-appiah', name: 'Rev. Joseph Appiah', initials: 'JA', title: 'Resident Pastor · Branch 4', assignments: [{ roleId: 'resident-pastor', scope: 'own-branch', branchId: 'branch-4', start: '2019-01-20' }], twoFactor: false, status: 'Active', lastActive: '2026-12-21T10:00:00Z' },
   { id: 'u-frimpong-e', name: 'Rev. Ebenezer Frimpong', initials: 'EF', title: 'Resident Pastor · Branch 6', assignments: [{ roleId: 'resident-pastor', scope: 'own-branch', branchId: 'branch-6', start: '2023-03-12' }], twoFactor: true, status: 'Active', lastActive: '2026-12-22T08:30:00Z' },
+  { id: 'u-nkansah', name: 'Rev. Comfort Nkansah', initials: 'CN', title: 'Associate Pastor · Ahodwo', assignments: [{ roleId: 'associate-pastor', scope: 'own-branch', branchId: 'ahodwo', start: '2021-01-10' }], twoFactor: true, status: 'Active', lastActive: '2026-12-24T18:00:00Z' },
+  { id: 'u-ampong', name: 'Minister Kwesi Ampong', initials: 'KA', title: 'Minister · Ahodwo', assignments: [{ roleId: 'minister', scope: 'own-branch', branchId: 'ahodwo', start: '2022-05-01' }], twoFactor: false, status: 'Active', lastActive: '2026-12-24T12:00:00Z' },
+  { id: 'u-boadu', name: 'Deacon Yaw Boadu', initials: 'YB', title: 'Deacon · Ahodwo', assignments: [{ roleId: 'deacon', scope: 'own-branch', branchId: 'ahodwo', start: '2020-09-06' }], twoFactor: false, status: 'Active', lastActive: '2026-12-23T10:00:00Z' },
+  { id: 'u-danso', name: 'Sis. Akua Danso', initials: 'AD', title: 'Usher · Prayer team · Ahodwo', assignments: [{ roleId: 'usher', scope: 'own-branch', branchId: 'ahodwo', start: '2021-03-14' }], twoFactor: false, status: 'Active', lastActive: '2026-12-22T09:00:00Z' },
   { id: 'u-osei', name: 'Abena Osei', initials: 'AO', title: 'Church Secretary · Ahodwo', assignments: [{ roleId: 'branch-admin', scope: 'own-branch', branchId: 'ahodwo', start: '2021-04-01' }], twoFactor: false, status: 'Active', lastActive: '2026-12-24T08:40:00Z' },
   { id: 'u-ofori-m', name: 'Michael Ofori', initials: 'MO', title: 'Church Secretary · Branch 3', assignments: [{ roleId: 'branch-admin', scope: 'own-branch', branchId: 'branch-3', start: '2020-02-01' }], twoFactor: false, status: 'Active', lastActive: '2026-12-23T12:15:00Z' },
 
@@ -53,6 +57,7 @@ export const LEGACY_USER: Record<UserRoleId, string> = {
   leader: 'u-adjei-y',
   assimilation: 'u-mensah-e',
   member: 'u-agyemang',
+  minister: 'u-ampong',
 };
 
 /** Named, reasoned grants. Never part of a role; never copied when a role is duplicated. */

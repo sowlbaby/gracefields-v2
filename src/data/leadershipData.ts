@@ -582,7 +582,7 @@ export const NEEDS_ATTENTION_ITEMS: NeedsAttentionEntry[] = [
     actionLabel: 'Open',
     kind: 'pastoral',
     tone: 'danger',
-    targetPath: '/prayer',
+    targetPath: '/care',
   },
 ];
 

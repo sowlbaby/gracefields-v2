@@ -60,7 +60,7 @@ export const ALL_NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'prayer',
     label: 'Prayer & Care',
-    path: '/prayer',
+    path: '/care',
     icon: 'HeartHandshake',
     section: 'core',
     stepNumber: 7,
@@ -142,7 +142,7 @@ export const ALL_NAV_ITEMS: NavItemConfig[] = [
 export const ROLES: RoleConfig[] = [
   {
     id: 'leadership',
-    label: 'General Overseer / Head of Admin',
+    label: 'General Overseer',
     shortLabel: 'Leadership',
     description: 'Church-wide oversight across Ahodwo (Main) and Branches 1–8',
     personaName: 'Rev. Kwabena Asante',
@@ -196,9 +196,9 @@ export const ROLES: RoleConfig[] = [
       'reports',
     ],
     quickAction: {
-      label: 'Review prayer requests',
-      helper: 'Private & pastoral queue',
-      path: '/prayer',
+      label: 'Open my care',
+      helper: 'People who need you today',
+      path: '/care',
     },
   },
   {
@@ -240,7 +240,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'JB',
     branchScope: 'All 9 locations',
     defaultPath: '/finance/reports',
-    navIds: ['leadership-dashboard', 'people', 'attendance', 'groups', 'services', 'finance', 'reports', 'settings', 'communication'],
+    navIds: ['leadership-dashboard', 'people', 'attendance', 'groups', 'prayer', 'services', 'finance', 'reports', 'settings', 'communication'],
     quickAction: {
       label: 'Check weekly reports',
       helper: 'Forward or return',
@@ -349,6 +349,23 @@ export const ROLES: RoleConfig[] = [
       path: '/finance/collections',
     },
     mobilePreview: true,
+  },
+  {
+    id: 'minister',
+    label: 'Minister',
+    shortLabel: 'Minister',
+    description: 'Cares for the people assigned to them and keeps a private journal',
+    personaName: 'Minister Kwesi Ampong',
+    personaTitle: 'Minister · Ahodwo',
+    initials: 'KA',
+    branchScope: 'Ahodwo (Main)',
+    defaultPath: '/care',
+    navIds: ['prayer', 'people', 'services', 'attendance', 'communication'],
+    quickAction: {
+      label: 'Open my care',
+      helper: 'People who need you today',
+      path: '/care',
+    },
   },
   {
     id: 'leader',

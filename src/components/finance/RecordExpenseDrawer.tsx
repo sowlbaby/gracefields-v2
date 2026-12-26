@@ -11,7 +11,6 @@ import {
   Method,
   MomoNetwork,
   REFERENCE_LABEL,
-  WELFARE_CASES,
   requisitionTotal,
   fmtDate,
   fmtGhs,
@@ -20,6 +19,8 @@ import {
 } from '../../data/financeData';
 import { AmountInput, AttachmentField, FinanceDrawer, LedgerField, MethodPicker, errorText, ghostButton, inputClass, labelClass, primaryButton, secondaryButton } from './financeForm';
 import { useFinanceLists } from '../../settings/useProcessRules';
+import { useCare, readCare, writeCare } from '../../care/store';
+import { financeQueue, ledgerPayee, markPaid } from '../../care/welfare';
 
 interface Props {
   open: boolean;
@@ -93,8 +94,10 @@ export function RecordExpenseDrawer({ open, onClose, ledgerId, canChangeLedger, 
 
   // Approved requisitions for this ledger, and welfare cases approved in Pastoral care (reference only).
   const openRequisitions = requisitions.filter((r) => r.ledgerId === ledger && r.status === 'Approved');
+  // Only what Finance may know: reference, amount, payee, method and ledger. Never the reason or the case.
+  const { store: careStore } = useCare();
   const paidWelfare = new Set(entries.filter((e) => e.welfareRef && e.status !== 'Reversed').map((e) => e.welfareRef));
-  const openWelfare = WELFARE_CASES.filter((w) => !paidWelfare.has(w.ref));
+  const openWelfare = financeQueue(careStore).filter((w) => w.ledgerId === ledger && !paidWelfare.has(w.ref));
   const chooseLink = (v: string) => {
     setLink(v);
     const r = openRequisitions.find((x) => x.id === v);
@@ -107,9 +110,10 @@ export function RecordExpenseDrawer({ open, onClose, ledgerId, canChangeLedger, 
     } else if (w) {
       setCategory('Welfare');
       setDepartment('Welfare');
-      setDescription(`Welfare payment, case ${w.ref}`);
-      setPayee(`Welfare case ${w.ref}`);
-      setAmount((w.approved / 100).toFixed(2));
+      setDescription(`Welfare payment ${w.ref}`);
+      // A confidential payee stays "Confidential payee" in the ledger, even once released for payment.
+      setPayee(ledgerPayee(careStore, w.ref));
+      setAmount((w.amount / 100).toFixed(2));
     }
   };
   const linkedRequisition = openRequisitions.find((x) => x.id === link);
@@ -138,6 +142,7 @@ export function RecordExpenseDrawer({ open, onClose, ledgerId, canChangeLedger, 
       source: 'Manual',
       recordedBy: by,
     });
+    if (linkedWelfare) writeCare(markPaid(linkedWelfare.ref, e.id, readCare(), new Date().toISOString()));
     const tail = linkedRequisition ? ` · ${linkedRequisition.id} marked paid` : e.status === 'Pending approval' ? ' · sent for approval' : !attachment ? ' · flagged: missing receipt' : '';
     onSaved(`${fmtGhs(pesewas)} paid to ${payee.trim()}${tail}`);
     if (addAnother) resetPerItem();
@@ -178,11 +183,11 @@ export function RecordExpenseDrawer({ open, onClose, ledgerId, canChangeLedger, 
           )}
           {openWelfare.length > 0 && (
             <optgroup label="Approved welfare cases">
-              {openWelfare.map((w) => <option key={w.ref} value={w.ref}>{w.ref} · {fmtGhs(w.approved)}</option>)}
+              {openWelfare.map((w) => <option key={w.ref} value={w.ref} disabled={!w.payable}>{w.ref} · {fmtGhs(w.amount)}{w.payable ? '' : ' · waiting for payee release'}</option>)}
             </optgroup>
           )}
         </select>
-        {linkedWelfare && <p className="mt-1.5 text-[12px] text-[#5C636B]">Approved by {linkedWelfare.approvedBy}. Case details stay with Pastoral care; finance sees the reference only.</p>}
+        {linkedWelfare && <p className="mt-1.5 text-[12px] text-[#5C636B]" data-welfare-pay>Approved welfare. Pay {linkedWelfare.payee} by {linkedWelfare.method}. The reason stays with Prayer and care.</p>}
         {linkedRequisition && <p className="mt-1.5 text-[12px] text-[#5C636B]">Already approved through the requisition chain, so no second approval is needed.</p>}
       </div>
 

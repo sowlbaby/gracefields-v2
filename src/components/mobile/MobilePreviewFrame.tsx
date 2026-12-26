@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useAuthRole } from '../../context/AuthRoleContext';
 
 const MOBILE_TABS = [
   { label: 'Akwaaba', path: '/mobile/akwaaba' },
@@ -9,10 +10,12 @@ const MOBILE_TABS = [
 ];
 
 export function MobilePreviewFrame({ children }: { children: ReactNode }) {
+  const { roleId } = useAuthRole();
   return (
-    <div className="flex flex-col items-center gap-6 py-2">
-      {/* Quick switcher between the 4 mobile views */}
+    <div className="-mx-5 flex flex-col items-center gap-6 sm:mx-0 sm:py-2">
+      {/* Quick switcher between the 4 mobile views (staff previews only; members just see their app) */}
       <nav
+        hidden={roleId === 'member'}
         aria-label="Mobile screen switcher"
         className="gf-soft-shadow inline-flex flex-wrap items-center justify-center gap-1 rounded-full bg-white p-1.5"
       >
@@ -35,7 +38,7 @@ export function MobilePreviewFrame({ children }: { children: ReactNode }) {
 
       {/* 390px phone-first viewport container */}
       <div
-        className="w-full max-w-[390px] overflow-hidden rounded-[32px] bg-[#F4F6FA] ring-8 ring-[#1B2A4E]/10"
+        className="w-full overflow-hidden bg-[#F4F6FA] sm:max-w-[390px] sm:rounded-[32px] sm:ring-8 sm:ring-[#1B2A4E]/10"
         style={{ boxShadow: '0 20px 50px rgba(27, 42, 78, 0.14)' }}
       >
         {children}

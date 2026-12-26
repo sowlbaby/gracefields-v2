@@ -49,7 +49,9 @@ import { TodayZone } from '../components/dashboard/TodayZone';
 import { RevealZone, SectionTitle } from '../components/dashboard/ZonePrimitives';
 import { BRANCHES } from '../data/mockData';
 import { NEEDS_ATTENTION_ITEMS } from '../data/leadershipData';
-import { PASTORAL_CARE_CASES } from '../data/operationsData';
+import { careCtx, useCare } from '../care/store';
+import { useSettings } from '../context/SettingsContext';
+import { myCareCounts } from '../care/counts';
 import { FormField, Modal, inputBaseClasses } from '../components/ui';
 
 function formatClockTime(date: Date): string {
@@ -75,6 +77,7 @@ const ROLE_ALLOWED_ZONES: Record<UserRoleId, DashboardZoneId[]> = {
   'head-admin': ['today', 'this-week', 'people', 'branches'],
   'gem-accountant': ['finance'],
   hod: ['today'],
+  minister: ['today'],
   'church-treasurer': ['today', 'finance', 'branches'],
   'hq-finance': ['today', 'finance'],
   treasurer: ['today', 'finance', 'branches'],
@@ -96,7 +99,7 @@ const SECTION_HEADINGS: Record<
   people: { title: 'People', seeAllPath: '/people' },
   ministry: { title: 'Ministry', seeAllPath: '/groups' },
   finance: { title: 'Finance', seeAllPath: '/finance' },
-  care: { title: 'Care & communication', seeAllPath: '/prayer' },
+  care: { title: 'Care & communication', seeAllPath: '/care' },
   branches: { title: 'Branches', seeAllPath: '/settings' },
 };
 
@@ -124,6 +127,7 @@ function loadLayoutForRole(roleId: UserRoleId): ZoneLayoutItem[] {
 
 export function LeadershipDashboardPage() {
   const navigate = useNavigate();
+  const { user: settingsUser } = useSettings();
   const { roleId, role, selectedBranchId, setSelectedBranchId, searchQuery } =
     useAuthRole();
 
@@ -353,10 +357,12 @@ export function LeadershipDashboardPage() {
     [approvals],
   );
 
-  const openCareCases = useMemo(
-    () => PASTORAL_CARE_CASES.reduce((sum, c) => sum + c.count, 0),
-    [],
-  );
+  // Dashboard care figures are personal: only what this person cares for.
+  const { store: careStore } = useCare();
+  const openCareCases = useMemo(() => {
+    const c = myCareCounts(settingsUser, careStore, careCtx());
+    return c.requests + c.cases;
+  }, [settingsUser, careStore]);
 
   const islandItems = useMemo<IslandSectionItem[]>(() => {
     const iconMap: Record<DashboardZoneId, typeof Sparkles> = {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BellOff, Check, CheckCheck, Clock, FileText, Hash, Image as ImageIcon, Info, Link2, Megaphone, Mic, MoreHorizontal, Paperclip, Pin, Search, Send, Shield, Users, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft, BellOff, Calendar, Check, CheckCheck, ClipboardList, Clock, FileText, Hash, Image as ImageIcon, Info, Link2, Lock, Megaphone, Mic, MoreHorizontal, Paperclip, Pin, Plus, Search, Send, Shield, User, Users, X } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { buildViewer } from '../../analytics/access';
 import { REPORT_MAP } from '../../analytics/reports';
@@ -10,6 +10,23 @@ import { DemoUser } from '../../settings/types';
 import { getDirectory } from '../../comms/directory';
 import { isCurrent, visibleTo } from '../../comms/announcements';
 import {
+  allChats as allChatsOf,
+  answerDirect,
+  approveWider,
+  canModerate,
+  createCustom,
+  customOptions,
+  directOptions,
+  moderatorRemove,
+  otherName,
+  pausePerson,
+  reportsFor,
+  requestWider,
+  reviewWindow,
+  setBlock,
+  setMemberMessages,
+  setReadOnly,
+  startDirect,
   canOpenCard,
   canPost,
   Chat,
@@ -45,6 +62,7 @@ import {
   youthStatus,
 } from '../../comms/chat';
 import { readComms, useComms } from '../../comms/store';
+import { useCompact } from './compact';
 
 type Filter = 'all' | 'unread' | 'groups' | 'leaders' | 'direct';
 const FILTERS: [Filter, string][] = [
@@ -61,7 +79,9 @@ const timeOf = (iso: string) => {
   return today ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Accra' });
 };
 const ghost = 'inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-[#D3D8E0] bg-white px-4 text-[13px] font-bold text-[#1B2A4E] hover:bg-[#F4F6FA] disabled:opacity-50';
-const ICON: Record<Chat['kind'], typeof Hash> = { church: Megaphone, branch: Megaphone, group: Users, team: Users, leaders: Shield };
+const ICON: Record<Chat['kind'], typeof Hash> = { church: Megaphone, branch: Megaphone, group: Users, team: Users, leaders: Shield, duty: ClipboardList, event: Calendar, direct: User, custom: Users };
+const titleOf = (chat: Chat, me: string, dir: ReturnType<typeof getDirectory>) => (chat.kind === 'direct' ? otherName(chat, me, dir) : chat.name);
+const closed = (chat: Chat) => !!chat.closesAt && new Date().toISOString() > chat.closesAt;
 
 function useChat() {
   const { state, user } = useSettings();
@@ -80,6 +100,13 @@ export function ChatPage() {
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
+  // In the member portal the list and the conversation take turns, as on a phone.
+  const compact = useCompact();
+  const wide = (cls: string) => (compact ? '' : cls);
+  const moderator = canModerate(user, String(getSetting(state, 'comm.safeguardingLead').value));
+  const waiting = reportsFor(store, user.name).length;
   const list = useMemo(() => chatsFor(user, { dir, users: ctx().users, store }), [user, dir, store]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = new Date().toISOString();
 
@@ -90,12 +117,12 @@ export function ChatPage() {
 
   const lastOf = (c: Chat) => store.messages.filter((m) => m.chatId === c.id).sort((a, b) => b.at.localeCompare(a.at))[0];
   const rows = list
-    .filter(({ chat }) => (filter === 'groups' ? chat.kind === 'group' || chat.kind === 'team' : filter === 'leaders' ? chat.kind === 'leaders' : filter === 'direct' ? false : filter === 'unread' ? unreadCount(chat, me, store) > 0 : true))
-    .filter(({ chat }) => !q.trim() || chat.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter(({ chat }) => (filter === 'groups' ? ['group', 'team', 'duty', 'event', 'custom'].includes(chat.kind) : filter === 'leaders' ? chat.kind === 'leaders' : filter === 'direct' ? chat.kind === 'direct' : filter === 'unread' ? unreadCount(chat, me, store) > 0 : true))
+    .filter(({ chat }) => !q.trim() || titleOf(chat, me, dir).toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => {
       const pa = a.chat.kind === 'church' || a.chat.kind === 'branch' ? 1 : 0;
       const pb = b.chat.kind === 'church' || b.chat.kind === 'branch' ? 1 : 0;
-      return pb - pa || (lastOf(b.chat)?.at ?? '').localeCompare(lastOf(a.chat)?.at ?? '');
+      return pb - pa || Number(closed(a.chat)) - Number(closed(b.chat)) || (lastOf(b.chat)?.at ?? '').localeCompare(lastOf(a.chat)?.at ?? '');
     });
   const open = list.find((x) => x.chat.id === openId);
   // Removed from the group while the chat was open: access ends at once.
@@ -113,9 +140,19 @@ export function ChatPage() {
           ))}
         </div>
       )}
-      <div className="flex h-[calc(100dvh-330px)] min-h-[520px] overflow-hidden rounded-2xl border border-[#D3D8E0] bg-white" data-chat>
-        <aside className={`${openId ? 'hidden lg:flex' : 'flex'} w-full shrink-0 flex-col border-r border-[#E3E7EE] lg:w-[320px]`} aria-label="Conversations">
+      <div className={`flex overflow-hidden rounded-2xl border border-[#D3D8E0] bg-white ${compact ? 'h-[calc(100dvh-250px)] min-h-[480px] lg:h-[600px]' : 'h-[calc(100dvh-330px)] min-h-[520px]'}`} data-chat>
+        <aside className={`${openId || creating ? `hidden ${wide('lg:flex')}` : 'flex'} w-full shrink-0 flex-col border-r border-[#E3E7EE] ${wide('lg:w-[320px]')}`} aria-label="Conversations">
           <div className="space-y-2 border-b border-[#E3E7EE] p-3">
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setCreating(true)} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#A6CE39] px-4 text-[13px] font-bold text-[#1B2A4E]" data-chat-new>
+                <Plus className="h-4 w-4" aria-hidden="true" /> New
+              </button>
+              {moderator && (
+                <button type="button" onClick={() => navigate('/communication/chat/moderation')} className={ghost} data-chat-moderation-link>
+                  <Shield className="h-4 w-4" aria-hidden="true" /> Moderation{waiting ? ` · ${waiting}` : ''}
+                </button>
+              )}
+            </div>
             <label className="relative block">
               <span className="sr-only">Search chats</span>
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A919A]" aria-hidden="true" />
@@ -130,8 +167,7 @@ export function ChatPage() {
             </div>
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-chat-list>
-            {filter === 'direct' && <li className="p-4 text-[13px] text-[#5C636B]">No direct messages yet.</li>}
-            {!rows.length && filter !== 'direct' && <li className="p-4 text-[13px] text-[#5C636B]">No chats here.</li>}
+            {!rows.length && <li className="p-4 text-[13px] text-[#5C636B]">{filter === 'direct' ? 'No direct messages yet. Use New to start one.' : 'No chats here.'}</li>}
             {rows.map(({ chat, members }) => {
               const last = lastOf(chat);
               const unread = unreadCount(chat, me, store);
@@ -144,12 +180,14 @@ export function ChatPage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[13.5px] font-bold text-[#1B2A4E]">{chat.name}</span>
+                        <span className="truncate text-[13.5px] font-bold text-[#1B2A4E]">{titleOf(chat, me, dir)}</span>
                         <span className="shrink-0 text-[11px] text-[#8A919A]">{last ? timeOf(last.at) : ''}</span>
                       </span>
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-[12.5px] text-[#5C636B]">{last ? (last.removed ? 'Message removed' : `${last.authorName.split(' ').slice(-1)[0]}: ${last.text || last.file?.name || last.card?.title}`) : `${members.members.length.toLocaleString('en-GH')} members`}</span>
                         <span className="flex shrink-0 items-center gap-1">
+                          {closed(chat) && <Lock className="h-3.5 w-3.5 text-[#8A919A]" aria-label="Closed" />}
+                          {chat.kind === 'direct' && store.dms.some((t) => t.id === chat.id && t.status === 'pending' && t.to === me) && <span className="rounded-full bg-[#FFF6E5] px-1.5 text-[10.5px] font-bold text-[#8A5A00]">Request</span>}
                           {isMuted(store, chat.id, me, now) && <BellOff className="h-3.5 w-3.5 text-[#8A919A]" aria-label="Muted" />}
                           {unread > 0 && <span className="min-w-[20px] rounded-full bg-[#A6CE39] px-1.5 text-center text-[11px] font-bold text-[#1B2A4E]">{unread}</span>}
                         </span>
@@ -161,7 +199,7 @@ export function ChatPage() {
             })}
           </ul>
         </aside>
-        <section className={`${openId ? 'flex' : 'hidden lg:flex'} min-w-0 flex-1 flex-col`} aria-label="Conversation">
+        <section className={`${openId || creating ? 'flex' : `hidden ${wide('lg:flex')}`} min-w-0 flex-1 flex-col`} aria-label="Conversation">
           {lost ? (
             <div className="m-auto max-w-[360px] p-6 text-center" data-chat-lost>
               <p className="text-[15px] font-bold text-[#1B2A4E]">You are no longer in this chat.</p>
@@ -170,6 +208,14 @@ export function ChatPage() {
                 Back to chats
               </button>
             </div>
+          ) : creating ? (
+            <NewChat
+              onCancel={() => setCreating(false)}
+              onOpen={(id) => {
+                setCreating(false);
+                setOpenId(id);
+              }}
+            />
           ) : open ? (
             <Conversation key={open.chat.id} chat={open.chat} members={open.members} me={open.me} details={details} setDetails={setDetails} onBack={() => setOpenId(null)} state={state} />
           ) : (
@@ -196,6 +242,7 @@ function Status({ m, info }: { m: ChatMessage; info: { count: number; names?: st
 
 function Conversation({ chat, members, me, details, setDetails, onBack, state }: { chat: Chat; members: MemberList; me: Member; details: boolean; setDetails: (v: boolean) => void; onBack: () => void; state: ReturnType<typeof useSettings>['state'] }) {
   const { user, store, dir, ctx, save } = useChat();
+  const compact = useCompact();
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [important, setImportant] = useState(false);
@@ -209,6 +256,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
   const [find, setFind] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const can = canPost(chat, user, ctx(), members);
+  const thread = chat.kind === 'direct' ? store.dms.find((t) => t.id === chat.id) : undefined;
   const leader = me.role !== 'Member';
   const youth = youthStatus(chat, members, dir);
   const messages = visibleMessages(chat, me, store).filter((m) => !find || m.text.toLowerCase().includes(find.toLowerCase()));
@@ -260,16 +308,18 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
     <div className="relative flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-2 border-b border-[#E3E7EE] px-3 py-2">
-          <button type="button" onClick={onBack} aria-label="Back to chats" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA] lg:hidden">
+          <button type="button" onClick={onBack} aria-label="Back to chats" className={`flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA] ${compact ? '' : 'lg:hidden'}`}>
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[15px] font-bold text-[#1B2A4E]" data-chat-title>
-              {chat.name}
+              {titleOf(chat, me.key, dir)}
             </h2>
             <p className="truncate text-[12px] text-[#5C636B]">
               {KIND_LABEL[chat.kind]}
-              {chat.youth ? ' · Youth' : ''} · {members.members.length.toLocaleString('en-GH')} members
+              {chat.youth ? ' · Youth' : ''}
+              {chat.kind === 'direct' ? '' : ` · ${members.members.length.toLocaleString('en-GH')} members`}
+              {closed(chat) ? ' · Closed' : store.readOnly.includes(chat.id) ? ' · Read only' : ''}
             </p>
           </div>
           <button type="button" aria-label="Search this chat" onClick={() => setFind(find === null ? '' : null)} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA]">
@@ -282,6 +332,17 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
         {find !== null && (
           <div className="border-b border-[#E3E7EE] p-2">
             <input autoFocus aria-label="Search messages" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search messages" className="h-11 w-full rounded-full border border-[#D3D8E0] px-4 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#A6CE39]" />
+          </div>
+        )}
+        {thread?.status === 'pending' && thread.to === me.key && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#F2D9A6] bg-[#FFF6E5] px-3 py-2 text-[13px] font-semibold text-[#8A5A00]" data-dm-request>
+            <span className="flex-1">{otherName(chat, me.key, dir)} wants to message you. You share a group.</span>
+            <button type="button" onClick={() => save(answerDirect(readComms().chat, chat.id, me.key, false))} className={ghost}>
+              Decline
+            </button>
+            <button type="button" onClick={() => save(answerDirect(readComms().chat, chat.id, me.key, true))} className="inline-flex h-11 items-center rounded-full bg-[#A6CE39] px-4 text-[13px] font-bold text-[#1B2A4E]">
+              Accept
+            </button>
           </div>
         )}
         {!store.noticeSeen.includes(me.key) && (
@@ -309,7 +370,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
             const canEdit = mine && !m.removed && Date.now() - Date.parse(m.at) < EDIT_MINUTES * 60000;
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`} data-message={m.id}>
-                <div className={`relative max-w-[86%] rounded-[16px] px-3 py-2 sm:max-w-[70%] ${mine ? 'bg-[#E8F3CC]' : 'bg-white'} shadow-sm`}>
+                <div className={`relative max-w-[86%] rounded-[16px] px-3 py-2 ${compact ? '' : 'sm:max-w-[70%]'} ${mine ? 'bg-[#E8F3CC]' : 'bg-white'} shadow-sm`}>
                   <div className="flex items-center gap-2">
                     <span className="text-[12px] font-bold text-[#2B4373]">{mine ? 'You' : m.authorName}</span>
                     {m.important && <span className="rounded-full bg-[#FFF6E5] px-2 text-[10.5px] font-bold text-[#8A5A00]">Important</span>}
@@ -318,7 +379,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
                   </div>
                   {parent && <p className="mt-1 truncate border-l-2 border-[#A6CE39] pl-2 text-[12px] text-[#5C636B]">{parent.removed ? 'Message removed' : `${parent.authorName}: ${parent.text}`}</p>}
                   {m.removed ? (
-                    <p className="mt-1 text-[13px] italic text-[#8A919A]">Message removed</p>
+                    <p className="mt-1 text-[13px] italic text-[#8A919A]">{m.removed === 'moderator' ? 'Message removed by an admin' : 'Message removed'}</p>
                   ) : editing?.id === m.id ? (
                     <div className="mt-1 space-y-1">
                       <textarea aria-label="Edit message" value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} rows={2} className="w-full rounded-[10px] border border-[#D3D8E0] p-2 text-[13.5px]" />
@@ -399,6 +460,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
                       {can.ok && <MenuItem onClick={() => { setReplyTo(m); setMenu(null); }}>Reply</MenuItem>}
                       {canEdit && <MenuItem onClick={() => { setEditing({ id: m.id, text: m.text }); setMenu(null); }}>Edit</MenuItem>}
                       {mine && <MenuItem onClick={() => { apply(removeOwn(readComms().chat, m.id, me.key)); setMenu(null); }}>Delete</MenuItem>}
+                      {!mine && leader && chat.kind !== 'direct' && <MenuItem onClick={() => { apply(moderatorRemove(readComms().chat, chat, m.id, me, new Date().toISOString()), 'Message removed by an admin.'); setMenu(null); }}>Remove</MenuItem>}
                       {leader && <MenuItem onClick={() => { apply(pin(readComms().chat, chat, m.id, me)); setMenu(null); }}>{m.pinned ? 'Unpin' : 'Pin'}</MenuItem>}
                       {leader && <MenuItem onClick={() => { save(turnInto(readComms().chat, 'follow-up', m, me.key, new Date().toISOString())); setNote({ ok: true, text: 'Follow up task created.' }); setMenu(null); }}>Follow up task</MenuItem>}
                       {leader && <MenuItem onClick={() => { save(turnInto(readComms().chat, 'event-reminder', m, me.key, new Date().toISOString())); setNote({ ok: true, text: 'Event reminder created.' }); setMenu(null); }}>Event reminder</MenuItem>}
@@ -549,6 +611,7 @@ const Chip = ({ onClear, children }: { onClear: () => void; children: React.Reac
 /** C3: purpose, members and roles, files, pinned, mute, who can post, leave, report. */
 function Details({ chat, members, me, onClose, setNote }: { chat: Chat; members: MemberList; me: Member; onClose: () => void; setNote: (n: { ok: boolean; text: string } | null) => void }) {
   const { store, dir, save, ctx } = useChat();
+  const compact = useCompact();
   const leader = me.role !== 'Member';
   const now = new Date().toISOString();
   const msgs = visibleMessages(chat, me, store);
@@ -559,7 +622,7 @@ function Details({ chat, members, me, onClose, setNote }: { chat: Chat; members:
   const muted = store.mutes[me.key]?.[chat.id];
   const { left } = members;
   return (
-    <aside className="absolute inset-0 z-10 flex w-full flex-col overflow-y-auto border-l border-[#E3E7EE] bg-white lg:static lg:w-[320px]" aria-label="Chat details" data-chat-details>
+    <aside className={`absolute inset-0 z-10 flex w-full flex-col overflow-y-auto border-l border-[#E3E7EE] bg-white ${compact ? '' : 'lg:static lg:w-[320px]'}`} aria-label="Chat details" data-chat-details>
       <div className="flex items-center justify-between border-b border-[#E3E7EE] px-3 py-2">
         <h3 className="text-[14px] font-bold text-[#1B2A4E]">Details</h3>
         <button type="button" aria-label="Close details" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA]">
@@ -586,6 +649,29 @@ function Details({ chat, members, me, onClose, setNote }: { chat: Chat; members:
             <p className="text-[#1B2A4E]">{policy === 'approved' ? 'Approved people only. Everyone can react.' : policy === 'leaders' ? 'Only leaders' : 'Everyone'}</p>
           )}
         </section>
+        {chat.kind === 'direct' && (
+          <section className="space-y-2">
+            <p className="font-bold text-[#5C636B]">This person</p>
+            {(() => {
+              const other = chat.pair!.find((k) => k !== me.key)!;
+              const blocked = (store.blocks[me.key] ?? []).includes(other);
+              return (
+                <button type="button" onClick={() => { save(setBlock(readComms().chat, me.key, other, !blocked)); setNote({ ok: true, text: blocked ? 'Unblocked.' : 'Blocked. They cannot message you. Duty and safety messages still reach you.' }); }} className={ghost} data-block>
+                  {blocked ? 'Unblock' : 'Block'}
+                </button>
+              );
+            })()}
+          </section>
+        )}
+        {leader && chat.kind !== 'direct' && chat.kind !== 'church' && chat.kind !== 'branch' && (
+          <section>
+            <label className="flex min-h-[44px] items-center justify-between gap-2 font-bold text-[#5C636B]">
+              Read only
+              <input type="checkbox" checked={store.readOnly.includes(chat.id)} onChange={(e) => { const r = setReadOnly(readComms().chat, chat, me, e.target.checked, now); if (r.ok) save(r.store); }} className="h-5 w-5 accent-[#2B4373]" data-read-only />
+            </label>
+            <p className="text-[12px] text-[#5C636B]">Only admins can post while this is on.</p>
+          </section>
+        )}
         <section>
           <label htmlFor="chat-mute" className="font-bold text-[#5C636B]">Mute</label>
           <select id="chat-mute" value={!muted ? 'off' : muted === 'always' ? 'always' : 'timed'} onChange={(e) => e.target.value !== 'timed' && save(mute(readComms().chat, chat.id, me.key, e.target.value as MuteFor, now))} className="mt-1 h-11 w-full rounded-[10px] border border-[#D3D8E0] px-2">
@@ -604,6 +690,11 @@ function Details({ chat, members, me, onClose, setNote }: { chat: Chat; members:
                 <span className="truncate text-[#1B2A4E]">{m.name}</span>
                 <span className="flex items-center gap-1">
                   {m.role !== 'Member' && <span className="rounded-full bg-[#E8ECF5] px-2 text-[11px] font-bold text-[#2B4373]">{m.role}</span>}
+                  {leader && m.role === 'Member' && chat.kind !== 'church' && chat.kind !== 'branch' && chat.kind !== 'direct' && (
+                    <button type="button" onClick={() => { const on = !(store.pausedPeople[chat.id] ?? []).includes(m.key); const r = pausePerson(readComms().chat, chat, m.key, me, on, now); if (r.ok) save(r.store); setNote({ ok: true, text: on ? `${m.name} cannot post here until you let them.` : `${m.name} can post again.` }); }} className="text-[11.5px] font-bold text-[#2B4373] underline" data-pause={m.key}>
+                      {(store.pausedPeople[chat.id] ?? []).includes(m.key) ? 'Let post' : 'Pause'}
+                    </button>
+                  )}
                   {leader && chat.groupId && m.role === 'Member' && (
                     <button type="button" onClick={() => { save({ ...readComms().chat, changes: [...readComms().chat.changes, { groupId: chat.groupId!, key: m.key, change: 'removed', at: new Date().toISOString() }] }); setNote({ ok: true, text: `${m.name} was removed from the group and lost the chat at once.` }); }} className="text-[11.5px] font-bold text-[#A23B2C] underline">
                       Remove from group
@@ -632,6 +723,13 @@ function Details({ chat, members, me, onClose, setNote }: { chat: Chat; members:
           <p className="font-bold text-[#5C636B]">Shared files</p>
           {files.length ? files.map((m) => <p key={m.id} className="truncate text-[#1B2A4E]">{m.file!.name}</p>) : <p className="text-[#5C636B]">No files yet. Files never get a public link.</p>}
         </section>
+        <section>
+          <label className="flex min-h-[44px] items-center justify-between gap-2 font-bold text-[#5C636B]">
+            Messages from members
+            <input type="checkbox" checked={!store.memberMessagesOff.includes(me.key)} onChange={(e) => save(setMemberMessages(readComms().chat, me.key, !e.target.checked))} className="h-5 w-5 accent-[#2B4373]" data-member-messages />
+          </label>
+          <p className="text-[12px] text-[#5C636B]">Turn off to stop new direct messages from members. Your leaders can still reach you.</p>
+        </section>
         <section className="flex flex-wrap gap-2 border-t border-[#E3E7EE] pt-3">
           <button type="button" onClick={() => { const r = leave(readComms().chat, chat, me.key); if (r.ok) save(r.store); setNote(r.ok ? { ok: true, text: 'You left the chat.' } : { ok: false, text: r.error }); }} className={ghost}>
             Leave
@@ -643,5 +741,240 @@ function Details({ chat, members, me, onClose, setNote }: { chat: Chat; members:
         <p className="text-[11.5px] text-[#8A919A]">{PRIVACY_NOTICE} Chats are not end to end encrypted.</p>
       </div>
     </aside>
+  );
+}
+
+/** Start a direct message, or (for leaders) a custom group with at least two admins. */
+function NewChat({ onCancel, onOpen }: { onCancel: () => void; onOpen: (id: string) => void }) {
+  const { user, store, dir, ctx, save } = useChat();
+  const compact = useCompact();
+  const me = viewerKey(user, dir);
+  const groupPeople = useMemo(() => customOptions(me, dir), [me, dir]);
+  const people = useMemo(() => directOptions(me, { dir, store }), [me, dir, store]);
+  const [mode, setMode] = useState<'direct' | 'group'>('direct');
+  const [q, setQ] = useState('');
+  const [to, setTo] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const [name, setName] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [admins, setAdmins] = useState<string[]>([]);
+  const [error, setError] = useState('');
+  const canGroup = groupPeople.length > 0;
+  const shown = (mode === 'direct' ? people : groupPeople).filter((p) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 40);
+  const target = people.find((p) => p.key === to);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" data-new-chat>
+      <header className="flex items-center gap-2 border-b border-[#E3E7EE] px-3 py-2">
+        <button type="button" onClick={onCancel} aria-label="Back to chats" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA]">
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <h2 className="flex-1 text-[15px] font-bold text-[#1B2A4E]">New chat</h2>
+      </header>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-[13.5px]">
+        {canGroup && (
+          <div className="flex gap-1.5" role="tablist" aria-label="Kind of chat">
+            {(['direct', 'group'] as const).map((m) => (
+              <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setQ(''); setError(''); }} className={`inline-flex h-11 items-center rounded-full px-4 text-[13px] font-bold ${mode === m ? 'bg-[#1B2A4E] text-white' : 'bg-[#F4F6FA] text-[#363F48]'}`}>
+                {m === 'direct' ? 'Direct message' : 'New group'}
+              </button>
+            ))}
+          </div>
+        )}
+        {mode === 'group' && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block font-bold text-[#363F48]">
+              Group name
+              <input id="nc-name" value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-11 w-full rounded-[12px] border border-[#D3D8E0] px-3 font-normal" />
+            </label>
+            <label className="block font-bold text-[#363F48]">
+              Purpose
+              <input id="nc-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)} className="mt-1 h-11 w-full rounded-[12px] border border-[#D3D8E0] px-3 font-normal" />
+            </label>
+          </div>
+        )}
+        <label className="relative block">
+          <span className="sr-only">Search people</span>
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A919A]" aria-hidden="true" />
+          <input id="nc-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" className="h-11 w-full rounded-full border border-[#D3D8E0] pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-[#A6CE39]" />
+        </label>
+        <p className="text-[12px] text-[#5C636B]">
+          {mode === 'direct' ? 'Only people you are allowed to message are listed. Adults cannot message anyone under 18 except their own children.' : 'People from the groups you lead. Choose at least one more admin.'}
+        </p>
+        <ul className="max-h-[280px] space-y-0.5 overflow-y-auto rounded-[12px] border border-[#E3E7EE] p-1" data-nc-people>
+          {!shown.length && <li className="p-2 text-[#5C636B]">Nobody matches.</li>}
+          {shown.map((p) =>
+            mode === 'direct' ? (
+              <li key={p.key}>
+                <button type="button" onClick={() => setTo(p.key)} aria-pressed={to === p.key} className={`flex min-h-[44px] w-full items-center justify-between rounded-[10px] px-2 text-left ${to === p.key ? 'bg-[#F1F8E0] font-bold' : 'hover:bg-[#F7F8FB]'}`}>
+                  <span>{p.name}</span>
+                  {people.find((x) => x.key === p.key)?.needsAccept && <span className="text-[11.5px] text-[#8A5A00]">Needs to accept</span>}
+                </button>
+              </li>
+            ) : (
+              <li key={p.key} className="flex min-h-[44px] items-center justify-between gap-2 px-2">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={picked.includes(p.key)} onChange={(e) => setPicked(e.target.checked ? [...picked, p.key] : picked.filter((k) => k !== p.key))} className="h-4 w-4 accent-[#2B4373]" />
+                  {p.name}
+                </label>
+                {picked.includes(p.key) && (
+                  <label className="flex items-center gap-1 text-[12px] font-semibold text-[#5C636B]">
+                    <input type="checkbox" checked={admins.includes(p.key)} onChange={(e) => setAdmins(e.target.checked ? [...admins, p.key] : admins.filter((k) => k !== p.key))} className="h-4 w-4 accent-[#2B4373]" aria-label={`Make ${p.name} an admin`} />
+                    Admin
+                  </label>
+                )}
+              </li>
+            ),
+          )}
+        </ul>
+        {mode === 'direct' && target && (
+          <label className="block font-bold text-[#363F48]">
+            First message to {target.name}
+            <textarea id="nc-text" rows={2} value={text} onChange={(e) => setText(e.target.value)} className="mt-1 w-full rounded-[12px] border border-[#D3D8E0] p-3 font-normal" />
+          </label>
+        )}
+        {error && <p role="alert" className="font-semibold text-[#A23B2C]">{error}</p>}
+        <button
+          type="button"
+          data-nc-go
+          disabled={mode === 'direct' ? !target || !text.trim() : !name.trim()}
+          onClick={() => {
+            const c = ctx();
+            const r = mode === 'direct' ? startDirect(me, to!, text, c) : createCustom({ name, purpose, members: picked, admins }, me, user, c);
+            if (!r.ok) return setError(r.error);
+            save(r.store);
+            onOpen(r.id);
+          }}
+          className="inline-flex h-11 items-center rounded-full bg-[#A6CE39] px-5 text-[13.5px] font-bold text-[#1B2A4E] disabled:opacity-50"
+        >
+          {mode === 'direct' ? (target?.needsAccept ? 'Send request' : 'Start chat') : 'Create group'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** C4: reports to me, with only the reported message and 10 either side; wider access needs a second approver. */
+export function ModerationPage() {
+  const { state, user, store, dir, save, users } = useChat();
+  const lead = String(getSetting(state, 'comm.safeguardingLead').value);
+  const mine = reportsFor(store, user.name);
+  const approver = user.assignments.some((a) => ['general-overseer', 'head-admin'].includes(a.roleId));
+  const toApprove = store.wider.filter((w) => !w.approvedBy && w.by !== user.name);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const now = () => new Date().toISOString();
+  const chatName = (id: string) => {
+    const c = allChatsOf(dir, store).find((x) => x.id === id);
+    return c ? (c.kind === 'direct' ? 'A direct message' : c.name) : 'A chat';
+  };
+  const admin: Member = { key: viewerKey(user, dir), name: user.name, role: 'Leader', joinedAt: '' };
+  void users;
+  return (
+    <div className="space-y-4" data-moderation>
+      <p className="rounded-[12px] bg-[#F3F6FC] px-3 py-2 text-[13px] text-[#1B2A4E]">
+        Nobody, including Super Admin, can browse chats. You see only messages reported to you, with the 10 before and after. {user.name === lead ? 'You are the safeguarding lead: reports about a child or harm come to you.' : ''}
+      </p>
+      {note && (
+        <p role={note.ok ? 'status' : 'alert'} className={`rounded-[12px] px-3 py-2 text-[13px] font-semibold ${note.ok ? 'bg-[#EEF6E0] text-[#2F5A12]' : 'bg-[#FDECEA] text-[#A23B2C]'}`}>
+          {note.text}
+        </p>
+      )}
+      <section className="rounded-2xl border border-[#D3D8E0] bg-white p-4">
+        <h2 className="text-[15px] font-bold text-[#1B2A4E]">Reported to you</h2>
+        {!mine.length && <p className="mt-1 text-[13px] text-[#5C636B]">Nothing reported to you.</p>}
+        <div className="mt-3 space-y-4">
+          {mine.map((r) => {
+            const w = reviewWindow(store, r, user.name);
+            const asked = store.wider.find((x) => x.reportId === r.id && x.by === user.name);
+            const target = store.messages.find((m) => m.id === r.messageId);
+            const chat = allChatsOf(dir, store).find((c) => c.id === r.chatId);
+            return (
+              <article key={r.id} className="rounded-[14px] border border-[#E3E7EE] p-3" data-mod-report={r.id}>
+                <p className="text-[13px] font-bold text-[#1B2A4E]">
+                  {chatName(r.chatId)} · {r.about === 'other' ? 'Reported message' : r.about === 'child' ? 'About a child' : 'Risk of harm'}
+                </p>
+                <p className="text-[12.5px] text-[#5C636B]">
+                  “{r.reason}” · {new Date(r.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' })}
+                </p>
+                <ol className="mt-2 max-h-[300px] space-y-1 overflow-y-auto rounded-[10px] bg-[#F7F8FB] p-2 text-[13px]" data-mod-window>
+                  {w.messages.map((m) => (
+                    <li key={m.id} className={`rounded-[8px] px-2 py-1 ${m.id === r.messageId ? 'bg-[#FFF6E5] font-semibold' : ''}`}>
+                      <span className="text-[#2B4373]">{m.authorName}:</span> {m.removed ? <em className="text-[#8A919A]">Message removed</em> : m.text || m.file?.name || m.card?.title}
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-1 text-[11.5px] text-[#8A919A]">{w.wider ? 'Wider access approved: the whole chat is shown.' : `Showing ${w.messages.length} messages around the reported one.`}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {target && !target.removed && chat && (
+                    <button type="button" onClick={() => { const x = moderatorRemove(readComms().chat, chat, target.id, admin, now()); if (x.ok) save(x.store); setNote({ ok: true, text: 'Message removed. It shows "Message removed by an admin".' }); }} className={ghost} data-mod-remove>
+                      Remove message
+                    </button>
+                  )}
+                  {target && chat && (
+                    <button type="button" onClick={() => { const x = pausePerson(readComms().chat, chat, target.authorKey, admin, true, now()); if (x.ok) save(x.store); setNote({ ok: true, text: `${target.authorName} cannot post in this chat until an admin lets them.` }); }} className={ghost}>
+                      Pause {target.authorName.split(' ')[0]}
+                    </button>
+                  )}
+                </div>
+                {!w.wider && (
+                  <div className="mt-3 border-t border-[#E3E7EE] pt-3">
+                    {asked ? (
+                      <p className="text-[12.5px] font-semibold text-[#8A5A00]">Wider access asked. Waiting for a second approver.</p>
+                    ) : (
+                      <div className="flex flex-wrap items-end gap-2">
+                        <label className="block min-w-[220px] flex-1 text-[12.5px] font-bold text-[#363F48]">
+                          Need to see more? Give a reason
+                          <input value={reasons[r.id] ?? ''} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} className="mt-1 h-11 w-full rounded-[10px] border border-[#D3D8E0] px-2 text-[13px] font-normal" data-mod-reason />
+                        </label>
+                        <button type="button" onClick={() => { const x = requestWider(readComms().chat, r, user.name, reasons[r.id] ?? '', now()); if (!x.ok) return setNote({ ok: false, text: x.error }); save(x.store); setNote({ ok: true, text: 'Asked. The General Overseer or Head of Administration must approve. This is logged.' }); }} className={ghost} data-mod-ask>
+                          Ask for wider access
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+      {approver && (
+        <section className="rounded-2xl border border-[#D3D8E0] bg-white p-4">
+          <h2 className="text-[15px] font-bold text-[#1B2A4E]">Wider access to approve</h2>
+          {!toApprove.length && <p className="mt-1 text-[13px] text-[#5C636B]">Nothing waiting.</p>}
+          {toApprove.map((w) => (
+            <div key={w.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#E3E7EE] p-3" data-mod-approve={w.id}>
+              <p className="text-[13px] text-[#1B2A4E]">
+                <strong>{w.by}</strong> wants to see more of {chatName(w.chatId).toLowerCase()}: “{w.reason}”
+              </p>
+              <button type="button" onClick={() => { const x = approveWider(readComms().chat, w.id, user, now()); if (!x.ok) return setNote({ ok: false, text: x.error }); save(x.store); setNote({ ok: true, text: 'Approved and logged.' }); }} className="inline-flex h-11 items-center rounded-full bg-[#A6CE39] px-4 text-[13px] font-bold text-[#1B2A4E]">
+                Approve
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+      <section className="rounded-2xl border border-[#D3D8E0] bg-white p-4">
+        <h2 className="text-[15px] font-bold text-[#1B2A4E]">Moderation log</h2>
+        {!store.modLog.length ? (
+          <p className="mt-1 text-[13px] text-[#5C636B]">No moderation actions yet.</p>
+        ) : (
+          <ul className="mt-2 space-y-1 text-[13px]" data-mod-log>
+            {[...store.modLog].reverse().slice(0, 30).map((l, i) => (
+              <li key={i} className="flex flex-wrap justify-between gap-2 border-b border-[#F0F2F5] py-1">
+                <span className="text-[#1B2A4E]">
+                  {l.by}: {l.action} · {chatName(l.chatId)}
+                </span>
+                <span className="text-[#8A919A]">{new Date(l.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' })}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <Link to="/communication/chat/all" className="inline-flex h-11 items-center text-[13px] font-bold text-[#2B4373] underline">
+        Back to chats
+      </Link>
+    </div>
   );
 }

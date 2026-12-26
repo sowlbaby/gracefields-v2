@@ -367,25 +367,13 @@ export function VisitorProfilePage() {
             )}
           </section>
 
-          {/* Prayer request link */}
+          {/* Outreach sees only that a request was sent. The request itself goes to the pastors (Prayer and care). */}
           {meta?.prayerRequest && (
-            <section className="gf-card space-y-2.5 p-5">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#E8ECF5] text-[#2B4373]">
-                  <HeartHandshake className="h-4 w-4" />
-                </span>
-                <h3 className="text-[15px] font-bold text-[#1B2A4E]">Prayer request</h3>
-              </div>
-              <p className="rounded-[14px] bg-[#F4F6FA] p-3.5 text-[13px] text-[#363F48]">
-                {meta.prayerRequest}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate('/prayer')}
-                className="text-[12.5px] font-bold text-[#2B4373] hover:underline"
-              >
-                Open Prayer &amp; Care →
-              </button>
+            <section className="gf-card flex items-center gap-2 p-5" data-prayer-sent>
+              <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#E8ECF5] text-[#2B4373]">
+                <HeartHandshake className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h3 className="text-[15px] font-bold text-[#1B2A4E]">Prayer request sent</h3>
             </section>
           )}
         </aside>

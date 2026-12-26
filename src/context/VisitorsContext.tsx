@@ -13,6 +13,12 @@ import { PersonRecord } from '../data/peopleData';
 import { BRANCHES } from '../data/mockData';
 import { usePeople } from './PeopleContext';
 import { useSettings } from './SettingsContext';
+import { createRequest } from '../care/requests';
+import { readCare, writeCare } from '../care/store';
+import { BranchId } from '../settings/types';
+
+/** The visitor record only says a request was sent; the request itself lives in Prayer and care. */
+export const PRAYER_SENT = 'Sent to the pastors';
 import { getSetting } from '../settings/resolver';
 import { DEMO_NOW, followUpRules, followUpTiming, scopeOfName } from '../settings/processes';
 
@@ -151,7 +157,7 @@ function buildInitialMeta(tasks: FollowUpTask[]): Record<string, VisitorProfileM
     fu4: {
       serviceAttended: 'Midweek Teaching',
       howHeard: 'Outreach',
-      prayerRequest: 'Guidance for final year exams',
+      prayerRequest: PRAYER_SENT,
       visitCount: 1,
       firstVisitDate: '06 Dec 2026',
       lastVisitDate: '06 Dec 2026',
@@ -162,7 +168,7 @@ function buildInitialMeta(tasks: FollowUpTask[]): Record<string, VisitorProfileM
       serviceAttended: '2nd Service · Sunday',
       howHeard: 'Invited',
       invitedBy: 'Deacon Emmanuel Owusu',
-      prayerRequest: 'New job interview favour',
+      prayerRequest: PRAYER_SENT,
       visitCount: 3,
       firstVisitDate: '15 Nov 2026',
       lastVisitDate: '13 Dec 2026',
@@ -176,7 +182,7 @@ function buildInitialMeta(tasks: FollowUpTask[]): Record<string, VisitorProfileM
     fu6: {
       serviceAttended: '1st Service · Sunday',
       howHeard: 'Outreach',
-      prayerRequest: 'Family thanksgiving',
+      prayerRequest: PRAYER_SENT,
       visitCount: 3,
       firstVisitDate: '08 Nov 2026',
       lastVisitDate: '06 Dec 2026',
@@ -248,7 +254,7 @@ function buildInitialMeta(tasks: FollowUpTask[]): Record<string, VisitorProfileM
 
 export function VisitorsProvider({ children }: { children: ReactNode }) {
   const { people, addPerson, updatePerson, logAudit } = usePeople();
-  const { state: settingsState } = useSettings();
+  const { state: settingsState, user: settingsUser } = useSettings();
   const [rawTasks, setTasks] = useState<FollowUpTask[]>(INITIAL_FOLLOW_UP_TASKS);
   const rulesFor = (branch: string) => followUpRules(settingsState, scopeOfName(branch));
   // Due time, overdue and escalation come from the Settings follow up rules for each task's branch.
@@ -290,6 +296,13 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
       setOfflineQueueCount((c) => c + 1);
     }
 
+    // A prayer request on the form becomes a Pastors only request in Prayer and care.
+    if (input.prayerRequest?.trim()) {
+      const branch = BRANCHES.find((b) => b.name === input.branchName)?.id;
+      const res = createRequest(settingsUser, { anonymous: false, personName: fullName, category: 'Other', text: input.prayerRequest, privacy: 'pastors', wantsContact: true, contactBy: 'Call', source: 'Visitor form', branchId: (branch && branch !== 'hq' ? branch : 'ahodwo') as BranchId }, readCare(), new Date().toISOString());
+      if (res.ok) writeCare(res.store);
+    }
+
     // Check returning visitor in PeopleContext first (one person, one record)
     const existingPerson = people.find((p) => digits.length >= 9 && normalizePhone(p.phone) === digits);
     // Also check existing follow-up tasks by phone
@@ -326,7 +339,7 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
               serviceAttended: input.serviceAttended,
               howHeard: input.howHeard,
               invitedBy: input.invitedBy ?? '',
-              prayerRequest: input.prayerRequest ?? '',
+              prayerRequest: input.prayerRequest?.trim() ? PRAYER_SENT : '',
               firstVisitDate: dateLabel,
               homecellStatus: 'Pending',
               assignedDate: dateLabel,
@@ -334,7 +347,7 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
             }),
             visitCount: nextVisitCount,
             lastVisitDate: dateLabel,
-            prayerRequest: input.prayerRequest?.trim() || prev[existingTask.id]?.prayerRequest || '',
+            prayerRequest: input.prayerRequest?.trim() ? PRAYER_SENT : prev[existingTask.id]?.prayerRequest || '',
             visitDates: [
               ...(prev[existingTask.id]?.visitDates ?? []),
               { date: dateLabel, service: input.serviceAttended },
@@ -369,7 +382,7 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
             serviceAttended: input.serviceAttended,
             howHeard: input.howHeard,
             invitedBy: input.invitedBy ?? '',
-            prayerRequest: input.prayerRequest ?? '',
+            prayerRequest: input.prayerRequest?.trim() ? PRAYER_SENT : '',
             visitCount: nextVisitCount,
             firstVisitDate: existingPerson.firstVisitDate ?? dateLabel,
             lastVisitDate: dateLabel,

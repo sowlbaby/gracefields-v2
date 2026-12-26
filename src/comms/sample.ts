@@ -5,7 +5,7 @@ import { CommsLog, CommsSettings, record, send } from './service';
 import { SendRequest } from './types';
 import { Announcement, AnnouncementInput, announcementPath, submit } from './announcements';
 import { SEED_STATE } from '../settings/seed';
-import { ChatMessage, ChatStore, EMPTY_CHAT } from './chat';
+import { ChatMessage, ChatStore, dmId, EMPTY_CHAT } from './chat';
 
 /**
  * Sample data: a few sends made through the service in December, so History has something to
@@ -64,6 +64,7 @@ export function sampleChat(): ChatStore {
   const adult = (ks: string[], n: number) => ks.filter((k) => (dir.byKey.get(k)?.age ?? 0) >= 18)[n] ?? ks[0];
   const kofi = dir.personOfUser['u-agyemang'];
   const kcell = g(dir.byKey.get(kofi)!.groups.find((x) => x.startsWith('ag-ahodwo-hc-'))!);
+  const mate = kcell.members.find((k) => k !== kofi && !kcell.leaders.includes(k) && (dir.byKey.get(k)?.age ?? 0) >= 18)!;
   const rows: [string, string, string, string, Partial<ChatMessage>?][] = [
     ['ch-church', 'u:u-asante', '2026-12-20T09:00:00Z', 'Grace and peace, church family. Watch Night is on Thursday 31 December from 9 PM at every branch. Come expecting!', { pinned: true, important: true }],
     ['ch-church', 'u:u-badu', '2026-12-23T10:00:00Z', 'Offices close from 25 to 28 December. Merry Christmas from the administration team.'],
@@ -80,7 +81,22 @@ export function sampleChat(): ChatStore {
     ['ch-l-pastors', 'u:u-darko', '2026-12-21T20:00:00Z', 'Carols Night at Branch 3 had over 400 people. Thank you for praying with us.'],
     ['ch-l-pastors', 'u:u-mensah-d', '2026-12-22T06:30:00Z', 'Praise God! Ahodwo is ready for Christmas Day.'],
     ['ch-l-treasurers', 'u:u-adjei-k', '2026-12-21T09:00:00Z', 'Please submit week 51 reports by Tuesday. Thank you.'],
+    ['ch-d-ahodwo-2026-12-27', 'u:u-tetteh', '2026-12-23T18:00:00Z', 'Sunday 27th team: please arrive by 7:30 AM for the briefing.'],
+    ['ch-e-ae-carols-ahodwo-2026', 'u:u-mensah-d', '2026-12-19T10:00:00Z', 'Thank you to everyone who came to Carols Night. Photos are in the shared files.'],
+    [dmId('u:u-adjei-y', 'u:u-mensah-d'), 'u:u-adjei-y', '2026-12-22T19:00:00Z', 'Pastor, two new families joined our cell this month. Can we plan a visit in January?'],
+    [dmId('u:u-adjei-y', 'u:u-mensah-d'), 'u:u-mensah-d', '2026-12-22T19:30:00Z', 'Praise God. Yes, let us plan for the second week of January.'],
+    [dmId(mate, kofi), mate, '2026-12-23T08:00:00Z', 'Hello Joseph, are you joining the cell visit to the hospital in January?'],
+    ['ch-g-ag-ahodwo-hc-9', adult(cell.members, 3), '2026-12-22T21:10:00Z', 'Whoever parked behind my car on Sunday should learn some manners.'],
   ];
   const messages: ChatMessage[] = rows.map(([chatId, authorKey, at, text, extra], i) => ({ id: `cm-sample-${i + 1}`, chatId, authorKey, authorName: authorKey.startsWith('u:') ? (USER_BY_ID as Record<string, DemoUser>)[authorKey.slice(2)]?.name ?? 'Staff' : name(authorKey), at, text, reactions: i === 0 ? { '🙏': ['p:3', 'p:8', 'p:12'], '❤️': ['p:5'] } : {}, mentions: [], status: 'Delivered', readBy: [], ...extra }));
-  return { ...EMPTY_CHAT, messages };
+  const rude = messages.find((m) => m.text.startsWith('Whoever parked'))!;
+  return {
+    ...EMPTY_CHAT,
+    messages,
+    dms: [
+      { id: dmId('u:u-adjei-y', 'u:u-mensah-d'), from: 'u:u-adjei-y', to: 'u:u-mensah-d', at: '2026-12-22T19:00:00Z', status: 'accepted' },
+      { id: dmId(mate, kofi), from: mate, to: kofi, at: '2026-12-23T08:00:00Z', status: 'pending' },
+    ],
+    reports: [{ id: `rp-${rude.id}-sample`, messageId: rude.id, chatId: rude.chatId, by: adult(cell.members, 1), at: '2026-12-23T07:00:00Z', reason: 'Unkind message in the cell chat', about: 'other', to: 'Abena Osei', toRole: 'Branch moderator' }],
+  };
 }

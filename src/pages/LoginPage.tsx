@@ -239,6 +239,9 @@ export function LoginPage() {
                   {twoFactor ? 'Continue to verification' : 'Sign in'}
                 </button>
                 <p className="text-center text-[11.5px] text-[#8A919A]">Preview: a password under {PREVIEW_MIN_PASSWORD} characters counts as wrong.</p>
+                <button type="button" onClick={() => navigate('/help-now')} className="mx-auto flex min-h-[44px] items-center text-[13px] font-bold text-[#B42318] underline underline-offset-2" data-help-now-link>
+                  I need help now
+                </button>
               </form>
             ) : (
               <form onSubmit={handleTwoFactorSubmit} className="space-y-5">

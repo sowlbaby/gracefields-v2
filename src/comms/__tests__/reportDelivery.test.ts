@@ -39,6 +39,24 @@ describe('report delivery', () => {
     assert.equal(new Set(ds.map((d) => d.subject)).size, ds.length, 'each gets their own copy');
   });
 
+  it('nine pastors, one per branch, each get only their own branch', () => {
+    // Sample data has four Resident Pastors; add one for each other branch.
+    const have = new Set(pastors.map((u) => u.assignments.find((a) => a.roleId === 'resident-pastor')!.branchId));
+    const template = users['u-darko'];
+    const extra = (['ahodwo', 'branch-1', 'branch-2', 'branch-3', 'branch-4', 'branch-5', 'branch-6', 'branch-7', 'branch-8'] as const)
+      .filter((b) => !have.has(b))
+      .map((b): DemoUser => ({ ...template, id: `u-rp-${b}`, name: `Rev. Test ${b}`, assignments: [{ ...template.assignments.find((a) => a.roleId === 'resident-pastor')!, branchId: b }] }));
+    const all9 = { ...users, ...Object.fromEntries(extra.map((u) => [u.id, u])) };
+    const nine = [...pastors, ...extra];
+    assert.equal(nine.length, 9);
+    const env9 = makeDeliveryEnv({ idx: buildIndex(getDataset()), state: SEED_STATE, settings: analyticsSettingsOf(SEED_STATE), finance: { entries: INITIAL_ENTRIES, reports: INITIAL_REPORTS }, reportStore: EMPTY_STORE, users: all9, dir: getDirectory(), now: NOW });
+    const out = sendReport(input({ recipients: nine.map((u) => ({ kind: 'user' as const, userId: u.id })) }), env9, EMPTY_DELIVERY);
+    if (!out.ok) throw new Error(out.error);
+    assert.equal(out.store.deliveries.length, 9);
+    for (const i of out.plan.items) assert.deepEqual(i.doc!.branches, [all9[i.userId!].assignments.find((a) => a.roleId === 'resident-pastor')!.branchId], i.userId);
+    assert.equal(new Set(out.plan.items.map((i) => i.doc!.branches[0])).size, 9);
+  });
+
   it('subject names the report and dates, never figures; file name follows the pattern', () => {
     const out = sendReport(input({ recipients: [{ kind: 'user', userId: 'u-darko' }] }), env, EMPTY_DELIVERY);
     assert.ok(out.ok);

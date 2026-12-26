@@ -14,7 +14,7 @@ import { ApprovalState, Audience, Channel, SendResult } from './types';
 
 export type LinkKind = 'register' | 'service' | 'give' | 'form';
 export const LINK_LABEL: Record<LinkKind, string> = { register: 'Register', service: 'View service', give: 'Give', form: 'Open form' };
-const LINK_PATH: Record<LinkKind, string> = { register: '/services/events', service: '/services', give: '/mobile/member', form: '/services/events' };
+const LINK_PATH: Record<LinkKind, string> = { register: '/services/events', service: '/services', give: '/mobile/member?tab=giving', form: '/services/events' };
 
 export type AnnouncementStatus = 'Draft' | 'Scheduled' | 'Needs approval' | 'Published' | 'Rejected';
 

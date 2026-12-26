@@ -1078,10 +1078,6 @@ const PAID_REQUISITION_ENTRY: FinanceEntry = {
 };
 
 /** Pastoral care welfare cases finance may pay against: reference and amount only. */
-export const WELFARE_CASES = [
-  { ref: 'WEL-2026-031', approved: 150000, approvedBy: 'Rev. Kwabena Asante' },
-  { ref: 'WEL-2026-034', approved: 80000, approvedBy: 'Rev. Kwabena Asante' },
-];
 
 /* ================= Phase 2: reconciliation ================= */
 

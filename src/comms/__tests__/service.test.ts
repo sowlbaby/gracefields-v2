@@ -8,6 +8,8 @@ import { noticesFor } from '../notifications';
 import { inQuietHours, localTime, smsParts } from '../rules';
 import { CommsLog, Env, record, send } from '../service';
 import { NEUTRAL_TEXT, SendRequest } from '../types';
+import { DEFAULT_PREFS, Prefs } from '../preferences';
+import { consentWith } from '../store';
 
 const users = USER_BY_ID as Record<string, DemoUser>;
 const dir = getDirectory();
@@ -182,5 +184,57 @@ describe('failed numbers', () => {
     const next = send(req('u-asante', { kind: 'task', audience: { kind: 'group', groupId: found } }), env(record({ campaigns: [], deliveries: [] }, first)));
     assert.ok(!next.deliveries.some((d) => failedKeys.includes(d.recipientKey)));
     assert.ok((next.excluded['wrong-number'] ?? 0) >= failedKeys.length);
+  });
+});
+
+describe('my preferences in the service', () => {
+  it('own quiet hours hold a message; a daily summary holds general push; push off skips push; own opt out removes them', () => {
+    const cell = dir.groups.find((g) => g.id === myCell)!;
+    const k = cell.members.find((x) => dir.byKey.get(x)?.hasApp && dir.consent.get(x)?.sms.service && dir.consent.get(x)?.push.service && (dir.byKey.get(x)?.age ?? 0) >= 18)!;
+    const one = (prefs: object, channels: SendRequest['channels'], kind: SendRequest['kind'] = 'general') =>
+      send(req('u-adjei-y', { kind, channels, audience: { kind: 'people', keys: [k] } }), env(undefined, { prefsOf: (x) => (x === k ? ({ ...DEFAULT_PREFS, push: 'on', ...prefs } as Prefs) : undefined) }));
+    const quiet = one({ quiet: { start: '11:00', end: '13:00' } }, ['sms']);
+    assert.ok(quiet.ok);
+    assert.equal(quiet.deliveries[0].status, 'Waiting');
+    assert.equal(one({}, ['sms']).deliveries[0].status !== 'Waiting', true);
+    const summary = one({ dailySummary: true, summaryTime: '18:00' }, ['push']);
+    assert.equal(summary.deliveries[0].status, 'Waiting');
+    assert.match(summary.deliveries[0].sendAt!, /T18:00/);
+    const off = one({ push: 'off' }, ['push']);
+    assert.equal(off.excluded['no-app'], 1);
+    const c = JSON.parse(JSON.stringify(dir.consent.get(k)));
+    c.sms.service = false;
+    const optedOut = send(req('u-adjei-y', { audience: { kind: 'people', keys: [k] } }), env(undefined, { consentOf: consentWith([], { [k]: { ...DEFAULT_PREFS, consent: c } }) }));
+    assert.equal(optedOut.excluded['opted-out'], 1);
+  });
+});
+
+describe('nothing private leaves the app', () => {
+  it('delivery logs hold no message text; private topics send only the neutral line in SMS, email subjects and push', () => {
+    const body = 'Prayer for Ama Mensah: surgery at Komfo Anokye on Monday';
+    const r = send(req('u-mensah-d', { topic: 'prayer', kind: 'task', channels: ['sms', 'email', 'push'], subject: 'Prayer for Ama', body, audience: { kind: 'branch', branchId: 'ahodwo' } }), env());
+    assert.ok(r.ok, r.error);
+    const logged = JSON.stringify(r.deliveries);
+    for (const word of ['Ama', 'surgery', 'Komfo', 'Prayer']) assert.ok(!logged.includes(word), `log holds "${word}"`);
+    assert.equal(r.campaign!.body, NEUTRAL_TEXT);
+    assert.notEqual(r.campaign!.subject, 'Prayer for Ama');
+    const general = send(req('u-mensah-d', { body: 'Choir practice moved to 5 PM', audience: { kind: 'branch', branchId: 'ahodwo' } }), env());
+    assert.ok(!JSON.stringify(general.deliveries).includes('Choir practice'), 'general text kept out of the delivery log too');
+  });
+});
+
+describe('pastoral information never goes by email or SMS', () => {
+  it('for every role and every private topic, only the neutral line is sent', () => {
+    let tried = 0;
+    for (const u of Object.values(users)) {
+      for (const topic of ['prayer', 'pastoral', 'welfare', 'safeguarding', 'giving'] as const) {
+        const r = send(req(u.id, { kind: 'task', topic, channels: ['email', 'sms'], subject: 'Visit to Ama at home', body: 'Ama is unwell and asked for a visit', audience: { kind: 'people', keys: [...reachable(u, dir, users)].slice(0, 3) } }), env());
+        if (!r.ok) continue;
+        tried++;
+        assert.equal(r.campaign!.body, NEUTRAL_TEXT, `${u.id} ${topic}`);
+        assert.ok(!/Ama/.test(r.campaign!.subject ?? ''), `${u.id} ${topic} subject`);
+      }
+    }
+    assert.ok(tried > 20, `only ${tried} sends tried`);
   });
 });

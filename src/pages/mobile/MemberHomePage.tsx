@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { readComms, useComms } from '../../comms/store';
 import { confirmRead, hasConfirmed, isCurrent, keyOf, sortForFeed, visibleTo } from '../../comms/announcements';
 import { getDirectory } from '../../comms/directory';
@@ -7,8 +8,15 @@ import {
   CalendarCheck,
   CheckCircle2,
   HeartHandshake,
+  ArrowLeft,
+  Bell,
+  ChevronRight,
   Home,
+  Megaphone,
+  MessageCircle,
+  MoreHorizontal,
   Pencil,
+  User,
   Wallet,
 } from 'lucide-react';
 import { MobilePreviewFrame } from '../../components/mobile/MobilePreviewFrame';
@@ -22,13 +30,28 @@ import {
   inputBaseClasses,
 } from '../../components/ui';
 import { useSettingValue } from '../../settings/useProcessRules';
+import { useSettings } from '../../context/SettingsContext';
+import { accessOf } from '../../settings/access';
+import { DemoUser } from '../../settings/types';
+import { otherName, unreadTotal, viewerKey } from '../../comms/chat';
+import { ChatPage } from '../communication/ChatPage';
+import { CurrentPage } from '../communication/AnnouncementsPages';
+import { PreferencesPage } from '../communication/PreferencesPages';
+import { CompactContext } from '../communication/compact';
+import { MemberPrayer } from '../care/MemberPrayer';
+import { useAuthRole } from '../../context/AuthRoleContext';
 
-type MemberTab = 'home' | 'attendance' | 'giving' | 'prayer' | 'details';
+type MemberTab = 'home' | 'chat' | 'news' | 'prayer' | 'me' | 'attendance' | 'giving' | 'details' | 'preferences';
+/** Sections opened from Me; Back returns there. */
+const UNDER_ME: MemberTab[] = ['attendance', 'giving', 'details', 'preferences'];
 
-const VISIBILITY_OPTIONS = ['Private', 'Pastoral only', 'Anonymous', 'Public'];
 
 export function MemberHomePage() {
-  const [tab, setTab] = useState<MemberTab>('home');
+  // The open section lives in the address, so the bottom bar can open Prayer and Back works.
+  const [params, setParams] = useSearchParams();
+  const tab = ((params.get('tab') as MemberTab | null) ?? 'home') as MemberTab;
+  const setTab = (t: MemberTab) => setParams(t === 'home' ? {} : { tab: t });
+  const { setSidebarOpen } = useAuthRole();
   // The member persona is Kofi Agyemang (p-5).
   const { people, updatePerson } = usePeople();
   const record = people.find((p) => p.id === 'p-5');
@@ -60,17 +83,6 @@ export function MemberHomePage() {
   const giving = useMyGiving(me);
   const [checkedIn, setCheckedIn] = useState(false);
 
-  const [prayerText, setPrayerText] = useState('');
-  const defaultVisibility = useSettingValue<string>('prayer.defaultVisibility');
-  const [visibility, setVisibility] = useState(defaultVisibility);
-  const [prayerSent, setPrayerSent] = useState(false);
-
-  const handleSendPrayer = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!prayerText.trim()) return;
-    setPrayerSent(true);
-    setPrayerText('');
-  };
 
   return (
     <MobilePreviewFrame>
@@ -91,7 +103,55 @@ export function MemberHomePage() {
         </header>
 
         {/* Scrollable Tab Body */}
-        <div className="-mt-5 flex-1 space-y-4 px-4 pb-6">
+        <div className="-mt-5 flex-1 space-y-4 px-4 pb-28 lg:pb-6">
+          {UNDER_ME.includes(tab) && (
+            <button type="button" onClick={() => setTab('me')} className="gf-card inline-flex min-h-[44px] items-center gap-2 px-4 text-[13px] font-bold text-[#1B2A4E]" data-member-back>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Me
+            </button>
+          )}
+          {/* Communication lives inside the portal: chats, news and notification choices. */}
+          <CompactContext.Provider value>
+            {tab === 'chat' && (
+              <div data-member-section="chat">
+                <ChatPage />
+              </div>
+            )}
+            {tab === 'news' && (
+              <div data-member-section="news">
+                <CurrentPage />
+              </div>
+            )}
+            {tab === 'preferences' && (
+              <div data-member-section="preferences">
+                <PreferencesPage />
+              </div>
+            )}
+          </CompactContext.Provider>
+          {tab === 'me' && (
+            <div className="gf-card divide-y divide-[#E3E7EE] p-2" data-member-section="me">
+              {(
+                [
+                  ['attendance', 'My attendance', CalendarCheck, true],
+                  ['giving', 'My giving', Wallet, showGiving],
+                  ['details', 'My contact details', Pencil, true],
+                  ['preferences', 'Notifications and messages', Bell, true],
+                ] as [MemberTab, string, typeof Home, boolean][]
+              )
+                .filter(([, , , on]) => on)
+                .map(([id, label, Icon]) => (
+                  <button key={id} type="button" onClick={() => setTab(id)} className="flex min-h-[56px] w-full items-center gap-3 px-3 text-left" data-me-item={id}>
+                    <Icon className="h-5 w-5 text-[#2B4373]" aria-hidden="true" />
+                    <span className="flex-1 text-[14px] font-bold text-[#1B2A4E]">{label}</span>
+                    <ChevronRight className="h-4 w-4 text-[#8A919A]" aria-hidden="true" />
+                  </button>
+                ))}
+              <button type="button" onClick={() => setSidebarOpen(true)} className="flex min-h-[56px] w-full items-center gap-3 px-3 text-left" data-me-item="menu">
+                <MoreHorizontal className="h-5 w-5 text-[#2B4373]" aria-hidden="true" />
+                <span className="flex-1 text-[14px] font-bold text-[#1B2A4E]">More: services, groups and prayer wall</span>
+                <ChevronRight className="h-4 w-4 text-[#8A919A]" aria-hidden="true" />
+              </button>
+            </div>
+          )}
           {tab === 'home' && (
             <>
               {/* Self Check-in Card */}
@@ -122,6 +182,8 @@ export function MemberHomePage() {
                   </button>
                 )}
               </div>
+
+              <MemberChats onOpen={() => setTab('chat')} />
 
               <div className={`grid gap-3 ${showGiving ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <button
@@ -172,7 +234,7 @@ export function MemberHomePage() {
                 </span>
                 <Pencil className="h-5 w-5 text-[#2B4373]" />
               </button>
-              <MemberNews />
+              <MemberNews onAll={() => setTab('news')} />
             </>
           )}
 
@@ -255,72 +317,31 @@ export function MemberHomePage() {
           )}
 
           {tab === 'prayer' && allowPrayer && (
-            <form onSubmit={handleSendPrayer} className="gf-card space-y-4 p-5">
-              <h3 className="text-[16px] font-bold text-[#1B2A4E]">
-                Prayer request
-              </h3>
-
-              {prayerSent && (
-                <div className="rounded-[12px] bg-[#3BA776]/[0.12] px-4 py-3 text-xs font-bold text-[#246E4C]">
-                  Sent securely ({visibility}).
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                {VISIBILITY_OPTIONS.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setVisibility(v)}
-                    className={`min-h-[44px] rounded-full px-3 text-xs font-bold ${
-                      visibility === v
-                        ? 'bg-[#1B2A4E] text-white'
-                        : 'bg-[#F2F4F8] text-[#363F48]'
-                    }`}
-                  >
-                    {v}
-                  </button>
-                ))}
-              </div>
-
-              <FormField id="mem-prayer" label="Your request" required>
-                <textarea
-                  id="mem-prayer"
-                  rows={4}
-                  required
-                  value={prayerText}
-                  onChange={(e) => setPrayerText(e.target.value)}
-                  placeholder="Share how pastors can pray with you..."
-                  className={inputBaseClasses}
-                />
-              </FormField>
-
-              <button
-                type="submit"
-                className="min-h-[48px] w-full rounded-full bg-[#A6CE39] text-[14px] font-bold text-[#1B2A4E]"
-              >
-                Send request
-              </button>
-            </form>
+            <div data-member-section="prayer">
+              <CompactContext.Provider value>
+                <MemberPrayer personName={me.fullName} />
+              </CompactContext.Provider>
+            </div>
           )}
         </div>
 
-        {/* Bottom Tab Bar (44px+ targets) */}
+        {/* Bottom Tab Bar (44px+ targets). On phones the app's member bar takes its place. */}
         <nav
           aria-label="Member portal tabs"
-          className={`grid ${['grid-cols-2', 'grid-cols-3', 'grid-cols-4'][Number(showGiving) + Number(allowPrayer)]} bg-white px-2 py-2`}
+          className={`hidden lg:grid ${allowPrayer ? 'grid-cols-5' : 'grid-cols-4'} bg-white px-2 py-2`}
           style={{ boxShadow: '0 -6px 20px rgba(27,42,78,0.06)' }}
         >
           {(
             [
               { id: 'home', label: 'Home', icon: Home },
-              { id: 'attendance', label: 'Check-in', icon: CalendarCheck },
-              { id: 'giving', label: 'Giving', icon: Wallet },
+              { id: 'chat', label: 'Chat', icon: MessageCircle },
+              { id: 'news', label: 'News', icon: Megaphone },
               { id: 'prayer', label: 'Prayer', icon: HeartHandshake },
+              { id: 'me', label: 'Me', icon: User },
             ] as { id: MemberTab; label: string; icon: typeof Home }[]
-          ).filter((item) => (item.id !== 'giving' || showGiving) && (item.id !== 'prayer' || allowPrayer)).map((item) => {
+          ).filter((item) => item.id !== 'prayer' || allowPrayer).map((item) => {
             const Icon = item.icon;
-            const active = tab === item.id;
+            const active = tab === item.id || (item.id === 'me' && UNDER_ME.includes(tab));
             return (
               <button
                 key={item.id}
@@ -344,7 +365,7 @@ export function MemberHomePage() {
 }
 
 /** Current announcements for Kofi, the sample member. Expired ones drop off. */
-function MemberNews() {
+function MemberNews({ onAll }: { onAll: () => void }) {
   const { store, write } = useComms();
   const dir = getDirectory();
   const kofi = USER_BY_ID['u-agyemang'];
@@ -354,7 +375,12 @@ function MemberNews() {
   if (!list.length) return null;
   return (
     <div className="gf-card space-y-3 p-5" data-member-news>
-      <h3 className="text-[16px] font-bold text-[#1B2A4E]">Announcements</h3>
+      <div className="flex items-center justify-between">
+        <h3 className="text-[16px] font-bold text-[#1B2A4E]">Announcements</h3>
+        <button type="button" onClick={onAll} className="inline-flex h-11 items-center text-[13px] font-bold text-[#2B4373] underline" data-member-news-all>
+          See all
+        </button>
+      </div>
       <ul className="divide-y divide-[#E3E7EE]">
         {list.map((a) => (
           <li key={a.id} className="py-3">
@@ -383,5 +409,32 @@ function MemberNews() {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** The member's chats: unread count and the latest message, opening the chat list. */
+function MemberChats({ onOpen }: { onOpen: () => void }) {
+  const { state } = useSettings();
+  const { store } = useComms();
+  const dir = getDirectory();
+  const kofi = USER_BY_ID['u-agyemang'];
+  const users = useMemo(() => Object.fromEntries(accessOf(state).users.map((u) => [u.id, u])) as Record<string, DemoUser>, [state]);
+  const { total, latest } = useMemo(() => unreadTotal(kofi, { dir, users, store: store.chat }), [kofi, dir, users, store.chat]);
+  const me = viewerKey(kofi, dir);
+  return (
+    <button type="button" onClick={onOpen} className="gf-card flex min-h-[72px] w-full items-center gap-3 px-5 py-4 text-left" data-member-chats>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E8ECF5] text-[#2B4373]">
+        <MessageCircle className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-[14px] font-bold text-[#1B2A4E]">Chats</span>
+          {total > 0 && <span className="rounded-full bg-[#A6CE39] px-2 text-[11.5px] font-bold text-[#1B2A4E]">{total} new</span>}
+        </span>
+        <span className="block truncate text-[12.5px] text-[#5C636B]">
+          {latest ? `${latest.chat.kind === 'direct' ? otherName(latest.chat, me, dir) : latest.chat.name}: ${latest.message.text || latest.message.file?.name || latest.message.card?.title || ''}` : 'Your groups, teams and church news'}
+        </span>
+      </span>
+    </button>
   );
 }

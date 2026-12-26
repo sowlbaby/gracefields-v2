@@ -5,7 +5,8 @@ import { SCard, SoonChip } from '../../components/settings/settingsUi';
 import { ApprovalPage, NewMessagePage, ScheduledPage, SentPage } from './MessagesPages';
 import { AutomationsPage, TemplatesPage } from './AutomaticPages';
 import { DeliveryLogPage, OutsidePage, SchedulesPage, SendReportPage } from './ReportDeliveryPages';
-import { ChatPage } from './ChatPage';
+import { ChatPage, ModerationPage } from './ChatPage';
+import { PreferencesPage, UsagePage } from './PreferencesPages';
 import { AnnApprovalPage, AnnScheduledPage, CurrentPage, DraftsPage, NewAnnouncementPage, UrgentPage } from './AnnouncementsPages';
 import { useSettings } from '../../context/SettingsContext';
 import { accessOf, isLive } from '../../settings/access';
@@ -22,7 +23,6 @@ const SOON: Record<string, string> = {
   'automatic/active': 'Welcome, follow up, birthday and reminder messages that are on.',
   'automatic/paused': 'Automatic messages that are switched off.',
   'automatic/templates': 'Wording for automatic messages.',
-  'history/usage': 'SMS and email use and cost by branch.',
 };
 
 const CHURCH_WIDE = ['general-overseer', 'head-admin'];
@@ -40,6 +40,9 @@ function useUsers() {
 export function CommunicationPage({ tab, page }: { tab: CommsTabDef; page: CommsPageDef }) {
   const id = `${tab.id}/${page.id}`;
   if (id === 'chat/all') return <ChatPage />;
+  if (id === 'chat/moderation') return <ModerationPage />;
+  if (id === 'chat/preferences') return <PreferencesPage />;
+  if (id === 'history/usage') return <UsagePage />;
   if (id === 'messages/audiences') return <AudiencesPage />;
   if (id === 'reports/send') return <SendReportPage />;
   if (id === 'reports/schedules') return <SchedulesPage />;

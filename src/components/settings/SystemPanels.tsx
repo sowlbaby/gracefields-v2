@@ -470,7 +470,7 @@ export function PrivacyPanel() {
       <DataRequestsCard requests={sys.requests} />
 
       <SCard title="Sensitive view log">
-        <p className={note}>Every time someone opens a private prayer request, a pastoral case or named giving. Nobody can edit this log.</p>
+        <p className={note}>Every time someone opens a prayer request, a care case, a safeguarding record or named giving. Only the kind, reference and device are kept, never what it says. Nobody can edit this log.</p>
         <ul className="gf-list mt-3">
           {sys.views.slice(0, 12).map((v) => (
             <li key={v.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5 text-[13px]">

@@ -32,7 +32,7 @@ const QUICK_ADD_ITEMS = [
   { label: 'Record attendance', path: '/attendance', icon: CalendarCheck, tileBg: 'bg-[#E8ECF5]', tileColor: 'text-[#1B2A4E]' },
   { label: 'Add member', path: '/people', icon: Users, tileBg: 'bg-[#E8ECF5]', tileColor: 'text-[#2B4373]' },
   { label: 'Record income', path: '/finance', icon: Wallet, tileBg: 'bg-[#3BA776]/14', tileColor: 'text-[#1F6B4A]' },
-  { label: 'Prayer request', path: '/prayer', icon: HeartHandshake, tileBg: 'bg-[#F0A23B]/15', tileColor: 'text-[#945B12]' },
+  { label: 'Prayer request', path: '/care/new', icon: HeartHandshake, tileBg: 'bg-[#F0A23B]/15', tileColor: 'text-[#945B12]' },
   { label: 'New event', path: '/services', icon: CalendarPlus, tileBg: 'bg-[#1B2A4E]', tileColor: 'text-[#A6CE39]' },
 ];
 
@@ -275,8 +275,8 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
             )}
           </div>
 
-          {/* Quick Add (+) Lemon Green Button */}
-          <div className="relative" ref={quickAddRef}>
+          {/* Quick Add (+) Lemon Green Button. Staff actions only, so members do not get it. */}
+          <div className="relative" ref={quickAddRef} hidden={roleId === 'member'}>
             <button
               type="button"
               onClick={() => {

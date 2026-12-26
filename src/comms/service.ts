@@ -1,3 +1,4 @@
+import type { Prefs } from './preferences';
 import { unsubscribeLink } from './email';
 import { isLive } from '../settings/access';
 import { scopeName } from '../settings/branches';
@@ -6,6 +7,8 @@ import { audienceLabel, resolveAudience } from './audience';
 import { Directory } from './directory';
 import { Provider, TEST_PROVIDER } from './providers';
 import { fillFields, inQuietHours, localTime, mentionsPassword, smsParts } from './rules';
+import { celebrationPauses } from '../care/cases';
+import { readCare } from '../care/store';
 import { ApprovalState, Campaign, Channel, Consent, Delivery, Exclusion, NEUTRAL_TEXT, Recipient, SendRequest, SendResult } from './types';
 
 /**
@@ -55,6 +58,8 @@ export interface Env {
   log: CommsLog;
   /** Consent with any opt outs staff recorded. */
   consentOf: (key: string) => Consent | undefined;
+  /** The person's own preferences (quiet hours, daily summary, push), when they set any. */
+  prefsOf?: (key: string) => Prefs | undefined;
   provider?: Provider;
 }
 
@@ -139,14 +144,20 @@ export function send(req: SendRequest, env: Env): SendResult {
     let first: Exclusion | null = null;
     let any = false;
     for (const ch of req.channels) {
-      const why = exclusion(r, ch, req, essential, env.consentOf(r.key), usedPhone, usedEmail, failed);
+      // Push needs a device the person turned on; with no saved preferences the record's app flag applies.
+      const pushOff = ch === 'push' && !!env.prefsOf?.(r.key) && env.prefsOf(r.key)!.push !== 'on';
+      const why = pushOff ? 'no-app' : exclusion(r, ch, req, essential, env.consentOf(r.key), usedPhone, usedEmail, failed);
       if (why) {
         first ??= why;
         continue;
       }
       any = true;
       const tz = settings.timeZone(r.branchId);
-      const quiet = !req.sendAt && waitsForQuiet && ch !== 'in-app' && inQuietHours(localTime(env.now, tz), settings.quietStart, settings.quietEnd) ? nextLocal(env.now, tz, settings.quietEnd) : undefined;
+      const mine = env.prefsOf?.(r.key);
+      const q = mine?.quiet ?? { start: settings.quietStart, end: settings.quietEnd };
+      let quiet = !req.sendAt && waitsForQuiet && ch !== 'in-app' && inQuietHours(localTime(env.now, tz), q.start, q.end) ? nextLocal(env.now, tz, q.end) : undefined;
+      // A daily summary joins general push updates into one, at the person's chosen time.
+      if (!req.sendAt && ch === 'push' && req.kind === 'general' && mine?.dailySummary) quiet = nextLocal(env.now, tz, mine.summaryTime);
       plans.push({ r, ch, quiet, parts: ch === 'sms' ? smsParts(messageFor(shape, r, ch)).parts : 0 });
     }
     if (any) reached++;
@@ -232,6 +243,7 @@ function deliver(base: Delivery | Omit<Delivery, 'status'>, r: Recipient, provid
 function exclusion(r: Recipient, ch: Channel, req: SendRequest, essential: boolean, consent: Consent | undefined, usedPhone: Map<Channel, Set<string>>, usedEmail: Set<string>, failed: Set<string>): Exclusion | null {
   if (r.deceased) return 'deceased';
   if (r.paused && !essential) return 'paused';
+  if (req.purpose === 'birthday' && celebrationPauses(readCare(), new Date().toISOString().slice(0, 10)).has(r.name.toLowerCase())) return 'paused';
   if ((ch === 'in-app' || ch === 'push') && !r.hasApp) return 'no-app';
   if (ch !== 'in-app' && !essential && consent && !consent[ch][req.purpose]) return 'opted-out';
   if (ch === 'sms' || ch === 'whatsapp') {

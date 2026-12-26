@@ -47,7 +47,7 @@ const QUICK_ACTIONS = [
   { label: 'Attendance', path: '/attendance', icon: CalendarCheck, bg: 'bg-[#E8ECF5]', color: 'text-[#1B2A4E]' },
   { label: 'Member', path: '/people', icon: Users, bg: 'bg-[#E8ECF5]', color: 'text-[#2B4373]' },
   { label: 'Income', path: '/finance', icon: Wallet, bg: 'bg-[#3BA776]/14', color: 'text-[#1F6B4A]' },
-  { label: 'Prayer', path: '/prayer', icon: HeartHandshake, bg: 'bg-[#F0A23B]/15', color: 'text-[#945B12]' },
+  { label: 'Prayer', path: '/care', icon: HeartHandshake, bg: 'bg-[#F0A23B]/15', color: 'text-[#945B12]' },
   { label: 'Event', path: '/services', icon: CalendarPlus, bg: 'bg-[#1B2A4E]', color: 'text-[#A6CE39]' },
 ];
 

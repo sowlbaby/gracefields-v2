@@ -16,11 +16,8 @@ import {
   FollowUpBucket,
   INITIAL_ABSENTEES,
   INITIAL_PASTOR_FOLLOWUPS,
-  INITIAL_PRAYER_REQUESTS,
   PENDING_SCHEDULE_SLOTS,
   PastorFollowUpTask,
-  PrayerRequestItem,
-  PrayerVisibility,
 } from '../data/pastorData';
 import {
   FormField,
@@ -32,14 +29,10 @@ import { InfoTooltip } from '../components/ui/InfoTooltip';
 import { usePeople } from '../context/PeopleContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSettingValue } from '../settings/useProcessRules';
+import { careCtx, useCare } from '../care/store';
+import { myCareCounts } from '../care/counts';
+import { isResidentPastor } from '../care/access';
 import { activityRule, earlyWarnings } from '../settings/processes';
-
-function visibilityVariant(visibility: PrayerVisibility) {
-  if (visibility === 'Private') return 'danger' as const;
-  if (visibility === 'Pastoral only') return 'warning' as const;
-  if (visibility === 'Anonymous') return 'neutral' as const;
-  return 'active' as const;
-}
 
 function absenteeStatusVariant(status: AbsenteeRow['followUpStatus']) {
   if (status === 'Overdue') return 'danger' as const;
@@ -51,7 +44,7 @@ function absenteeStatusVariant(status: AbsenteeRow['followUpStatus']) {
 export function PastorDashboardPage() {
   const navigate = useNavigate();
   const { people } = usePeople();
-  const { state: settingsState } = useSettings();
+  const { state: settingsState, user: me } = useSettings();
   const alertMonths = useSettingValue<number>('activity.alertMonths');
   const warnings = useMemo(() => earlyWarnings(people, activityRule(settingsState), alertMonths), [people, settingsState, alertMonths]);
   const warningPct = activityRule(settingsState).attendancePct;
@@ -60,18 +53,14 @@ export function PastorDashboardPage() {
   const [followUps, setFollowUps] = useState<PastorFollowUpTask[]>(
     INITIAL_PASTOR_FOLLOWUPS,
   );
-  const [prayers, setPrayers] = useState<PrayerRequestItem[]>(
-    INITIAL_PRAYER_REQUESTS,
-  );
   const [bucket, setBucket] = useState<FollowUpBucket>('overdue');
   const [scheduleStatus, setScheduleStatus] = useState<
     'pending' | 'approved' | 'returned'
   >('pending');
 
-  const [activePrayer, setActivePrayer] = useState<PrayerRequestItem | null>(
-    null,
-  );
-  const [prayerNote, setPrayerNote] = useState('');
+  // Prayer and care figures are personal: only what this pastor may open.
+  const { store: careStore } = useCare();
+  const care = myCareCounts(me, careStore, careCtx());
 
   const [activeAbsentee, setActiveAbsentee] = useState<AbsenteeRow | null>(null);
   const [absenteeNote, setAbsenteeNote] = useState('');
@@ -83,10 +72,6 @@ export function PastorDashboardPage() {
   const overdueCount = useMemo(
     () => followUps.filter((f) => f.bucket === 'overdue').length,
     [followUps],
-  );
-  const openPrayersCount = useMemo(
-    () => prayers.filter((p) => p.status === 'Open').length,
-    [prayers],
   );
 
   const visibleFollowUps = useMemo(
@@ -118,18 +103,6 @@ export function PastorDashboardPage() {
     setAbsenteeNote('');
   };
 
-  const handleUpdatePrayer = (nextStatus: 'Prayed' | 'Answered') => {
-    if (!activePrayer) return;
-    setPrayers((prev) =>
-      prev.map((p) =>
-        p.id === activePrayer.id
-          ? { ...p, status: nextStatus, note: prayerNote || p.note }
-          : p,
-      ),
-    );
-    setActivePrayer(null);
-    setPrayerNote('');
-  };
 
   const kpis = [
     {
@@ -154,9 +127,9 @@ export function PastorDashboardPage() {
     },
     {
       id: 'prayers',
-      label: 'Open prayer requests',
-      value: openPrayersCount,
-      pill: 'Private',
+      label: 'Prayer requests you care for',
+      value: care.requests,
+      pill: 'Yours',
       pillBg: 'bg-[#3BA776]/[0.12] text-[#246E4C]',
       icon: HeartHandshake,
       tileBg: 'bg-[#1B2A4E]',
@@ -453,63 +426,52 @@ export function PastorDashboardPage() {
         </section>
       </div>
 
-      {/* === 3. ROW 3: Private Prayer Requests (2/3) + Service Schedule Dark Card (1/3) === */}
+      {/* === 3. ROW 3: My care (2/3) + Service Schedule Dark Card (1/3) === */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Private Prayer Requests */}
-        <section className="gf-card p-6 lg:col-span-8">
-          <div className="flex items-center justify-between gap-3 pb-4">
-            <h2 className="text-[16px] font-semibold text-[#1B2A4E]">
-              Prayer requests
-            </h2>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8A919A]">
-              <Lock className="h-3.5 w-3.5" />
-              Visibility enforced
-            </span>
+        {/* My care: counts only. Names and requests stay inside Prayer and care. */}
+        <section className="gf-card flex flex-col justify-between p-6 lg:col-span-8" data-my-care-counts>
+          <div>
+            <h2 className="pb-4 text-[16px] font-semibold text-[#1B2A4E]">My care</h2>
+            <div className="grid grid-cols-3 gap-3">
+              {(
+                [
+                  ['Prayer requests', care.requests],
+                  ['Cases', care.cases],
+                  ['Need a next step', care.due],
+                ] as const
+              ).map(([label, n]) => (
+                <div key={label} className="rounded-[16px] bg-[#F2F4F8] p-4">
+                  <p className="text-[24px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">{n}</p>
+                  <p className="mt-1.5 text-[12px] font-semibold text-[#5C636B]">{label}</p>
+                </div>
+              ))}
+            </div>
           </div>
-
-          <div className="space-y-3">
-            {prayers.map((req) => (
-              <div
-                key={req.id}
-                className="flex flex-col justify-between gap-3 rounded-[16px] bg-[#F2F4F8] p-4 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[14px] font-bold text-[#1B2A4E]">
-                      {req.requester}
-                    </span>
-                    <StatusPill
-                      label={req.visibility}
-                      variant={visibilityVariant(req.visibility)}
-                    />
-                    <StatusPill label={req.category} variant="info" />
-                  </div>
-                  <p className="mt-1.5 truncate text-[13px] text-[#363F48]">
-                    {req.summary}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-xs font-medium text-[#8A919A]">
-                    {req.date}
-                  </span>
-                  {req.status === 'Open' ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActivePrayer(req);
-                        setPrayerNote(req.note ?? '');
-                      }}
-                      className="rounded-full bg-white px-4 py-2 text-xs font-bold text-[#1B2A4E] gf-soft-shadow hover:bg-[#A6CE39]"
-                    >
-                      Open
-                    </button>
-                  ) : (
-                    <StatusPill label={req.status} variant="active" />
-                  )}
-                </div>
-              </div>
-            ))}
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/care')}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#A6CE39] px-6 text-[13px] font-bold text-[#1B2A4E] hover:bg-[#96BC2F]"
+            >
+              Open my care
+            </button>
+            <button type="button" onClick={() => navigate('/care/journal/pray-today')} className="inline-flex h-11 items-center rounded-full bg-[#F2F4F8] px-4 text-[13px] font-semibold text-[#1B2A4E] hover:bg-[#E8ECF5]" data-pray-today-link>
+              Pray today · {care.prayToday}
+            </button>
+            <button type="button" onClick={() => navigate('/care/prayer/special')} className="inline-flex h-11 items-center rounded-full bg-[#F2F4F8] px-4 text-[13px] font-semibold text-[#1B2A4E] hover:bg-[#E8ECF5]" data-special-link>
+              Special Tuesday
+            </button>
+            {isResidentPastor(me) && (
+              <button type="button" onClick={() => navigate('/care/my-care/team')} className="inline-flex h-11 items-center rounded-full bg-[#F2F4F8] px-4 text-[13px] font-semibold text-[#1B2A4E] hover:bg-[#E8ECF5]" data-team-link>
+                Team overview
+              </button>
+            )}
+            <button type="button" onClick={() => navigate('/care/my-care/visits')} className="inline-flex h-11 items-center rounded-full bg-[#F2F4F8] px-4 text-[13px] font-semibold text-[#1B2A4E] hover:bg-[#E8ECF5]" data-visits-link>
+              My visits
+            </button>
+            <button type="button" onClick={() => navigate('/care/worried')} className="inline-flex h-11 items-center rounded-full bg-[#F2F4F8] px-4 text-[13px] font-semibold text-[#1B2A4E] hover:bg-[#E8ECF5]" data-worried-dash>
+              I am worried about someone’s safety
+            </button>
           </div>
         </section>
 
@@ -634,55 +596,6 @@ export function PastorDashboardPage() {
         </form>
       </Modal>
 
-      {/* Prayer Detail Modal */}
-      <Modal
-        open={Boolean(activePrayer)}
-        onClose={() => setActivePrayer(null)}
-        eyebrow="Confidential Prayer Care"
-        icon={<HeartHandshake className="h-5 w-5" />}
-        title={activePrayer?.requester ?? 'Prayer request'}
-        description={
-          activePrayer
-            ? `${activePrayer.visibility} · ${activePrayer.category}`
-            : undefined
-        }
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => handleUpdatePrayer('Prayed')}
-              className="rounded-full border border-[#E3E8F2] bg-white px-5 py-2.5 text-[13px] font-semibold text-[#1B2A4E] transition-colors hover:bg-[#F2F4F8]"
-            >
-              Mark prayed
-            </button>
-            <button
-              type="button"
-              onClick={() => handleUpdatePrayer('Answered')}
-              className="rounded-full bg-[#A6CE39] px-6 py-2.5 text-[13px] font-bold text-[#1B2A4E] shadow-[0_6px_16px_rgba(166,206,57,0.28)] transition-colors hover:bg-[#96BC2F]"
-            >
-              Mark answered
-            </button>
-          </>
-        }
-      >
-        {activePrayer && (
-          <div className="space-y-4">
-            <p className="rounded-[14px] bg-[#F2F4F8] p-4 text-[14px] text-[#363F48]">
-              {activePrayer.summary}
-            </p>
-            <FormField id="pr-note" label="Pastoral note (private)">
-              <textarea
-                id="pr-note"
-                rows={3}
-                value={prayerNote}
-                onChange={(e) => setPrayerNote(e.target.value)}
-                placeholder="Private journal note..."
-                className={inputBaseClasses}
-              />
-            </FormField>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

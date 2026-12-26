@@ -8,7 +8,8 @@ import { getDirectory } from './directory';
 import { fromNameFor } from './email';
 import { scopeName } from '../settings/branches';
 import { sampleAnnouncements, sampleChat, sampleLog } from './sample';
-import { ChatStore, EMPTY_CHAT } from './chat';
+import { ChatStore, EMPTY_CHAT, withDefaults } from './chat';
+import { Prefs } from './preferences';
 import { Announcement } from './announcements';
 import { DeliveryStore, EMPTY_DELIVERY } from './reportDelivery';
 export { announcementPath } from './announcements';
@@ -55,10 +56,12 @@ export interface CommsStore {
   /** Reports sent by email: deliveries, secure links, outside addresses, schedules. */
   reports: DeliveryStore;
   chat: ChatStore;
+  /** My preferences, per person. */
+  prefs: Record<string, Prefs>;
 }
 
 const KEY = 'gf_comms_v1';
-export const EMPTY_COMMS: CommsStore = { log: { campaigns: [], deliveries: [] }, optOuts: [], read: {}, saved: [], automations: SEED_AUTOMATIONS, creditBought: 1850, announcements: [], reports: EMPTY_DELIVERY, chat: EMPTY_CHAT };
+export const EMPTY_COMMS: CommsStore = { log: { campaigns: [], deliveries: [] }, optOuts: [], read: {}, saved: [], automations: SEED_AUTOMATIONS, creditBought: 1850, announcements: [], reports: EMPTY_DELIVERY, chat: EMPTY_CHAT, prefs: {} };
 let cache: CommsStore | null = null;
 const listeners = new Set<() => void>();
 
@@ -72,6 +75,7 @@ export function readComms(): CommsStore {
     // Stores saved before announcements existed get the sample ones too.
     if (!raw || !('announcements' in JSON.parse(raw))) s = { ...s, announcements: sampleAnnouncements(seed) };
     if (!raw || !('chat' in JSON.parse(raw))) s = { ...s, chat: sampleChat() };
+    s = { ...s, chat: withDefaults(s.chat) };
   } catch {
     // Private windows and blocked storage: start empty.
   }
@@ -105,12 +109,13 @@ const subscribe = (l: () => void) => {
 };
 
 /** Consent from the person's record, with recorded opt outs applied. */
-export function consentWith(optOuts: OptOut[]) {
+export function consentWith(optOuts: OptOut[], prefs: Record<string, Prefs> = {}) {
   const dir = getDirectory();
   const byKey = new Map<string, OptOut[]>();
   for (const o of optOuts) byKey.set(o.key, [...(byKey.get(o.key) ?? []), o]);
   return (key: string): Consent | undefined => {
-    const base = dir.consent.get(key);
+    // The person's own choices replace the record; opt outs staff recorded still apply.
+    const base = prefs[key]?.consent ?? dir.consent.get(key);
     const outs = byKey.get(key);
     if (!base || !outs) return base;
     const c = JSON.parse(JSON.stringify(base)) as Consent;
@@ -148,7 +153,7 @@ export function useComms() {
   const store = useSyncExternalStore(subscribe, readComms, () => EMPTY_COMMS);
   const settings = useMemo(() => commsSettings(state, store), [state, store]);
   const env = useCallback(
-    (now = new Date().toISOString()): Env => ({ users: Object.fromEntries(accessOf(state).users.map((u) => [u.id, u])) as Record<string, DemoUser>, dir: getDirectory(), now, settings, log: readComms().log, consentOf: consentWith(readComms().optOuts) }),
+    (now = new Date().toISOString()): Env => ({ users: Object.fromEntries(accessOf(state).users.map((u) => [u.id, u])) as Record<string, DemoUser>, dir: getDirectory(), now, settings, log: readComms().log, consentOf: consentWith(readComms().optOuts, readComms().prefs), prefsOf: (k) => readComms().prefs[k] }),
     [settings, state],
   );
   return { store, user, settings, env, write: writeComms };

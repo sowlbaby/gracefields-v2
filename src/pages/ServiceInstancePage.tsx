@@ -289,7 +289,7 @@ export default function ServiceInstancePage() {
       )}
 
       {tab === 'prayer' && (
-        <LinkCard icon={HeartHandshake} title="Prayer requests" value={s.date < SVC_TODAY ? `${Math.max(1, Math.round(s.expected * 0.008))} requests` : 'None yet'} text="Requests captured at this service. Confidential requests show only to the pastoral team." action="Open Prayer" onClick={() => navigate('/prayer')} />
+        <LinkCard icon={HeartHandshake} title="Prayer requests" value="Send one" text="A request sent from here is linked to this service. Only the pastors caring for it can read it." action="New prayer request" onClick={() => navigate(`/care/new?service=${s.id}`)} />
       )}
 
       {(tab === 'media' || tab === 'adherence') && (

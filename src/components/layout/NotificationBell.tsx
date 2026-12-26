@@ -1,20 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuthRole } from '../../context/AuthRoleContext';
 import { Bell, Lock } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { agoLabel, NOTICE_TABS, NoticeTab, noticesFor } from '../../comms/notifications';
 import { readComms, writeComms } from '../../comms/store';
+import { useCare } from '../../care/store';
 
 /** The bell: Needs action, Updates, Mentions. Each item opens its record. */
 export function NotificationBell({ onOpen }: { onOpen?: () => void }) {
   const { user } = useSettings();
-  const navigate = useNavigate();
+  const go = useNavigate();
+  const { roleId } = useAuthRole();
+  // Members stay inside their portal: communication links open its sections.
+  const navigate = (path: string) =>
+    go(
+      roleId !== 'member'
+        ? path
+        : path.includes('/preferences')
+          ? '/mobile/member?tab=preferences'
+          : path.startsWith('/communication/chat')
+            ? '/mobile/member?tab=chat'
+            : path.startsWith('/communication')
+              ? '/mobile/member?tab=news'
+              : path,
+    );
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<NoticeTab>('action');
   const [read, setRead] = useState<string[]>(() => readComms().read[user.id] ?? []);
   useEffect(() => setRead(readComms().read[user.id] ?? []), [user.id]);
-  const notices = useMemo(() => noticesFor(user), [user]);
+  // Care alerts arrive while the page is open, so the bell listens to the care store too.
+  const { store: careStore } = useCare();
+  const notices = useMemo(() => noticesFor(user), [user, careStore]);
   const unread = notices.filter((n) => !read.includes(n.id));
   const shown = notices.filter((n) => n.tab === tab);
 
@@ -107,6 +125,9 @@ export function NotificationBell({ onOpen }: { onOpen?: () => void }) {
               })}
             </ul>
           )}
+          <button type="button" onClick={() => { setOpen(false); navigate('/communication/chat/preferences'); }} className="mt-1 flex min-h-[44px] w-full items-center justify-center rounded-[14px] text-[12.5px] font-bold text-[#2B4373] hover:bg-[#F2F4F8]" data-my-preferences>
+            My preferences
+          </button>
         </div>
       )}
     </div>

@@ -4,15 +4,12 @@ import { getDirectory } from '../../comms/directory';
 import { useSettingValue } from '../../settings/useProcessRules';
 import {
   AlertCircle,
-  HeartHandshake,
-  Lock,
   Plus,
   Send,
 } from 'lucide-react';
-import {
-  PASTORAL_CARE_CASES,
-  PRAYER_SUMMARY,
-} from '../../data/operationsData';
+import { useSettings } from '../../context/SettingsContext';
+import { careCtx, useCare } from '../../care/store';
+import { myCareCounts } from '../../care/counts';
 import { CardHeader, CardSkeleton } from './ZonePrimitives';
 
 interface CareZoneProps {
@@ -23,6 +20,9 @@ interface CareZoneProps {
 
 export function CareZone({ loading, onActionToast, onNavigate }: CareZoneProps) {
   const { store, user } = useComms();
+  const { user: me } = useSettings();
+  const { store: careStore } = useCare();
+  const care = myCareCounts(me, careStore, careCtx());
   const nowIso = new Date().toISOString();
   const notices = sortForFeed(visibleTo(store.announcements, user, getDirectory()).filter((a) => isCurrent(a, nowIso))).slice(0, 3);
   const lowAt = useSettingValue<number>('comm.lowCredit');
@@ -34,116 +34,34 @@ export function CareZone({ loading, onActionToast, onNavigate }: CareZoneProps) 
 
   return (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
-      {/* Prayer requests */}
+      {/* My care: personal counts only. Names and requests stay inside Prayer and care. */}
       {loading ? (
         <CardSkeleton className="h-[320px]" />
       ) : (
-        <section id="card-prayer-requests" className="gf-dash-card flex flex-col justify-between p-6">
+        <section id="card-prayer-requests" className="gf-dash-card flex flex-col justify-between p-6" data-my-care-counts>
           <div>
-            <CardHeader
-              title="Prayer requests"
-              action={
-                <span className="rounded-full bg-[#F1F8E0] px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-[#3F5D0A]">
-                  +{PRAYER_SUMMARY.newThisWeek}
-                </span>
-              }
-            />
-
-            <div className="mb-3 flex flex-wrap gap-1.5">
-              {PRAYER_SUMMARY.categories.map((cat) => (
-                <span
-                  key={cat.label}
-                  className="rounded-full border border-[#C9D2E0] bg-[#F7F8FB] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#2B4373]"
-                >
-                  {cat.label} {cat.count}
-                </span>
+            <CardHeader title="My care" />
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  ['Prayer requests', care.requests],
+                  ['Cases', care.cases],
+                ] as const
+              ).map(([label, n]) => (
+                <div key={label} className="rounded-[14px] bg-[#F4F6FA] p-3.5">
+                  <p className="text-[24px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">{n}</p>
+                  <p className="mt-1 text-[11.5px] font-semibold text-[#5C636B]">{label}</p>
+                </div>
               ))}
             </div>
-
-            <ul className="divide-y divide-[#D6DCE8]">
-              {PRAYER_SUMMARY.latestPublic.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/prayer')}
-                    className="flex min-h-[56px] w-full flex-col justify-center py-2 text-left transition-colors hover:bg-[#F7F8FB]"
-                  >
-                    <div className="flex items-center justify-between text-[12px]">
-                      <span className="font-semibold text-[#1B2A4E]">
-                        {item.requester}
-                      </span>
-                      <span className="text-[10.5px] font-medium text-[#8A919A]">
-                        {item.date}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-[11.5px] text-[#5C636B]">
-                      {item.excerpt}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <p className="mt-4 text-[13px] text-[#5C636B]">{care.due ? `${care.due} need${care.due === 1 ? 's' : ''} a next step today.` : 'No one is waiting on you today.'}</p>
           </div>
-
-          <div className="mt-4 flex items-center justify-between border-t border-[#D6DCE8] pt-3 text-[12px]">
-            <span className="inline-flex items-center gap-1 font-semibold text-[#2B4373]">
-              <Lock className="h-3.5 w-3.5" />
-              {PRAYER_SUMMARY.privateCount} private
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('/prayer')}
-              className="font-semibold text-[#1B2A4E] hover:underline"
-            >
-              Open queue
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* Pastoral care */}
-      {loading ? (
-        <CardSkeleton className="h-[320px]" />
-      ) : (
-        <section className="gf-dash-card flex flex-col justify-between p-6">
-          <div>
-            <CardHeader title="Pastoral care" />
-
-            <div className="mb-4 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#E8ECF5] text-[#1B2A4E]">
-                <HeartHandshake className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-[26px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
-                  {PASTORAL_CARE_CASES.reduce((s, c) => s + c.count, 0)}
-                </p>
-                <p className="mt-1 text-[11.5px] font-semibold text-[#8A919A]">
-                  Open cases
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2">
-              {PASTORAL_CARE_CASES.map((c) => (
-                <button
-                  key={c.label}
-                  type="button"
-                  onClick={() => onNavigate('/prayer')}
-                  className={`flex items-center justify-between rounded-[12px] border border-[#C9D2E0] px-3.5 py-2.5 text-[12px] font-semibold transition-opacity hover:opacity-85 ${c.bg} ${c.text}`}
-                >
-                  <span>{c.label}</span>
-                  <span className="font-bold tabular-nums">{c.count}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
           <button
             type="button"
-            onClick={() => onNavigate('/prayer')}
+            onClick={() => onNavigate('/care')}
             className="mt-4 w-full rounded-full border border-[#C3CCD9] bg-[#F7F8FB] py-2 text-[12.5px] font-semibold text-[#1B2A4E] transition-colors hover:bg-[#E8ECF5]"
           >
-            See all cases
+            Open my care
           </button>
         </section>
       )}

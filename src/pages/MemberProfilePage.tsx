@@ -58,6 +58,8 @@ import {
 } from '../components/people/personVisuals';
 import { useSettingValue } from '../settings/useProcessRules';
 import { formatMemberNo } from '../settings/modules';
+import { FlagForCare } from './care/FlagForCare';
+import { ProfileCare } from './care/ProfileCare';
 
 const TABS: { id: ProfileTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -335,6 +337,8 @@ export function MemberProfilePage() {
                 </>
               )}
 
+              {!isDeceased && <FlagForCare personId={person.id} personName={person.fullName} />}
+
               {perms.canEdit && (
                 <button
                   type="button"
@@ -508,7 +512,8 @@ export function MemberProfilePage() {
         </div>
 
         {/* Sticky Key Facts Side Card */}
-        <aside className="order-1 lg:order-2 lg:col-span-4">
+        <aside className="order-1 space-y-6 lg:order-2 lg:col-span-4">
+          <ProfileCare personId={person.id} personName={person.fullName} />
           <div className="gf-card space-y-4 p-6 lg:sticky lg:top-6">
             <h3 className="text-[15.5px] font-bold text-[#1B2A4E]">Key facts</h3>
 

@@ -3,3 +3,13 @@ import App from './App.tsx';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(<App />);
+
+// Installable app: the service worker keeps the app shell for offline use and shows push notifications.
+// Only in the built app, so development always loads fresh files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // The app works without it; push then falls back to in app and SMS.
+    });
+  });
+}
