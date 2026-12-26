@@ -69,6 +69,33 @@ export function askPastor(user: DemoUser, how: 'Call' | 'Visit', r: PrayerReques
   return { ...res, store: { ...res.store, alerts: [...res.store.alerts, ...alert(rpOf(branchId)?.id, `/care/my-care/request/${res.value.ref}`, now, res.store.alerts.length)] } };
 }
 
+/** P3: a call or visit, for me or someone else, with a preferred time. */
+export function askVisit(user: DemoUser, input: { how: 'Call' | 'Visit'; other?: string; when?: string }, store: CareStore, now: string, branchId: BranchId, personName: string): Result<PrayerRequest> {
+  if (!user.personId) return { ok: false, why: 'Sign in as a member to ask.' };
+  const other = input.other?.trim();
+  if (input.other !== undefined && !other) return { ok: false, why: 'Who is it for?' };
+  const verb = input.how === 'Call' ? 'call' : 'visit';
+  const text = `${other ? `Please ${verb} ${other}.` : `Please ${verb} me.`}${input.when ? ` Best time: ${input.when}.` : ''}`.slice(0, MAX_TEXT);
+  const res = createRequest(user, { personId: user.personId, personName, anonymous: false, category: 'Other', text, privacy: 'pastors', wantsContact: true, contactBy: input.how, source: 'Member portal', branchId }, store, now);
+  if (!res.ok) return res;
+  return { ...res, store: { ...res.store, alerts: [...res.store.alerts, ...alert(rpOf(branchId)?.id, `/care/my-care/request/${res.value.ref}`, now, res.store.alerts.length)] } };
+}
+
+/**
+ * P4: ask for support. It reaches the pastors only; a pastor raises the welfare request with the person's agreement.
+ * SERVER: route to the approved welfare team and store the document in private storage, never in the browser.
+ */
+export function askSupport(user: DemoUser, input: { need: string; reason: string; document?: string }, store: CareStore, now: string, branchId: BranchId, personName: string): Result<PrayerRequest> {
+  if (!user.personId) return { ok: false, why: 'Sign in as a member to ask.' };
+  if (!input.need) return { ok: false, why: 'Choose what you need.' };
+  if (input.reason.trim().length < 3) return { ok: false, why: 'Say in a few words why.' };
+  const res = createRequest(user, { personId: user.personId, personName, anonymous: false, category: 'Finance', text: `Support: ${input.need}. ${input.reason.trim()}`.slice(0, MAX_TEXT), privacy: 'pastors', wantsContact: true, contactBy: 'Call', source: 'Member portal', branchId }, store, now);
+  if (!res.ok) return res;
+  const value = { ...res.value, support: { need: input.need, document: input.document } };
+  const requests = res.store.requests.map((r) => (r.id === value.id ? value : r));
+  return { ok: true, value, store: { ...res.store, requests, alerts: [...res.store.alerts, ...alert(rpOf(branchId)?.id, `/care/my-care/request/${value.ref}`, now, res.store.alerts.length)] } };
+}
+
 /* ---------------- Asking to see my record ---------------- */
 
 const has = (user: DemoUser, roles: string[]) => user.status === 'Active' && user.assignments.some((a) => isLive(a) && roles.includes(a.roleId));

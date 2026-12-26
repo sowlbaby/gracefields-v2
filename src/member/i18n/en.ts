@@ -105,6 +105,7 @@ export const en = {
   'me.cancel': 'Cancel',
 
   'title.attendance': 'Attendance',
+  'title.journey': 'My journey',
   'title.giving': 'Giving',
   'title.details': 'My details',
   'title.preferences': 'Notifications',

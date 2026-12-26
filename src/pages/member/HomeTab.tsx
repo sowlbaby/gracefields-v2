@@ -141,7 +141,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
       to: `/services/events/${r.eventId}/register`,
       icon: Ticket,
     })),
-    ...(a.journey ? [{ id: 'lesson', label: `Class lesson ${a.journey.nextWhen.toLowerCase().startsWith('tomorrow') ? 'tomorrow' : a.journey.nextWhen}`, detail: a.journey.next, to: '', icon: GraduationCap }] : []),
+    ...(a.journey ? [{ id: 'lesson', label: `Class lesson ${a.journey.nextWhen.toLowerCase().startsWith('tomorrow') ? 'tomorrow' : a.journey.nextWhen}`, detail: a.journey.next, to: '/mobile/member?tab=journey', icon: GraduationCap }] : []),
     ...(missing.length ? [{ id: 'profile', label: 'Finish your profile', detail: missing.slice(0, 2).map((m) => m.label).join(', '), to: '/mobile/member?tab=profile', icon: IdCard }] : []),
   ].slice(0, 3);
 
@@ -260,7 +260,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
         {a.journey && (
           <Section title="My journey">
             <div data-my-journey>
-              <ProgressCard title={a.journey.className} done={a.journey.done} total={a.journey.total} next={`Next: ${a.journey.nextWhen}`} />
+              <ProgressCard title={a.journey.className} done={a.journey.done} total={a.journey.total} next={`Next: ${a.journey.nextWhen}`} onClick={() => navigate('/mobile/member?tab=journey')} />
             </div>
           </Section>
         )}

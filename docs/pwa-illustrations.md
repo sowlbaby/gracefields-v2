@@ -1,13 +1,13 @@
 # Phone app illustrations
 
-The 16 illustrations come from the church's vector set in `public/vector images/` (PNG, 1536×1024). The app does not load those large files. It loads small copies made from them:
+The 16 illustrations come from the church's vector set in `design/vector images/` (PNG, 1536×1024). The app does not load those large files. It loads small copies made from them:
 
 - `public/illustrations/<name>-320.webp` for tiles and rows
 - `public/illustrations/<name>-640.webp` as well, on sharp screens, for hero cards, result screens and news
 
 Both copies are trimmed to the drawing. They load only when they come into view, and the offline worker keeps them once seen. Screens use `<Illustration name="…" />` (`src/components/pwa/Illustration.tsx`).
 
-**To replace one:** put the new PNG in `public/vector images/`, make the two WebP copies again (same name), and change `CACHE` in `public/sw.js` so phones fetch the new files.
+**To replace one:** put the new PNG in `design/vector images/`, make the two WebP copies again (same name), and change `CACHE` in `public/sw.js` so phones fetch the new files.
 
 | # | Name | Source file | What it shows | Where it is used | 320 / 640 |
 |---|------|-------------|---------------|------------------|-----------|

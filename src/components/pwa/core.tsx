@@ -249,9 +249,9 @@ export function TimelineRow({ time, title, detail, soft = 'blue', onClick, right
 }
 
 /** A large selectable card with an icon, in place of small radio buttons. */
-export function ChoiceCard({ icon: Icon, title, detail, checked, onChange, name, value, disabled }: { icon: LucideIcon; title: string; detail?: string; checked: boolean; onChange: () => void; name: string; value: string; disabled?: boolean }) {
+export function ChoiceCard({ icon: Icon, title, detail, checked, onChange, name, value, disabled, ...rest }: { icon: LucideIcon; title: string; detail?: string; checked: boolean; onChange: () => void; name: string; value: string; disabled?: boolean; [k: `data-${string}`]: string | undefined }) {
   return (
-    <label className={`p-press flex min-h-18 cursor-pointer items-center gap-4 rounded-p-card border-2 p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-p-navy has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${checked ? 'border-p-navy bg-p-soft-blue' : 'border-p-line bg-p-card'}`} data-p-choice={value}>
+    <label className={`p-press flex min-h-18 cursor-pointer items-center gap-4 rounded-p-card border-2 p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-p-navy has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${checked ? 'border-p-navy bg-p-soft-blue' : 'border-p-line bg-p-card'}`} data-p-choice={value} {...rest}>
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} disabled={disabled} className="sr-only" />
       <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-p-ctl ${checked ? 'bg-p-navy text-p-on-navy' : 'bg-p-page text-p-navy'}`}>
         <Icon className="h-6 w-6" aria-hidden="true" />

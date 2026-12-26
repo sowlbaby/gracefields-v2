@@ -143,20 +143,20 @@ export function BottomSheet({ open, title, onClose, children }: { open: boolean;
 /* ---------------- Result ---------------- */
 
 /** Full navy or lemon screen, drawing or tick, short message, one next step. */
-export function SuccessScreen({ tone = 'navy', title, detail, art, tick = true, action, actionLabel, onAction, fill = true, className = '', children }: { tone?: 'navy' | 'lemon'; title: string; detail?: string; art?: ArtName; tick?: boolean; action?: ReactNode; actionLabel?: string; onAction?: () => void; fill?: boolean; className?: string; /** Anything below the next step, such as a quiet second choice. */ children?: ReactNode }) {
+export function SuccessScreen({ tone = 'navy', title, detail, art, tick = true, action, actionLabel, onAction, fill = true, still = false, className = '', children }: { tone?: 'navy' | 'lemon'; title: string; detail?: string; art?: ArtName; tick?: boolean; action?: ReactNode; actionLabel?: string; onAction?: () => void; fill?: boolean; /** No movement or vibration: care, giving and safety pages. */ still?: boolean; className?: string; /** Anything below the next step, such as a quiet second choice. */ children?: ReactNode }) {
   const navy = tone === 'navy';
   useEffect(() => {
     // A short vibration once, where the phone supports it.
-    if (tick && fill && typeof navigator !== 'undefined' && 'vibrate' in navigator && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(30);
-  }, [tick, fill]);
+    if (tick && fill && !still && typeof navigator !== 'undefined' && 'vibrate' in navigator && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(30);
+  }, [tick, fill, still]);
   return (
     <section role="status" className={`relative isolate flex flex-col overflow-hidden ${fill ? 'min-h-dvh' : 'min-h-130 rounded-p-hero'} ${navy ? 'bg-p-navy text-p-on-navy' : 'bg-p-lemon text-p-navy'} ${gutter} ${className}`} style={{ paddingTop: 'calc(48px + var(--p-safe-top))', paddingBottom: 'calc(24px + var(--p-safe-bottom))' }} data-p-success={tone}>
-      <FieldPattern tone={tone} crop="full" moving className="-z-10" />
+      <FieldPattern tone={tone} crop="full" moving={!still} className="-z-10" />
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         {tick && (
           <svg viewBox="0 0 96 96" className="h-24 w-24" aria-hidden="true">
             <circle cx="48" cy="48" r="46" fill={navy ? 'var(--color-p-lemon)' : 'var(--color-p-navy)'} />
-            <path d="M28 49 L42 63 L69 34" fill="none" stroke={navy ? 'var(--color-p-navy)' : 'var(--color-p-lemon)'} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="60" className="animate-p-tick" />
+            <path d="M28 49 L42 63 L69 34" fill="none" stroke={navy ? 'var(--color-p-navy)' : 'var(--color-p-lemon)'} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="60" className={still ? '' : 'animate-p-tick'} />
           </svg>
         )}
         {art && !tick && <Illustration name={art} large className="h-[160px] w-auto max-w-full" />}

@@ -18,6 +18,7 @@ import {
   Users,
   Wallet,
   IdCard,
+  GraduationCap,
 } from 'lucide-react';
 import { MyGivingCard } from '../../components/finance/MyGivingCard';
 import { usePeople } from '../../context/PeopleContext';
@@ -28,7 +29,8 @@ import { ChatPage } from '../communication/ChatPage';
 import { CurrentPage } from '../communication/AnnouncementsPages';
 import { PreferencesPage } from '../communication/PreferencesPages';
 import { CompactContext } from '../communication/compact';
-import { MemberPrayer } from '../care/MemberPrayer';
+import { PrayerTab } from '../member/PrayerTab';
+import { JourneyTab } from '../member/JourneyTab';
 import { useChatOn, useMemberAccount } from '../../member/useMemberApp';
 import { showPhone } from '../../member/signin';
 import { InstallApp } from '../../components/member/InstallApp';
@@ -49,10 +51,10 @@ import { SecurityTab } from '../member/SecurityTab';
 import { moneyOpensAt, profileOf, useRecords } from '../../member/records';
 import { card } from '../../components/member/memberUi';
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'giving' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'giving', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
-const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'giving'];
+const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving'];
 
 export function MemberHomePage() {
   // The open section lives in the address, so the bottom bar can open it and Back works.
@@ -169,7 +171,8 @@ export function MemberHomePage() {
               {row('profile', t('title.profile'), UserRound, () => setTab('profile'))}
               {account.kind !== 'visitor' && row('family', t('title.family'), Home, () => setTab('family'), 'bg-p-soft-purple')}
               {account.kind !== 'visitor' && row('groups', t('title.groups'), Users, () => setTab('groups'), 'bg-p-soft-lemon')}
-              {account.kind !== 'visitor' && row('attendance', t('title.attendance'), CalendarCheck, () => setTab('attendance'), 'bg-p-soft-teal')}
+              {account.journey && row('journey', t('title.journey'), GraduationCap, () => setTab('journey'), 'bg-p-soft-teal')}
+              {account.kind !== 'visitor' && row('attendance', t('title.attendance'), CalendarCheck, () => setTab('attendance'), 'bg-p-soft-blue')}
               {showGiving && row('giving', t('title.giving'), Wallet, () => setTab('giving'), 'bg-p-soft-amber')}
             </div>
           </section>
@@ -190,11 +193,11 @@ export function MemberHomePage() {
 
       {tab === 'home' && <HomeTab news={<MemberNews onAll={() => setTab('news')} />} />}
 
-      {(['profile', 'family', 'groups', 'attendance', 'privacy', 'security'] as const).map(
+      {(['profile', 'family', 'groups', 'attendance', 'journey', 'privacy', 'security'] as const).map(
         (k) =>
           tab === k && (
             <div key={k} data-member-section={k}>
-              {k === 'profile' ? <ProfileTab /> : k === 'family' ? <FamilyTab /> : k === 'groups' ? <GroupsTab /> : k === 'attendance' ? <AttendanceTab /> : k === 'privacy' ? <PrivacyTab /> : <SecurityTab />}
+              {k === 'profile' ? <ProfileTab /> : k === 'family' ? <FamilyTab /> : k === 'groups' ? <GroupsTab /> : k === 'attendance' ? <AttendanceTab /> : k === 'journey' ? <JourneyTab /> : k === 'privacy' ? <PrivacyTab /> : <SecurityTab />}
             </div>
           ),
       )}
@@ -208,7 +211,7 @@ export function MemberHomePage() {
       {tab === 'prayer' && allowPrayer && (
         <div data-member-section="prayer">
           <CompactContext.Provider value>
-            <MemberPrayer personName={me.fullName} />
+            <PrayerTab personName={me.fullName} />
           </CompactContext.Provider>
         </div>
       )}

@@ -197,7 +197,7 @@ export function PwaPreviewPage() {
         </div>
 
         {(['navy', 'lemon', 'white'] as const).map((bg) => (
-          <Block key={bg} title={`Drawings on ${bg}`} note={bg === 'navy' ? 'All 16 from the church vector set (public/vector images), shown from public/illustrations.' : undefined}>
+          <Block key={bg} title={`Drawings on ${bg}`} note={bg === 'navy' ? 'All 16 from the church vector set (design/vector images), shown from public/illustrations.' : undefined}>
             <ul className="grid grid-cols-2 gap-3" data-art-set={bg}>
               {ART_NAMES.map((n) => (
                 <li key={n} id={bg === 'navy' ? `art-${n}` : undefined} className={`rounded-p-card p-2 ${bg === 'navy' ? 'bg-p-navy' : bg === 'lemon' ? 'bg-p-lemon' : 'border border-p-line bg-p-card'}`}>

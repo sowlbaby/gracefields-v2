@@ -87,6 +87,8 @@ export interface PrayerRequest {
   consent: ConsentRecord[];
   /** Updates the person added from the member portal. Only the people caring for the request see them. */
   updates?: { at: string; text: string }[];
+  /** P4: a member asking for practical support. Pastors raise the welfare request from it. */
+  support?: { need: string; document?: string };
   createdAt: string;
 }
 
