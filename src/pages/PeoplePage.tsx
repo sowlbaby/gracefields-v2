@@ -50,6 +50,7 @@ import {
   getInitials,
 } from '../components/people/personVisuals';
 import { useSettingValue } from '../settings/useProcessRules';
+import { MemberRequestsPanel } from '../components/people/MemberRequestsPanel';
 import { bandFor, formatMemberNo } from '../settings/modules';
 
 const PAGE_SIZE = 8;
@@ -492,6 +493,7 @@ export function PeoplePage() {
           )
         }
       />
+      <MemberRequestsPanel />
 
       {/* === KPI cards, overlapping the hero band === */}
       {showKpis && (

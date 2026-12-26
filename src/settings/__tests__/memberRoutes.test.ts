@@ -11,7 +11,10 @@ describe('member routes', () => {
 
   it('staff Communication, Groups and Home addresses send members into their own pages', () => {
     assert.equal(memberRedirect('/'), '/mobile/member');
-    assert.equal(memberRedirect('/groups'), '/groups/join');
+    assert.equal(memberRedirect('/groups'), '/mobile/member?tab=groups');
+    assert.equal(memberRedirect('/groups/join'), '/mobile/member?tab=groups');
+    assert.equal(memberRedirect('/services/my-duties'), '/mobile/member?tab=duties');
+    assert.equal(memberRedirect('/services/calendar'), '/mobile/member?tab=services');
     assert.equal(memberRedirect('/communication'), '/mobile/member?tab=chat');
     assert.equal(memberRedirect('/communication/chat/all'), '/mobile/member?tab=chat');
     assert.equal(memberRedirect('/communication/announcements/published'), '/mobile/member?tab=news');

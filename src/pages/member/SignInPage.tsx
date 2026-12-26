@@ -4,6 +4,8 @@ import { t } from '../../member/i18n';
 import { MEMBER_ACCOUNTS, accountOf } from '../../member/accounts';
 import { CheckAnswer, RESEND_SECONDS, addDevice, checkPin, firstTimeCheck, normalisePhone, requestCode, setPin, showPhone, verifyCode } from '../../member/signin';
 import { deviceId, getMember, setMember, startSession } from '../../member/session';
+import { safeNext } from '../../member/services';
+import { recordSignIn } from '../../member/records';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { usePeople } from '../../context/PeopleContext';
 import { AuthScreen, ErrorText, Note, Primary, Secondary, TextButton, card, field, label } from '../../components/member/memberUi';
@@ -21,6 +23,7 @@ export function SignInPage({ start = 'phone' }: { start?: 'phone' | 'new' }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const forgot = params.get('forgot') === '1';
+  const next = safeNext(params.get('next'));
   const { setRoleId } = useAuthRole();
   const { people } = usePeople();
   const [step, setStep] = useState<Step>(start === 'new' ? 'not-found' : 'phone');
@@ -126,8 +129,9 @@ export function SignInPage({ start = 'phone' }: { start?: 'phone' | 'new' }) {
     // Picking the member role resets the preview to Kofi, so the session starts after it.
     setRoleId('member');
     save(addDevice(records(), id, { id: device, name: deviceName() }, now()));
+    recordSignIn(id, deviceName());
     startSession(id, trusted);
-    navigate(getMember().setupDone[id] ? '/mobile/member' : '/welcome/setup', { replace: true });
+    navigate(getMember().setupDone[id] ? next ?? '/mobile/member' : `/welcome/setup${next ? `?next=${encodeURIComponent(next)}` : ''}`, { replace: true });
   };
 
   const askOffice = () => {

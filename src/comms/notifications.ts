@@ -1,3 +1,4 @@
+import { getRecords } from '../member/records';
 import { isLive } from '../settings/access';
 import { DemoUser } from '../settings/types';
 import { NEUTRAL_TEXT } from './types';
@@ -65,11 +66,16 @@ function officeNotices(user: DemoUser): Notice[] {
     ...m.officeQueue.map((q, i) => ({
       id: `nt-office-${i}-${q.at}`,
       tab: 'action' as const,
-      title: q.kind === 'visitor' ? `New visitor from the app: ${q.name}` : 'A member asked to link their record',
-      detail: `${showPhone(q.phone)}${q.duplicateOf ? ` · may be ${q.duplicateOf}` : ''}`,
+      title: q.kind === 'visitor' ? `New visitor from the app: ${q.name}` : q.kind === 'problem' ? `Problem reported in the member app by ${q.name}` : 'A member asked to link their record',
+      detail: q.kind === 'problem' ? (q.note ?? '').slice(0, 90) : `${showPhone(q.phone)}${q.duplicateOf ? ` · may be ${q.duplicateOf}` : ''}`,
       ago: ago(q.at),
       path: q.kind === 'visitor' ? '/visitors' : '/people',
     })),
+    ...(() => {
+      const r = getRecords();
+      const n = r.changes.filter((c) => c.status === 'Sent').length + r.family.filter((f) => f.status === 'Sent').length + r.office.filter((o) => o.status === 'Sent').length;
+      return n ? [{ id: `nt-member-requests-${n}`, tab: 'action' as const, title: `${n} ${n === 1 ? 'request' : 'requests'} from the member app to check`, detail: 'Profile, household and privacy requests', ago: 0, path: '/people' }] : [];
+    })(),
   ];
 }
 

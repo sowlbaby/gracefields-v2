@@ -7,11 +7,8 @@ const OPEN: (string | RegExp)[] = [
   '/mobile/member',
   '/care',
   /^\/care\//,
-  '/services/calendar',
-  '/services/my-duties',
   '/services/events',
   /^\/services\/events\/[^/]+\/register$/,
-  '/groups/join',
 ];
 
 /**
@@ -20,8 +17,10 @@ const OPEN: (string | RegExp)[] = [
  */
 export function memberRedirect(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, '') || '/';
-  if (path === '/' || path === '/services') return path === '/' ? '/mobile/member' : '/services/my-duties';
-  if (path === '/groups') return '/groups/join';
+  if (path === '/') return '/mobile/member';
+  if (path === '/services' || path === '/services/my-duties') return '/mobile/member?tab=duties';
+  if (path === '/services/calendar') return '/mobile/member?tab=services';
+  if (path === '/groups' || path === '/groups/join') return '/mobile/member?tab=groups';
   if (/^\/communication(\/|$)/.test(path)) {
     if (path.includes('preferences')) return '/mobile/member?tab=preferences';
     if (path.startsWith('/communication/announcements')) return '/mobile/member?tab=news';

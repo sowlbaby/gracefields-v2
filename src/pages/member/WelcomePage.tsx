@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { safeNext } from '../../member/services';
 import { CalendarClock, FileLock2, LifeBuoy, Phone } from 'lucide-react';
 import { t } from '../../member/i18n';
 import { useMember } from '../../member/session';
@@ -16,18 +17,20 @@ export function WelcomePage() {
   const { roleId } = useAuthRole();
   const { session } = useMember();
   const [sheet, setSheet] = useState<'privacy' | 'times' | 'help' | null>(null);
-  if (roleId === 'member' && session) return <Navigate to="/mobile/member" replace />;
+  const next = safeNext(useSearchParams()[0].get('next'));
+  const carry = next ? `?next=${encodeURIComponent(next)}` : '';
+  if (roleId === 'member' && session) return <Navigate to={next ?? '/mobile/member'} replace />;
 
   return (
     <AuthScreen testId="welcome">
       <h1 className="text-[28px] font-bold leading-tight text-[#1B2A4E]">Welcome</h1>
       <p className="text-[16px] text-[#5C636B]">{t('welcome.tagline')}</p>
       <div className="space-y-3 pt-2">
-        <Primary onClick={() => navigate('/welcome/sign-in')} data-welcome="phone">
+        <Primary onClick={() => navigate(`/welcome/sign-in${carry}`)} data-welcome="phone">
           <Phone className="h-5 w-5" aria-hidden="true" />
           {t('welcome.continue')}
         </Primary>
-        <Secondary onClick={() => navigate('/welcome/new')} data-welcome="new">{t('welcome.new')}</Secondary>
+        <Secondary onClick={() => navigate(`/welcome/new${carry}`)} data-welcome="new">{t('welcome.new')}</Secondary>
         <Secondary onClick={() => setSheet(sheet === 'help' ? null : 'help')} aria-expanded={sheet === 'help'}>{t('welcome.help')}</Secondary>
       </div>
       {sheet === 'help' && <p className={`${card} p-4 text-[16px] text-[#1B2A4E]`}>{t('welcome.helpText')}</p>}

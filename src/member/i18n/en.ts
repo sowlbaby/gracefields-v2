@@ -104,8 +104,8 @@ export const en = {
   'me.signOutConfirm': 'Sign out',
   'me.cancel': 'Cancel',
 
-  'title.attendance': 'My attendance',
-  'title.giving': 'My giving',
+  'title.attendance': 'Attendance',
+  'title.giving': 'Giving',
   'title.details': 'My details',
   'title.preferences': 'Notifications',
   'title.install': 'Install app',
@@ -115,6 +115,14 @@ export const en = {
   'title.calendar': 'Calendar',
   'title.groups': 'Groups',
   'title.card': 'My card',
+  'title.service': 'Service',
+  'title.help': 'Help',
+  'title.profile': 'Profile',
+  'title.family': 'Family',
+  'title.privacy': 'Privacy',
+  'title.security': 'Security',
+  'me.record': 'My record',
+  'me.app': 'App',
 
   'common.sample': 'Sample data',
 } as const;

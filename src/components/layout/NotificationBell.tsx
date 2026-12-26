@@ -32,7 +32,8 @@ export function NotificationBell({ onOpen }: { onOpen?: () => void }) {
   useEffect(() => setRead(readComms().read[user.id] ?? []), [user.id]);
   // Care alerts arrive while the page is open, so the bell listens to the care store too.
   const { store: careStore } = useCare();
-  const notices = useMemo(() => noticesFor(user), [user, careStore]);
+  const notices = useMemo(() => noticesFor(user).map((n) => (roleId === 'member' && n.tab === 'mention' ? { ...n, tab: 'update' as const } : n)), [user, careStore, roleId]);
+  const tabs = roleId === 'member' ? NOTICE_TABS.filter((x) => x.id !== 'mention') : NOTICE_TABS;
   const unread = notices.filter((n) => !read.includes(n.id));
   const shown = notices.filter((n) => n.tab === tab);
 
@@ -86,7 +87,7 @@ export function NotificationBell({ onOpen }: { onOpen?: () => void }) {
             )}
           </div>
           <div role="tablist" aria-label="Notification types" className="mx-1 mb-2 flex rounded-full bg-[#F2F4F8] p-1">
-            {NOTICE_TABS.map((t) => {
+            {tabs.map((t) => {
               const n = unread.filter((x) => x.tab === t.id).length;
               return (
                 <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`flex h-8 flex-1 items-center justify-center gap-1 rounded-full text-[12px] font-bold ${tab === t.id ? 'bg-white text-[#1B2A4E] shadow-sm' : 'text-[#5C636B]'}`}>

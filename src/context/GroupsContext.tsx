@@ -63,6 +63,8 @@ interface GroupsValue {
   recordMeeting: (groupId: string, meeting: { id?: string; date: string; absentIds: string[]; excusedIds: string[] }, by: string) => string;
   /** Files a join request, or a transfer request when otherGroup names the Homecell they would leave. */
   requestJoin: (groupId: string, req: { name: string; phone: string; note: string; otherGroup?: string }) => string;
+  /** Files a request to leave; the leader decides. */
+  requestLeave: (groupId: string, req: { name: string; phone: string; note: string }) => string;
   /** Creates an active group with its leaders and members; returns the new id. */
   createGroup: (draft: NewGroupDraft, by: string) => string;
 }
@@ -263,6 +265,12 @@ export function GroupsProvider({ children }: { children: ReactNode }) {
     return id;
   }, []);
 
+  const requestLeave = useCallback<GroupsValue['requestLeave']>((groupId, req) => {
+    const id = `${groupId}-r${Date.now()}`;
+    setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, requests: [{ id, kind: 'Leave', name: req.name, initials: initialsOf(req.name), phone: req.phone, note: req.note, requestedAt: today(), status: 'Pending' }, ...g.requests] } : g)));
+    return id;
+  }, []);
+
   const assignRoster = useCallback<GroupsValue['assignRoster']>(
     (groupId, slotId, name) =>
       patch(groupId, (g) => ({
@@ -405,8 +413,9 @@ export function GroupsProvider({ children }: { children: ReactNode }) {
       recordMeeting,
       createGroup,
       requestJoin,
+      requestLeave,
     }),
-    [shown, getGroup, addMembers, removeMember, transferMember, appointLeader, endAppointment, decideRequest, assignRoster, unassignRoster, updateSettings, mergeGroup, recordMeeting, createGroup, requestJoin],
+    [shown, getGroup, addMembers, removeMember, transferMember, appointLeader, endAppointment, decideRequest, assignRoster, unassignRoster, updateSettings, mergeGroup, recordMeeting, createGroup, requestJoin, requestLeave],
   );
 
   return <GroupsContext.Provider value={value}>{children}</GroupsContext.Provider>;

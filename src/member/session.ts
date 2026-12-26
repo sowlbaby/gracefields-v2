@@ -18,7 +18,7 @@ interface State {
   /** Shown once after the first sign in. */
   setupDone: Record<string, true>;
   /** The church office queue for "I am a member" and visitor forms. Names only. */
-  officeQueue: { kind: 'link' | 'visitor'; name: string; phone: string; at: string; duplicateOf?: string }[];
+  officeQueue: { kind: 'link' | 'visitor' | 'problem'; name: string; phone: string; at: string; duplicateOf?: string; note?: string }[];
 }
 
 const read = (): Pick<State, 'session' | 'signedOut'> => {

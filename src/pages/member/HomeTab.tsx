@@ -7,7 +7,9 @@ import { useSettings } from '../../context/SettingsContext';
 import { useCare } from '../../care/store';
 import { celebrationPauses } from '../../care/cases';
 import { INITIAL_EVENTS, SVC_TODAY, addDays, fmtDay, fmtTime } from '../../data/servicesData';
-import { INITIAL_GROUPS } from '../../data/groupsData';
+import { useGroups } from '../../context/GroupsContext';
+import { myGroupsOf } from './GroupsTab';
+import { finishList, profileOf, useRecords } from '../../member/records';
 import { balanceOf } from '../../data/eventRegData';
 import { nextService } from '../../member/checkin';
 import { useMemberCheckIn } from '../../member/useCheckIn';
@@ -22,7 +24,7 @@ const time12 = (hhmm: string) => {
 };
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** The next date a weekly group meets, from the sample's today. */
-function nextMeeting(day: string): string {
+export function nextMeeting(day: string): string {
   const today = new Date(`${SVC_TODAY}T12:00:00Z`).getUTCDay();
   const target = DAYS.indexOf(day);
   const gap = target < 0 ? 0 : (target - today + 7) % 7;
@@ -63,6 +65,9 @@ function Section({ title, children, action }: { title: string; children: ReactNo
 export function HomeTab({ news }: { news: ReactNode }) {
   const navigate = useNavigate();
   const a = useMemberAccount();
+  const { groups: liveGroups } = useGroups();
+  useRecords();
+  const missing = a.kind === 'visitor' ? [] : finishList(profileOf(a.userId));
   const { user } = useSettings();
   const { instances } = useServices();
   const { regs } = useEventRegs();
@@ -104,7 +109,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
         <p className="text-[15px] font-bold text-[#5C636B]">You are serving</p>
         <p className="text-[20px] font-bold text-[#1B2A4E]">{servingToday.d.role}</p>
         <p className="text-[16px] text-[#363F48]">{servingToday.s.name} · {fmtTime(servingToday.s.start)}</p>
-        <Primary className="mt-3" onClick={() => navigate('/services/my-duties')}>Confirm</Primary>
+        <Primary className="mt-3" onClick={() => navigate('/mobile/member?tab=duties')}>Confirm</Primary>
       </div>
     );
   } else if (doneOnes.length) {
@@ -130,7 +135,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
 
   /* H2: up to three things that need doing. */
   const forYou: { id: string; label: string; detail: string; to: string; icon: typeof Ticket }[] = [
-    ...pending.slice(0, 1).map(({ s, d }) => ({ id: 'duty', label: `Confirm your duty: ${d.role}`, detail: `${s.name} · ${fmtDay(s.date)}`, to: '/services/my-duties', icon: UserCheck })),
+    ...pending.slice(0, 1).map(({ s, d }) => ({ id: 'duty', label: `Confirm your duty: ${d.role}`, detail: `${s.name} · ${fmtDay(s.date)}`, to: '/mobile/member?tab=duties', icon: UserCheck })),
     ...owing.slice(0, 1).map((r) => ({
       id: 'balance',
       label: 'Pay your event balance',
@@ -140,19 +145,19 @@ export function HomeTab({ news }: { news: ReactNode }) {
       icon: Ticket,
     })),
     ...(a.journey ? [{ id: 'lesson', label: `Class lesson ${a.journey.nextWhen.toLowerCase().startsWith('tomorrow') ? 'tomorrow' : a.journey.nextWhen}`, detail: a.journey.next, to: '', icon: GraduationCap }] : []),
-    ...(a.userId !== 'u-agyemang' ? [{ id: 'profile', label: 'Finish your profile', detail: 'Add your email and emergency contact', to: '/mobile/member?tab=details', icon: IdCard }] : []),
+    ...(missing.length ? [{ id: 'profile', label: 'Finish your profile', detail: missing.slice(0, 2).map((m) => m.label).join(', '), to: '/mobile/member?tab=profile', icon: IdCard }] : []),
   ].slice(0, 3);
 
   /* H3: six shortcuts at most. */
   const shortcuts = [
     ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', icon: HeartHandshake, to: '/mobile/member?tab=prayer' }] : []),
-    { id: 'groups', label: 'Groups', icon: Users, to: '/groups/join' },
+    { id: 'groups', label: 'Groups', icon: Users, to: '/mobile/member?tab=groups' },
     { id: 'events', label: 'Events', icon: Ticket, to: '/services/events' },
     { id: 'attendance', label: 'My attendance', icon: CalendarCheck, to: '/mobile/member?tab=attendance' },
     { id: 'card', label: 'My card', icon: IdCard, to: '/mobile/member?tab=card' },
   ].slice(0, 6);
 
-  const groups = (a.groupIds ?? []).map((id) => INITIAL_GROUPS.find((g) => g.id === id)).filter((g): g is NonNullable<typeof g> => !!g);
+  const groups = myGroupsOf(liveGroups, a);
   // H7: one simple greeting on a birthday, unless a pastor has paused celebrations (never says why).
   const birthday = a.dob.slice(5) === SVC_TODAY.slice(5) && !celebrationPauses(care, SVC_TODAY).has(a.fullName.toLowerCase());
 

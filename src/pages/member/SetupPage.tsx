@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { safeNext } from '../../member/services';
+import { addConsent } from '../../member/records';
+
+const CONSENT_WORDS = { photos: 'photos in church media', directory: 'the member directory', sms: 'SMS', whatsapp: 'WhatsApp', email: 'email' };
 import { t } from '../../member/i18n';
 import { accountOf } from '../../member/accounts';
 import { showPhone } from '../../member/signin';
@@ -18,6 +22,7 @@ export function SetupPage() {
   const navigate = useNavigate();
   const { session } = useMember();
   const [step, setStep] = useState<Step>(0);
+  const returnTo = safeNext(useSearchParams()[0].get('next'));
   const [consent, setConsent] = useState({ photos: false, directory: false, sms: false, whatsapp: false, email: false });
   const [detailsNote, setDetailsNote] = useState('');
   const a = accountOf(session?.userId);
@@ -25,7 +30,12 @@ export function SetupPage() {
 
   const done = () => {
     setMember({ setupDone: { ...getMember().setupDone, [a.userId]: true } });
-    navigate('/mobile/member', { replace: true });
+    if (step > 0) {
+      addConsent(a.userId, 'Agreed to the privacy notice');
+      const yes = (Object.keys(consent) as (keyof typeof consent)[]).filter((k) => consent[k]);
+      if (yes.length) addConsent(a.userId, `Said yes to: ${yes.map((k) => CONSENT_WORDS[k]).join(', ')}`);
+    }
+    navigate(returnTo ?? '/mobile/member', { replace: true });
   };
   const next = () => (step === 3 ? done() : setStep((step + 1) as Step));
   const box = (k: keyof typeof consent, text: string) => (
