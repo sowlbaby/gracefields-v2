@@ -279,17 +279,20 @@ export function ServicePreview({ service, onClose, onReview, onAssign }: { servi
   return (
     <FinanceDrawer open onClose={onClose} title={service.name} subtitle={`${fmtLong(service.date)} · ${service.branch}`} footer={
       <>
-        {service.attendanceId && (
+        {service.attendanceId && roleId !== 'member' && (
           <button type="button" onClick={() => navigate(`/attendance/services/${service.attendanceId}`)} className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#DDE0E6] bg-white px-4 text-[13px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]">
             <ExternalLink className="h-4 w-4" />
             Live attendance
           </button>
         )}
         {onReview && canAct({ kind: 'service', id: service.id }, roleId) && <button type="button" onClick={() => onReview(service)} className="h-11 rounded-full border border-[#DDE0E6] bg-white px-4 text-[13px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]">Review</button>}
-        <button type="button" onClick={() => navigate(`/services/s/${service.id}`)} className={`${primaryButton} inline-flex items-center gap-1.5`}>
-          Open
-          <ArrowRight className="h-4 w-4" />
-        </button>
+        {/* Service pages hold staff notes and approvals: members see this preview only. */}
+        {roleId !== 'member' && (
+          <button type="button" onClick={() => navigate(`/services/s/${service.id}`)} className={`${primaryButton} inline-flex items-center gap-1.5`}>
+            Open
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        )}
       </>
     }>
       <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { MemberGate } from './MemberGate';
+import { useAuthRole } from '../../context/AuthRoleContext';
 import { endSession, sessionExpiry, sessionInfo, touchSession } from '../../settings/session';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { MobileBottomNav } from '../dashboard/MobileBottomNav';
@@ -99,16 +101,18 @@ export function AppShell() {
     }
   }, [collapsed]);
 
+  const { roleId } = useAuthRole();
   const pad = collapsed ? 'lg:pl-[116px]' : 'lg:pl-[268px]';
 
   // Settings fills the screen and scrolls inside its own area (it renders its own top bar, which scrolls away).
-  if (pathname.startsWith('/settings') || pathname.startsWith('/analytics') || pathname.startsWith('/communication') || pathname.startsWith('/care')) {
+  // Members never get these full screen layouts: their pages there show Page not found inside the normal shell.
+  if (roleId !== 'member' && (pathname.startsWith('/settings') || pathname.startsWith('/analytics') || pathname.startsWith('/communication') || pathname.startsWith('/care'))) {
     return (
       <div className="h-[100dvh] overflow-hidden bg-[#F4F6FA] text-[#363F48]">
         <SessionGuard />
         <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((prev) => !prev)} />
         <div className={`flex h-full min-h-0 flex-col transition-[padding] duration-200 ease-out ${pad}`}>
-          <Outlet />
+          <MemberGate><Outlet /></MemberGate>
         </div>
         <MobileBottomNav />
       </div>
@@ -129,7 +133,7 @@ export function AppShell() {
         <TopBar />
         <main className="flex-1 px-5 pb-28 sm:px-8 lg:pb-12">
           <div ref={contentRef} key={pathname} className="gf-page-enter mx-auto w-full max-w-[1400px]">
-            <Outlet />
+            <MemberGate><Outlet /></MemberGate>
           </div>
         </main>
       </div>
