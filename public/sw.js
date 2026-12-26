@@ -1,6 +1,6 @@
 /* Gracefields service worker: works offline for the app shell and shows push notifications.
    Lock screens never show private content: private items only ever say the neutral line. */
-const CACHE = 'gfc-shell-v2';
+const CACHE = 'gfc-shell-v3';
 const SHELL = ['/', '/offline.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 const NEUTRAL = 'You have a new item in Gracefields CMS.';
 const PRIVATE = ['prayer', 'pastoral', 'welfare', 'safeguarding', 'giving'];
@@ -27,8 +27,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); return res; }).catch(() => caches.match('/').then((hit) => hit || caches.match('/offline.html'))));
     return;
   }
-  // Built files have unique names, so a saved copy is always right.
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  // Built files have unique names, so a saved copy is always right. Illustrations are kept once seen so Home
+  // still shows them offline; when they are replaced, change CACHE above so phones fetch the new ones.
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/illustrations/')) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; })));
   }
 });

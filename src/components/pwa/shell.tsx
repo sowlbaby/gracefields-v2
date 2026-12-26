@@ -159,7 +159,7 @@ export function SuccessScreen({ tone = 'navy', title, detail, art, tick = true, 
             <path d="M28 49 L42 63 L69 34" fill="none" stroke={navy ? 'var(--color-p-navy)' : 'var(--color-p-lemon)'} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="60" className="animate-p-tick" />
           </svg>
         )}
-        {art && !tick && <Illustration name={art} className="h-[160px] w-auto max-w-full" />}
+        {art && !tick && <Illustration name={art} large className="h-[160px] w-auto max-w-full" />}
         <h1 className={`mt-6 max-w-xs text-p-hero font-bold ${navy ? 'text-p-on-navy' : 'text-p-navy'}`}>{title}</h1>
         {detail && <p className={`mt-2 max-w-xs text-p-body ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{detail}</p>}
       </div>

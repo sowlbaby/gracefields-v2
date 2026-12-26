@@ -219,7 +219,7 @@ function MemberNews({ onAll }: { onAll: () => void }) {
     <PwaSection title="Church news" action={<PwaButton tone="ghost" block={false} className="min-h-12 px-2" onClick={onAll} data-member-news-all>See all</PwaButton>}>
       <article className="overflow-hidden rounded-p-card border border-p-line bg-p-card" data-member-news>
         <div className="flex h-28 items-center justify-center bg-p-soft-blue">
-          <Illustration name="church" className="h-[104px] w-auto max-w-full" />
+          <Illustration name="church" large className="h-[96px] w-auto max-w-full" />
         </div>
         <div className="space-y-2 p-4">
           {(a.pinned || a.important) && <StatusPill tone={a.urgent ? 'stop' : a.important ? 'wait' : 'info'}>{a.urgent ? 'Urgent' : a.important ? 'Important' : 'Pinned'}</StatusPill>}

@@ -139,10 +139,11 @@ export function HeroCard({ tone = 'navy', title, detail, action, art, eyebrow }:
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {eyebrow && <p className={`text-p-label font-bold ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{eyebrow}</p>}
         <h2 className={`line-clamp-2 pr-[14%] text-p-hero font-bold ${navy ? 'text-p-on-navy' : 'text-p-navy'}`}>{title}</h2>
-        {detail && <p className={`mt-1 line-clamp-2 pr-[44%] text-p-body ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{detail}</p>}
-        {action && <div className="mt-auto pr-[34%] pt-4 [&_button]:whitespace-nowrap">{action}</div>}
+        {detail && <p className={`mt-1 line-clamp-2 pr-[37%] text-p-body ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{detail}</p>}
+        {action && <div className="mt-auto pr-[36%] pt-4 [&_button]:whitespace-nowrap">{action}</div>}
       </div>
-      {art && <Illustration name={art} className="absolute -bottom-3 -right-6 z-0 h-auto w-[46%] max-w-[208px]" />}
+      {/* Kept below a two line title: the picture sits in the lower right, beside the detail and button. */}
+      {art && <Illustration name={art} large className="absolute bottom-0 right-3 z-0 h-[124px] w-auto max-w-[35%] object-right-bottom" />}
     </section>
   );
 }
@@ -152,7 +153,7 @@ export function FeatureTile({ label, art, soft, count, onClick, disabled, ...dat
   return (
     <button type="button" onClick={onClick} disabled={disabled} {...data} className={`p-press group flex w-full flex-col overflow-hidden rounded-p-card border border-p-line bg-p-card text-left disabled:opacity-50 ${focusLight}`} data-p-tile={label}>
       <span className={`relative flex h-22 w-full items-center justify-center ${SOFT_BG[soft]}`}>
-        <Illustration name={art} className="h-[80px] w-auto max-w-full" />
+        <Illustration name={art} className="h-[76px] w-auto max-w-[88%]" />
         {count !== undefined && <span className="absolute right-2.5 top-2.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-p-navy px-1.5 text-p-label font-bold text-p-on-navy">{count}</span>}
       </span>
       <span className="flex min-h-12 w-full items-center px-3.5 py-2 text-p-lead font-semibold text-p-navy">
@@ -269,7 +270,7 @@ export function ChoiceCard({ icon: Icon, title, detail, checked, onChange, name,
 export function EmptyState({ art, title, detail, action }: { art?: ArtName; title: string; detail?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center rounded-p-card bg-p-card px-5 py-7 text-center" data-p-empty>
-      {art && <Illustration name={art} className="h-[112px] w-auto max-w-full" />}
+      {art && <Illustration name={art} large className="h-[112px] w-auto max-w-full" />}
       <p className="mt-3 text-p-lead font-semibold text-p-navy">{title}</p>
       {detail && <p className="mt-1 max-w-xs text-p-body text-p-quiet">{detail}</p>}
       {action && <div className="mt-4 w-full max-w-xs">{action}</div>}

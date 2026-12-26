@@ -65,9 +65,9 @@ const Tag = ({ children }: { children: ReactNode }) => <p className="text-p-labe
 /** Every drawing made so far, with what it shows and where it goes. Tapping one jumps to it on navy. */
 function ArtList() {
   return (
-    <div>
+    <div className="[overflow-wrap:anywhere]">
       <h2 className="text-p-lead font-bold text-p-navy">All drawings ({ART_NAMES.length})</h2>
-      <p className="mb-3 text-p-label font-medium text-p-quiet">Code drawn for now. To be redone in Recraft at the end, same names.</p>
+      <p className="mb-3 text-p-label font-medium text-p-quiet">From the church vector set. Files: public/illustrations/&lt;name&gt;-320.webp and -640.webp.</p>
       <ol className="space-y-2">
         {ART_NAMES.map((n, i) => (
           <li key={n}>
@@ -197,11 +197,11 @@ export function PwaPreviewPage() {
         </div>
 
         {(['navy', 'lemon', 'white'] as const).map((bg) => (
-          <Block key={bg} title={`Drawings on ${bg}`} note={bg === 'navy' ? 'All 16, one style: flat, solid, rounded, no outlines.' : undefined}>
+          <Block key={bg} title={`Drawings on ${bg}`} note={bg === 'navy' ? 'All 16 from the church vector set (public/vector images), shown from public/illustrations.' : undefined}>
             <ul className="grid grid-cols-2 gap-3" data-art-set={bg}>
               {ART_NAMES.map((n) => (
                 <li key={n} id={bg === 'navy' ? `art-${n}` : undefined} className={`rounded-p-card p-2 ${bg === 'navy' ? 'bg-p-navy' : bg === 'lemon' ? 'bg-p-lemon' : 'border border-p-line bg-p-card'}`}>
-                  <Illustration name={n} label={n} className="h-auto w-full" />
+                  <Illustration name={n} label={n} large className="h-36 w-full" />
                   <p className={`px-1 text-p-label font-medium ${bg === 'navy' ? 'text-p-on-navy-quiet' : bg === 'lemon' ? 'text-p-navy' : 'text-p-quiet'}`}>{n}</p>
                 </li>
               ))}
