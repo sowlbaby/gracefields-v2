@@ -14,6 +14,7 @@ import { LogoBadge } from '../components/settings/SystemPanels';
 import { needsTwoFactor } from '../settings/issues';
 import { clearFailures, failedAttempts, PREVIEW_MIN_PASSWORD, recordFailure, startSession } from '../settings/session';
 import { useChurch, useSettingValue } from '../settings/useProcessRules';
+import { markWorkVerified } from '../work/roles';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -59,8 +60,10 @@ export function LoginPage() {
   const signIn = () => {
     startSession();
     if (workView) {
+      // The phone work view, in the member app's design. "Full system" there opens the desktop pages.
       setRoleId(workView);
-      return navigate(ROLE_MAP[workView].defaultPath);
+      markWorkVerified();
+      return navigate('/work');
     }
     navigate(role.defaultPath);
   };

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { DesktopOnly } from '../../work/DesktopOnly';
 import { MemberGate } from './MemberGate';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { endSession, sessionExpiry, sessionInfo, touchSession } from '../../settings/session';
@@ -112,7 +113,7 @@ export function AppShell() {
         <SessionGuard />
         <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((prev) => !prev)} />
         <div className={`flex h-full min-h-0 flex-col transition-[padding] duration-200 ease-out ${pad}`}>
-          <MemberGate><Outlet /></MemberGate>
+          <MemberGate><DesktopOnly><Outlet /></DesktopOnly></MemberGate>
         </div>
         <MobileBottomNav />
       </div>
@@ -133,7 +134,7 @@ export function AppShell() {
         <TopBar />
         <main className="flex-1 px-5 pb-28 sm:px-8 lg:pb-12">
           <div ref={contentRef} key={pathname} className="gf-page-enter mx-auto w-full max-w-[1400px]">
-            <MemberGate><Outlet /></MemberGate>
+            <MemberGate><DesktopOnly><Outlet /></DesktopOnly></MemberGate>
           </div>
         </main>
       </div>

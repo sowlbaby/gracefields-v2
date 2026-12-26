@@ -38,6 +38,8 @@ interface EventRegValue {
   cancel: (regId: string, reason: string, refund: boolean, by: string) => string;
   promote: (regId: string, by: string) => string;
   addNote: (regId: string, text: string, by: string) => void;
+  /** Event desk: marks the person in. */
+  checkIn: (regId: string, by: string) => void;
   sendSms: (eventId: string, regIds: string[], audience: string, text: string, by: string) => number;
 }
 
@@ -233,12 +235,16 @@ export function EventRegProvider({ children }: { children: ReactNode }) {
     patch([regId], (v) => ({ ...v, notes: [...v.notes, { at: now(), by, text: body }] }));
   }, []);
 
+  const checkIn = useCallback<EventRegValue['checkIn']>((regId, by) => {
+    patch([regId], (v) => ({ ...v, checkedIn: now(), history: [...v.history, { at: now(), by, action: 'Checked in at the desk' }] }));
+  }, []);
+
   const sendSms = useCallback<EventRegValue['sendSms']>((eventId, regIds, audience, body, by) => {
     logSms(eventId, audience, regIds.length, body, by);
     return regIds.length;
   }, []);
 
-  const value = useMemo(() => ({ regs, sms, register, recordPayment, waive, decide, assign, cancel, promote, addNote, sendSms }), [regs, sms, register, recordPayment, waive, decide, assign, cancel, promote, addNote, sendSms]);
+  const value = useMemo(() => ({ regs, sms, register, recordPayment, waive, decide, assign, cancel, promote, addNote, checkIn, sendSms }), [regs, sms, register, recordPayment, waive, decide, assign, cancel, promote, addNote, checkIn, sendSms]);
   return <EventRegContext.Provider value={value}>{children}</EventRegContext.Provider>;
 }
 

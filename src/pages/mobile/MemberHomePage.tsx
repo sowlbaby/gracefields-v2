@@ -58,6 +58,7 @@ import { PrivacyTab } from '../member/PrivacyTab';
 import { SecurityTab } from '../member/SecurityTab';
 import { moneyOpensAt, profileOf, useRecords } from '../../member/records';
 import { card } from '../../components/member/memberUi';
+import { workPreviewRole, workVerified } from '../../work/roles';
 
 type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
 const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
@@ -201,7 +202,7 @@ export function MemberHomePage() {
               {row('security', t('title.security'), ShieldCheck, () => setTab('security'))}
               {row('install', t('me.install'), Download, () => setTab('install'))}
               {row('help', t('title.help'), CircleHelp, () => setTab('help'))}
-              {account.workRoleUserId && row('work', t('me.workView'), Briefcase, () => navigate('/login?work=leader'))}
+              {account.workRoleUserId && row('work', t('me.workView'), Briefcase, () => navigate(workVerified() ? '/work' : `/login?work=${workPreviewRole(account.workRoleUserId!)}`))}
               {row('signout', t('me.signOut'), LogOut, () => setSigningOut(true), 'bg-p-page')}
             </div>
           </section>

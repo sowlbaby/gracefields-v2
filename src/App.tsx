@@ -115,6 +115,7 @@ import { VisitorsPage } from './pages/VisitorsPage';
 import { AkwaabaCapturePage } from './pages/mobile/AkwaabaCapturePage';
 import { HomecellRollCallPage } from './pages/mobile/HomecellRollCallPage';
 import { MemberHomePage } from './pages/mobile/MemberHomePage';
+import { WorkPage } from './work/WorkPage';
 import { OutreachTaskPage } from './pages/mobile/OutreachTaskPage';
 
 export default function App() {
@@ -138,6 +139,7 @@ export default function App() {
                     <Route path="/help-now" element={<HelpNowPage />} />
                     <Route path="/pwa-preview" element={<PwaPreviewPage />} />
                     <Route path="/welcome" element={<WelcomePage />} />
+                    <Route path="/work" element={<WorkPage />} />
                     <Route path="/welcome/sign-in" element={<SignInPage />} />
                     <Route path="/welcome/new" element={<SignInPage start="new" />} />
                     <Route path="/welcome/setup" element={<SetupPage />} />
