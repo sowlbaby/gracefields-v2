@@ -26,11 +26,11 @@ function CheckInSync() {
 }
 
 /** Portal sections opened from Me, and from Home. Back returns to their parent tab. */
-export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
-const UNDER_HOME = ['prayer', 'news', 'card'];
+export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+const UNDER_HOME = ['prayer', 'news', 'card', 'give'];
 const TITLES: Record<string, MemberKey> = {
   profile: 'title.profile', family: 'title.family', groups: 'title.groups', privacy: 'title.privacy', security: 'title.security',
-  attendance: 'title.attendance', journey: 'title.journey', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help',
+  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help',
 };
 
 function pathTitle(pathname: string): MemberKey | null {

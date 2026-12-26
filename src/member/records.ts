@@ -62,7 +62,8 @@ export interface FamilyRequest {
 export interface OfficeRequest {
   id: string;
   userId: string;
-  kind: 'data-copy' | 'close-account' | 'correction';
+  /** 'giving' is "Ask about a record" from Giving: it goes to the Treasurer, never the Church Secretary. */
+  kind: 'data-copy' | 'close-account' | 'correction' | 'giving';
   note: string;
   status: ReqStatus;
   at: string;
@@ -221,8 +222,8 @@ export function decideFamily(reqId: string, approve: boolean, reason?: string) {
 /* Privacy and corrections */
 
 export function askOffice(userId: string, kind: OfficeRequest['kind'], note: string): string | null {
-  if (kind === 'correction' && note.trim().length < 3) return 'Tell us what looks wrong.';
-  if (kind !== 'correction' && state.office.some((o) => o.userId === userId && o.kind === kind && o.status === 'Sent')) return 'You already asked. The church office will reply.';
+  if ((kind === 'correction' || kind === 'giving') && note.trim().length < 3) return 'Tell us what looks wrong.';
+  if (kind !== 'correction' && kind !== 'giving' && state.office.some((o) => o.userId === userId && o.kind === kind && o.status === 'Sent')) return 'You already asked. The church office will reply.';
   set({ office: [{ id: id('off'), userId, kind, note: note.trim().slice(0, 300), status: 'Sent', at: now() }, ...state.office] });
   return null;
 }

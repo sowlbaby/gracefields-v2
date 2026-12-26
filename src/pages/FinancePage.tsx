@@ -89,6 +89,7 @@ import { useFinanceLists } from '../settings/useProcessRules';
 import { ExpenseApprovals } from '../components/finance/ExpenseApprovals';
 import { useSettings } from '../context/SettingsContext';
 import { expenseSteps } from '../settings/approvals';
+import { GivingQuestionsPanel } from '../components/finance/GivingQuestionsPanel';
 
 const CATEGORY_COLORS = ['#1B2A4E', '#2B4373', '#5B84D6', '#A6CE39', '#F0A23B', '#7A6FD6', '#9AA6B8'];
 const MONTH = DEMO_TODAY.slice(0, 7);
@@ -165,6 +166,7 @@ export function FinancePage() {
           You are offline. Entries will sync when you reconnect.
         </div>
       )}
+      <GivingQuestionsPanel />
       <FinanceHeroCard
         title="Finance"
         chip={isChurch ? 'December 2026' : weekLabel(CURRENT_WEEK)}

@@ -6,7 +6,7 @@ import { OfficeRequest, askOffice, useRecords } from '../../member/records';
 import { ErrorText, Note, Primary, Secondary, card } from '../../components/member/memberUi';
 
 const WHEN = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const KIND: Record<OfficeRequest['kind'], string> = { 'data-copy': 'Copy of my data', 'close-account': 'Close my account', correction: 'Attendance correction' };
+const KIND: Record<OfficeRequest['kind'], string> = { 'data-copy': 'Copy of my data', 'close-account': 'Close my account', correction: 'Attendance correction', giving: 'Question about giving' };
 
 /** Part 9. Consent history, change choices, ask for a copy, a correction, or to close the account. */
 export function PrivacyTab() {
@@ -14,7 +14,8 @@ export function PrivacyTab() {
   const a = useMemberAccount();
   const rec = useRecords();
   const consents = rec.consents[a.userId] ?? [];
-  const mine = rec.office.filter((o) => o.userId === a.userId);
+  // Giving questions stay behind the PIN, in Giving.
+  const mine = rec.office.filter((o) => o.userId === a.userId && o.kind !== 'giving');
   const [closing, setClosing] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');

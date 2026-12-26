@@ -20,7 +20,8 @@ export function MemberRequestsPanel() {
 
   const changes = rec.changes.filter((c) => c.status === 'Sent');
   const family = rec.family.filter((f) => f.status === 'Sent');
-  const office = rec.office.filter((o) => o.status === 'Sent');
+  // Giving questions go to the Treasurer (GivingQuestionsPanel), never here.
+  const office = rec.office.filter((o) => o.status === 'Sent' && o.kind !== 'giving');
   if (!changes.length && !family.length && !office.length) return null;
 
   const approve = (id: string) => {

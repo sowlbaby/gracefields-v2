@@ -19,8 +19,8 @@ import {
   Wallet,
   IdCard,
   GraduationCap,
+  FileText,
 } from 'lucide-react';
-import { MyGivingCard } from '../../components/finance/MyGivingCard';
 import { usePeople } from '../../context/PeopleContext';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { useSettings } from '../../context/SettingsContext';
@@ -31,6 +31,10 @@ import { PreferencesPage } from '../communication/PreferencesPages';
 import { CompactContext } from '../communication/compact';
 import { PrayerTab } from '../member/PrayerTab';
 import { JourneyTab } from '../member/JourneyTab';
+import { GivingTab } from '../member/GivingTab';
+import { DocumentsTab } from '../member/DocumentsTab';
+import { WaysToGiveTab } from '../member/WaysToGiveTab';
+import { PinGate } from '../../components/member/PinGate';
 import { useChatOn, useMemberAccount } from '../../member/useMemberApp';
 import { showPhone } from '../../member/signin';
 import { InstallApp } from '../../components/member/InstallApp';
@@ -51,10 +55,10 @@ import { SecurityTab } from '../member/SecurityTab';
 import { moneyOpensAt, profileOf, useRecords } from '../../member/records';
 import { card } from '../../components/member/memberUi';
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
-const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving'];
+const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents'];
 
 export function MemberHomePage() {
   // The open section lives in the address, so the bottom bar can open it and Back works.
@@ -80,7 +84,7 @@ export function MemberHomePage() {
   const photo = profileOf(account.userId).photo;
   // A switched off section does not open from its address either.
   if (tab === 'chat' && !chatOn) return <Navigate to="/mobile/member?tab=news" replace />;
-  if ((tab === 'giving' && !showGiving) || (tab === 'prayer' && !allowPrayer)) return <Navigate to="/mobile/member" replace />;
+  if (((tab === 'giving' || tab === 'give') && !showGiving) || (tab === 'prayer' && !allowPrayer)) return <Navigate to="/mobile/member" replace />;
   if (account.kind === 'visitor' && NOT_FOR_VISITORS.includes(tab)) return <Navigate to="/mobile/member?tab=me" replace />;
   if (tab === 'details') return <Navigate to="/mobile/member?tab=profile" replace />;
 
@@ -174,6 +178,7 @@ export function MemberHomePage() {
               {account.journey && row('journey', t('title.journey'), GraduationCap, () => setTab('journey'), 'bg-p-soft-teal')}
               {account.kind !== 'visitor' && row('attendance', t('title.attendance'), CalendarCheck, () => setTab('attendance'), 'bg-p-soft-blue')}
               {showGiving && row('giving', t('title.giving'), Wallet, () => setTab('giving'), 'bg-p-soft-amber')}
+              {account.kind !== 'visitor' && row('documents', t('title.documents'), FileText, () => setTab('documents'), 'bg-p-soft-blue')}
             </div>
           </section>
           <section aria-label={t('me.app')}>
@@ -205,8 +210,22 @@ export function MemberHomePage() {
       {tab === 'giving' && showGiving && (moneyOpensAt(account.userId) ? (
         <p className={`${card} p-5 text-p-body text-p-navy`} data-giving-hold>Your phone number changed. To keep your giving private, it opens again on {new Date(moneyOpensAt(account.userId)!).toLocaleString('en-GB', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>
       ) : (
-        <MyGivingCard person={me} />
+        <PinGate title="My giving" testId="giving">
+          <GivingTab person={me} />
+        </PinGate>
       ))}
+      {tab === 'give' && showGiving && <WaysToGiveTab />}
+      {tab === 'documents' && account.kind !== 'visitor' && (
+        <div data-member-section="documents">
+          {moneyOpensAt(account.userId) ? (
+            <p className={`${card} p-5 text-p-body text-p-navy`} data-giving-hold>Your phone number changed. Documents open again after 24 hours.</p>
+          ) : (
+            <PinGate title="My documents" testId="documents">
+              <DocumentsTab person={me} withGiving={showGiving} />
+            </PinGate>
+          )}
+        </div>
+      )}
 
       {tab === 'prayer' && allowPrayer && (
         <div data-member-section="prayer">

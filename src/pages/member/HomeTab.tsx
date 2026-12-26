@@ -87,6 +87,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
   const allowPrayer = useSettingValue<boolean>('portal.prayer', branch);
   // Ages 13 to 17 and visitors never see giving.
   const showGiving = useSettingValue<boolean>('portal.giving', branch) && a.kind === 'member';
+  const onlineGiving = useSettingValue<boolean>('portal.onlineGiving');
   const visitor = a.kind === 'visitor';
 
   // Duties and bookings belong to this person only.
@@ -157,7 +158,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
         ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', art: 'praying' as ArtName, soft: 'rose' as const, to: '/mobile/member?tab=prayer' }] : []),
         { id: 'groups', label: 'Groups', art: 'homecell', soft: 'lemon', to: '/mobile/member?tab=groups' },
         { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/services/events' },
-        ...(showGiving ? [{ id: 'give', label: 'Give', art: 'offering' as ArtName, soft: 'blue' as const, to: '/mobile/member?tab=giving' }] : []),
+        ...(showGiving ? [{ id: 'give', label: 'Give', art: 'offering' as ArtName, soft: 'blue' as const, to: onlineGiving ? '/mobile/member?tab=giving' : '/mobile/member?tab=give' }] : []),
         { id: 'attendance', label: 'Attendance', art: 'calendar', soft: 'blue', to: '/mobile/member?tab=attendance' },
         { id: 'card', label: 'My card', art: 'checkin', soft: 'lemon', to: '/mobile/member?tab=card' },
       ];
