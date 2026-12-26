@@ -1,88 +1,200 @@
-# Member portal (PWA): Phase 0 audit
+# Phone screen audit (member portal + PWA redesign)
 
-Date: 26 December 2026. No code changed. Checked in the code and in the browser as the Member persona (Kofi Agyemang). "Part 13" refers to the checks in docs/member-portal-spec.md.
+Date: 26 December 2026. One audit for both instructions: `docs/member-portal-spec.md` (features, flows, privacy, permissions, offline) and `docs/pwa-redesign-spec.md` (how phone screens look). Found by reading every route in `src/App.tsx`, the care and communication menus (`src/care/menu.ts`, `src/comms/menu.ts`), role checks, member portal sections (`?tab=`), QR links, notification links, modals and the existing mobile pages. Code at commit "Before PWA redesign" (1aad748).
 
-## Urgent: staff pages open to members
+## 1. Member portal progress
 
-Typing an address opens staff pages for the Member persona. This is live now.
-
-| Address | What a member sees | Breaks |
+| Phase | Screen or item | Status |
 |---|---|---|
-| `/attendance/absentees` | Absentee names, flags, follow up status, all branches | Part 13 check 8; Prayer and care rule 6 |
-| `/pastor` | Consecutive absentees by name, "At risk" early warnings, follow ups | Part 13 check 8 |
-| `/visitors` | Visitor list, follow ups, lead board | Part 11 rule 2 |
-| `/attendance` | Staff dashboard: counts, absentees flagged, usher desk, roll call | Part 13 check 8 |
-| `/groups` | Admin groups dashboard for every branch, New group, Import | Part 11 rule 2 |
+| 0 | Audit and decisions | Finished |
+| – | Staff page leak fix (pushed 48367a6) | Finished |
+| 1 | Welcome, phone code sign in, first time check, shared phone "Who is signing in?", PIN, 5 minute lock, 30 day session, sign out, first setup, work view sign in | Finished |
+| 1 | Member bottom bar, desktop sidebar, offline bar and page, update prompt, install offer, manifest, service worker, wording file | Finished |
+| 1 | Fingerprint or face (passkey) | Not started |
+| 2 | Home, Check in (live attendance, Bible study separate, location), offline check in, My card | Finished |
+| 3 | Services list and detail, My duties (confirm, decline, swap, days away), Updates, notifications (return after sign in), Help | Finished |
+| 3 | Help videos under 90 seconds | Not started (no videos supplied) |
+| 4 | Me, Profile, Family, Groups (join, leave, move), Attendance, Privacy, Security, Church Secretary request panel | Finished |
+| 5 | Prayer and care: existing member prayer screen works; "one pastor" choice, visit for someone else, preferred time, ask for support (P1 to P5) | Half finished |
+| 5 | Journey screen | Not started (Home card only) |
+| 5 | Joining groups | Finished (done in Phase 4) |
+| 6 | Giving history: existing card; PIN each time and Show | Half finished |
+| 6 | Statements by year, Documents, "Ask about a record" | Not started |
+| 6 | Ways to give (until online giving is live) | Not started |
+| 7 | Events list and registration: staff pages open to members, not member styled; My registrations; feedback and certificate | Half finished |
+| 7 | Children's check in and pickup codes in the member app | Not started (staff desk exists) |
+| 8 | Chat: communication chat reused in the portal; Phase 8 checks and under 18 rules | Half finished |
+| 9 | Online giving (needs church approval) | Not started |
+| 9 | Twi (all wording is in the wording file; no translation yet) | Not started |
+| 10 | Part 13 checks and full regression | Not started |
+| – | Low data mode (Part 10) | Not started |
 
-Finance, Analytics and Settings already refuse the member ("not open to your role"). They should show the normal "Page not found" instead.
+Phases 1 and 2 are pushed (dc2e4c1). Phases 3 and 4 are committed locally only (1aad748).
 
-## Member facing screens and routes
+## 2. Every phone screen
 
-| # | Screen or route | What it does today | Mark | Notes |
-|---|---|---|---|---|
-| 1 | Member portal `/mobile/member` (MemberHomePage) | One page with sections in `?tab=`: home, chat, news, prayer, me, attendance, giving, details, preferences | Change | Becomes the app shell: Home, Services, Check in, Chat, Me |
-| 2 | Portal Home: check in card | "Self check in" button only flips the screen to "Checked in". Nothing reaches Attendance | Change | Duplicate of row 7. Replace with the real check in (K1 to K4) |
-| 3 | Portal Home: shortcuts (attendance, giving, prayer, details) | Tiles into the sections | Change | H3 shortcuts: Give, Prayer, Groups, Events, My attendance, My card |
-| 4 | Portal Attendance section | Recent services list | Change | M6: month view, Bible study separate, "9 of the last 12 Sundays", "This looks wrong" |
-| 5 | Portal Giving (MyGivingCard) | Own giving, totals shown at once | Change | M7: PIN each time, amounts hidden until Show, statement PDF, hidden for ages 13 to 17 |
-| 6 | Portal Details (edit contact) | Member edits phone, email and address directly | Change | M2: phone through the secure flow; name, date of birth and branch need approval |
-| 7 | Self check in `/check-in/:serviceId` (SelfCheckInPage) | QR link, phone then code, tips, expired code, too far, offline states | Keep, merge | The best check in logic we have. Merge into the portal Check in tab |
-| 8 | Portal Prayer (MemberPrayer) | Send, My requests, update, answered, withdraw, testimony, call or visit, see my record, I need help now | Keep, change | Add: "one pastor" choice, visit for someone else, preferred time, ask for support (P4) |
-| 9 | Portal Chat, News, Preferences | Compact versions of the Communication pages | Keep | Reused, not copies. Chat stays until Phase 8 checks |
-| 10 | Portal Me menu | List into sections, plus "More" opening the staff sidebar | Change | M1 menu; remove the staff sidebar link |
-| 11 | Phone bottom bar for members (MobileBottomNav) | Home, Chat, News, Prayer, Me | Change | Home, Services, Check in (centre, green), Chat or Updates, Me |
-| 12 | Portal desktop bottom bar (inside MemberHomePage) | Same five items on wide screens | Merge | Duplicate of row 11. Desktop gets the sidebar instead |
-| 13 | Phone frame on desktop (MobilePreviewFrame) | Shows the portal inside a phone outline | Change | Spec: desktop sidebar, content centred, 960px wide |
-| 14 | My duties `/services/my-duties` | Member's duties with confirm or decline, inside the staff shell | Merge | Into portal Services (E4). Keep the roster connection |
-| 15 | Events list `/services/events` | Staff events list | Change | Member cards with date, place, price, spaces left (E2) |
-| 16 | Event registration `/services/events/:id/register` | Who is going, form, review, pay; knows the member | Keep, change | Restyle inside the portal; add the E2 states and My registrations (E3) |
-| 17 | Groups `/groups`, `/groups/join` | Staff pages; Join requests has "Find a group and ask to join" | Remove for members, merge | Find a group and requests move into portal Me > Groups (M4) |
-| 18 | Communication `/communication/*` | Staff shell with member chat, announcements and preferences | Merge | Duplicate of row 9. Members are sent to the portal versions |
-| 19 | People `/people`, `/people/:id` | Member sees their own record in the staff People screens | Remove for members | Portal Profile and Family replace it |
-| 20 | Care `/care` | Already sends members to portal Prayer | Keep | |
-| 21 | I need help now `/help-now` | Emergency contacts from Settings, no sign in | Keep | Add to the new Welcome screen (L1) |
-| 22 | Sign in `/login` | Staff sign in: phone or email, password, two factor | Keep for staff | Members get a new Welcome and phone code sign in (L1, L2) |
-| 23 | Install guidance (in PreferencesPages) | Android prompt and iPhone steps | Change | Offer after the first check in; always in Me as "Install app" |
-| 24 | Staff sidebar for the Member persona | Home, Prayer, Services, Groups, Communication | Change | Replace with the member items only |
+In PWA: **Yes** = full phone design. **Simple** = a cut down phone version of a staff page. **Desktop only** = on a phone it shows "Best on a computer" with a link to copy. Templates are from Part 5 of the redesign.
 
-## Member features built twice
+Problems seen on almost every existing phone screen (not repeated in each row): same white outlined boxes everywhere; navy gradient hero (`gf-hero-gradient`); labels of 10 to 12px; `#8A919A` text; no drawings or church character; staff phone pages sit inside the desktop shell with a top bar and no bottom bar.
 
-1. **Check in**: the portal Home button (not saved anywhere) and the QR self check in page.
-2. **Chat, announcements and preferences**: in the portal and in the staff Communication shell.
-3. **Bottom bar**: the app's member bar on phones and a second bar inside the portal on desktop.
-4. **Duties and events**: staff Services pages, opened by members as well as staff.
+### Members and visitors
 
-## Manifest, service worker and offline page
+| Screen | Route | Who uses it | Main task | Phone at church? | In PWA | Template | Current problems |
+|---|---|---|---|---|---|---|---|
+| Welcome | /welcome | Anyone signed out | Start sign in, help now | Yes | Yes | T8 | Plain white list of buttons, no character |
+| Sign in steps (phone, code, who, check, PIN, office, not found) | /welcome/sign-in | Members, visitors | Sign in | Yes | Yes | T5 | No progress dots; role picker sits on the screen |
+| I am new here (visitor form) | /welcome/new | Visitors | Ask to join or visit | Yes | Yes | T5 | All fields on one page |
+| First setup | /welcome/setup | New members | Consent, choices, details | Yes | Yes | T5 | Small checkboxes, not choice cards |
+| PIN lock | overlay | Members | Unlock after 5 minutes | Yes | Yes | T9 | Plain form |
+| I need help now | /help-now | Anyone | Emergency contacts | Yes | Yes | T9 | Desktop style page |
+| Offline page | /offline.html | Anyone | Explain offline | Yes | Yes | T8 | Plain text page |
+| Update banner, install offer | components | Members | Refresh, install | Yes | Yes | BottomSheet | Banner style, not the new sheet |
+| Home | /mobile/member | Members, visitors | One thing to do now | Yes | Yes | T1 | Gradient banner; boxes all alike; no Coming up with date blocks; 3 news cards |
+| Check in | /mobile/member?tab=checkin | Members, visitors | Check in in 3 taps | Yes | Yes | T6 | List of white cards, no big round button, no Scan QR |
+| Check in success | (state on Check in) | Members | Confirm checked in | Yes | Yes | T8 | Small card, no tick animation |
+| QR self check in (signed out) | /check-in/:serviceId | Anyone scanning | Check in without the app | Yes | Yes | T6 | Gradient, tiny labels |
+| My card | /mobile/member?tab=card | Members | Show code at the desk | Yes | Yes | T8 (navy card) | White card, no field rows |
+| Services | /mobile/member?tab=services | Members, visitors | See coming services | Yes | Yes | T2 | List by date, no day strip or date blocks |
+| Service detail | /mobile/member?tab=service | Members, visitors | Time, place, join, calendar | Yes | Yes | T4 | No solid top, buttons stacked |
+| My duties | /mobile/member?tab=duties | Members who serve | Confirm, decline, swap, days away | Yes | Yes | T2 | Long stacked cards |
+| Events list | /services/events | Members | Find an event | Yes | Yes | T3 | Staff page shown to members |
+| Event detail | not built for members | Members | Facts, spaces, Register | Yes | Yes | T4 | Missing |
+| Event registration | /services/events/:id/register | Members | Register household, pay | Yes | Yes | T5 | Staff styled, 28 tiny labels |
+| My registrations | not built | Members | QR, balance, cancel | Yes | Yes | T3 + T4 | Missing |
+| Groups | /mobile/member?tab=groups | Members | My groups, find, join | Yes | Yes | T3, detail T4 | No group detail page; tabs in a box |
+| Journey | not built (Home card) | Members in a class | Lessons done, next lesson | Yes | Yes | T4 with ProgressCard | Missing |
+| Attendance | /mobile/member?tab=attendance | Members | Own record, correction | Yes | Yes | T2 | White cards per row |
+| Giving | /mobile/member?tab=giving | Members (not teens) | Own giving after PIN | Sometimes | Yes | T9 | Totals show at once, no PIN each time |
+| Give / Ways to give | hidden | Members | Give or see approved ways | Sometimes | Yes | T5 | Missing |
+| Documents and statements | not built | Members | Statements, certificates | No | Yes | T9 | Missing |
+| Prayer and care | /mobile/member?tab=prayer, /care for members | Members, visitors | Ask for prayer, my requests | Sometimes | Yes | T5, list T9 | Settings-row look; small radio buttons |
+| Profile | /mobile/member?tab=profile | Members | Change details, ask approval | No | Yes | T4, forms T5 | Long page of boxes |
+| Family | /mobile/member?tab=family | Members | Household, children | Sometimes | Yes | T3 | Plain rows, no photos |
+| Chat | /mobile/member?tab=chat | Members | Group chats | Yes | Yes | T7 | Compact staff chat, not the T7 bubbles |
+| Updates | /mobile/member?tab=news | Members | Church news | Yes | Yes | T3 | Same boxes as everything else |
+| Notifications | bell panel | Everyone | Needs action, Updates | Yes | Yes | BottomSheet + T3 | Desktop dropdown |
+| Notification choices | /mobile/member?tab=preferences | Members | Topics, channels, quiet hours | No | Yes | T3 | Compact staff page |
+| Me | /mobile/member?tab=me | Members | Menu | Yes | Yes | T1 without hero | White header card |
+| Privacy | /mobile/member?tab=privacy | Members | Consent, requests | No | Yes | T9 | Fine content, old look |
+| Security | /mobile/member?tab=security | Members | PIN, phone, devices | No | Yes | T9 | Fine content, old look |
+| Help | /mobile/member?tab=help | Members | Guides, contact | Sometimes | Yes | T3 | Old look |
+| Install app | /mobile/member?tab=install | Members | Install steps | No | Yes | T4 | Old look |
+| Sign out | sheet | Members | Sign out | No | Yes | BottomSheet | Old look |
 
-| Item | Today | Needed |
-|---|---|---|
-| Manifest | Yes. Name "Gracefields Chapel", short name "Gracefields", standalone, theme #1B2A4E, icons 192, 512, maskable and Apple | Shortcuts point to staff Communication pages; point them to the portal |
-| Service worker | Yes. Caches the app shell and built files; push shows the neutral line for private items | Updates install at once with no "New version ready" prompt; needs one |
-| Offline page | No. Falls back to the cached home page | An offline page, the "Offline" bar and "Last updated" |
-| Offline check in | The self check in page shows an offline state, but nothing is queued | Queue with "Waiting to send", counted once (K4) |
-| Browser storage | Self check in keeps only a "tips seen" flag. Giving and prayer are not stored | Keep it that way (Part 13 check 10) |
+### Akwaaba and ushers
 
-## Not built yet
+| Screen | Route | Who uses it | Main task | Phone at church? | In PWA | Template | Current problems |
+|---|---|---|---|---|---|---|---|
+| Akwaaba quick capture | /mobile/akwaaba | Akwaaba team | Register a visitor fast | Yes | Yes | T1 home + T5 | One long form, no home with tiles or live count |
+| Register visitor (full) | /visitors/register | Akwaaba lead | Full visitor form | Yes | Simple (merged into T5 above) | T5 | 16 tiny labels, desktop form |
+| Show visitor QR | /visitors/qr | Akwaaba | Visitors self register | Yes | Yes | T6 | Gradient |
+| Paper form | /visitors/paper | Akwaaba lead | Print a form | No | Desktop only | – | Print page |
+| Today's visitors | /visitors | Akwaaba, outreach | See and find visitors | Yes | Simple | T3 | Desktop table |
+| Returning visitor | inside /visitors and /mobile/akwaaba search | Akwaaba | Mark a returning visitor | Yes | Yes | T3 | No dedicated flow |
+| Usher desk | /attendance/usher | Ushers | Check people in, look up | Yes | Yes | T6 | Small text, no big result state |
+| Headcount | /attendance/headcount | Ushers | Count the room | Yes | Yes | T6 | Small text |
+| Service QR on screen | /attendance/qr/:id | Media on the projector | Show rotating QR | No (big screen) | Desktop only | – | Not a phone screen; keep |
 
-Phone code sign in, first time check, shared phone "Who is signing in?", PIN and passkey, 30 day session, My devices, first setup, age rules for 13 to 17, visitor access, My card with a changing QR, children's check in with pickup codes, services list (E1), Help, Privacy, Security, Family, Journey, Documents, statements, translation files for Twi, low data mode.
+### Outreach
 
-## Sample data needed
+| Screen | Route | Who uses it | Main task | Phone at church? | In PWA | Template | Current problems |
+|---|---|---|---|---|---|---|---|
+| Outreach home / my follow ups | /mobile/outreach | Outreach members | Call, WhatsApp, log result | Yes | Yes | T1 + BottomSheet | Gradient, no "3 people to call today" hero |
+| Follow up tasks | /visitors/tasks | Outreach | Task list | Yes | Simple (merged into home) | T3 | Desktop |
+| Visitor detail | /visitors/:id | Outreach, Akwaaba lead | History, log contact | Yes | Simple | T4 | Desktop |
+| Team board | /visitors/board | Outreach lead | Who is calling whom | Sometimes | Simple | T3 | Desktop board |
+| Homecell hand off | /visitors/hand-off | Outreach lead | Pass to a Homecell | No | Simple | T3 | Desktop |
 
-Today there is one Member persona. Its People record (p-5) says Branch 2, while its account says Ahodwo (Main). The portal header shows Branch 2, but prayer requests use Ahodwo.
+### Homecell leaders, HODs, teachers, assimilation, children
 
-The spec asks for: a member in two groups, a new member at lesson 4 of 7, a visitor, two adults sharing a phone, a parent with two children, a 16 year old, a Homecell leader with work view, and a member who has just changed branch.
+| Screen | Route | Who uses it | Main task | Phone at church? | In PWA | Template | Current problems |
+|---|---|---|---|---|---|---|---|
+| Homecell roll call | /mobile/rollcall | Homecell leaders | Mark the meeting | Yes | Yes | T6 | Gradient, small buttons |
+| My group (leader view) | /groups/leader | Leaders, HODs | Members, next meeting, absentees | Yes | Yes | T1 | 20 tiny labels, gradient |
+| Group detail (members, absentees, roster) | /groups/:id | Leaders, HODs | Manage one group | Sometimes | Simple | T4 | Desktop tabs |
+| Join requests (review) | /groups/join | Leaders | Approve or decline | Sometimes | Yes | T3 + T4 | Desktop cards |
+| Groups dashboard, Homecells | /groups, /groups/homecells | Pastors, admins | Overview | No | Simple | T3 | Desktop |
+| New group, Skills, Group reports, Import | /groups/new, /groups/skills, /groups/reports, /groups/import | Admins | Set up, report | No | Desktop only | – | – |
+| Class roll call | /attendance/roll-call | Bible study and class teachers | Mark a class | Yes | Yes | T6 | 10 tiny labels |
+| My class (teacher home) | not built | Teachers | Next lesson, lesson strip | Yes | Yes | T1 / T4 | Missing |
+| Assimilation (cohorts, lessons, journeys, placement) | /assimilation | Sherfields, Protons, Assimilation | Cohorts and lesson attendance | Sometimes | Simple | T3, lessons T6, person T4 | Desktop only today |
+| Children's check in and pickup | /attendance/children | Children's workers | Check children in and out | Yes | Yes | T6 | 19 tiny labels |
+| Children list | /people/children | Children's lead | Find a child | Sometimes | Simple | T3 | Desktop |
 
-## What I cannot do in this prototype (rule 13)
+### Event team, counters, treasurers
 
-1. **Real SMS codes, passkeys, HttpOnly cookies and server checks.** There is no server, so codes and PINs are samples checked in the browser.
-2. **Load test** of 1,500 check ins in 30 minutes. This needs the server.
-3. **Real phones (Part 13 check 12).** Install, sign in, QR scan and notifications on a basic Android phone and a real iPhone must be tried by someone on those phones. I can test in Chrome at phone sizes.
-4. **Speed on 3G.** I can measure bundle size and simulate a slow network, but not a real 3G phone.
+| Screen | Route | Who uses it | Main task | Phone at church? | In PWA | Template | Current problems |
+|---|---|---|---|---|---|---|---|
+| Event desk (check in, registrations, payment status) | /services/events/:id | Event team | Check people in at the event | Yes | Simple (desk T6, list T3) | T6 | Desktop dashboard |
+| Event wizard, form builder | /services/events/new, /:id/edit, /:id/form | Event lead | Set up | No | Desktop only | – | – |
+| Collections | /finance/collections | Counters | Pick today's sheet | Yes | Yes | T3 | Desktop |
+| Collection sheet and sign off | /finance/collections/:id | Counters | Count, two person sign off | Yes | Yes | T6 | Desktop table |
+| Record income or expense | /finance/income, /finance/expenses | Branch Treasurer | Add one entry | Sometimes | Simple (entry form only) | T5 | Ledger is desktop |
+| Weekly report submit | /finance/reports/:ledger/:week | Branch Treasurer | Check and submit | Sometimes | Simple | T4 | Desktop |
+| Reports inbox | /finance/reports | Treasurers | See status | No | Simple | T3 | Desktop |
+| Requisitions | /finance/requisitions | Requesters, approvers | Ask, approve | No | Simple (approve only) | T3 + T4 | Desktop |
+| Finance home, bulk tithe, transfers, remittances, periods, reversals, pledges, reconcile, receipts, budgets, projects, monthly, library | /finance/... | Finance | Accounting | No | Desktop only | – | – |
 
-## Decisions I need from you
+### Pastors, ministers, deacons
 
-1. **Close the leak now.** Block members from `/attendance`, `/pastor`, `/visitors`, `/groups` and `/people` with "Page not found", before Phase 1. Recommend yes, as a small fix pushed on its own.
-2. **One branch for Kofi.** Use Ahodwo (Main) everywhere. Recommend yes.
-3. **Desktop layout.** Drop the phone frame and use the sidebar with content up to 960px, as the spec says. Recommend yes.
-4. **One place for members.** Send members from the staff Services, Groups and Communication pages into the portal versions. Recommend yes.
-5. **Sample people.** Pick them on the new sign in screen with test phone numbers (for example a shared phone showing two adults), instead of adding nine personas to the role switcher. Recommend yes.
+| Screen | Route | Who uses it | Main task | Phone at church? | In PWA | Template | Current problems |
+|---|---|---|---|---|---|---|---|
+| Pastor home | /pastor | Pastors | Who needs me today | Yes | Yes | T9 | Desktop dashboard with charts |
+| My care: Today | /care/my-care/today | Pastors, ministers, deacons, prayer team | Today's people and next steps | Yes | Yes | T9 | Full screen desktop layout |
+| Prayer requests | /care/prayer/... | Pastors, prayer team | Read, assign, pray | Yes | Yes | T3 inside T9 | Desktop |
+| Prayer mode | /care (prayer mode) | Prayer team | Pray through a list | Yes | Yes | T6 inside T9 | Desktop |
+| Cases | /care/cases/... | Pastors | Ongoing care | Sometimes | Simple | T3 + T4 (T9) | Desktop |
+| Visits | /care/visits/... | Pastors | Plan and log visits | Yes | Yes | T2 | Desktop calendar |
+| Welfare request and approval | /care/welfare/... | Carers, Resident Pastor, GO | Ask for and approve help | Sometimes | Yes | T5, approve T3 + T4 | Desktop |
+| Safety concern | /care/safeguarding, /care/worried | Anyone worried, safeguarding lead | Report a concern | Yes | Yes | T5 (T9) | Desktop |
+| Journal | /care/journal/... | Pastors, ministers | Private notes | Yes | Yes | T9 | Desktop |
+| Testimonies, record requests | /care/testimonies, /care/records | Media, prayer team | Review | No | Simple | T3 | Desktop |
+| Care reports | /care/reports | Pastors | Counts | No | Desktop only | – | – |
+
+### Leadership and approvals
+
+| Screen | Route | Who uses it | Main task | Phone at church? | In PWA | Template | Current problems |
+|---|---|---|---|---|---|---|---|
+| Leadership home | / | Resident Pastor, Head of Admin, GO | 3 numbers, decisions | Sometimes | Yes | T1 | Desktop dashboard, small charts |
+| Approvals centre | /services/approvals | Approvers | Approve or return | Sometimes | Yes | T3 + T4 | Desktop |
+| Attendance corrections | /attendance/corrections | Church Secretary | Approve corrections | No | Simple | T3 + T4 | Desktop |
+| Member app requests | panel on /people | Church Secretary | Approve profile, family, privacy | No | Simple | T3 + T4 | Desktop panel |
+| Urgent notice | /communication/announcements (urgent) | Approved leaders | Send urgent notice | Sometimes | Yes | T5 | Desktop form |
+
+### Other staff pages
+
+| Screen | Route | Who uses it | Main task | Phone at church? | In PWA | Template | Current problems |
+|---|---|---|---|---|---|---|---|
+| Staff sign in | /login | Staff | Sign in with two factor | Yes | Yes | T5 | Desktop card |
+| People list, person profile | /people, /people/:id | Staff | Look someone up | Sometimes | Simple | T3, T4 | Desktop |
+| Person form, households, transfers, duplicates, import | /people/new, /people/households, /people/transfers, /people/duplicates, /people/import | Office | Records | No | Desktop only | – | – |
+| Attendance home | /attendance | Attendance team | Overview | Sometimes | Simple | T1 | Desktop |
+| Live service attendance | /attendance/services/:id | Attendance team, pastors | Live count | Yes | Simple | T6 | Desktop |
+| Absentees | /attendance/absentees | Leaders, pastors | Follow up | Sometimes | Simple | T3 | Desktop |
+| Attendance import and reports | /attendance/import, /attendance/reports | Office | Import, report | No | Desktop only | – | – |
+| Services home, calendar, types, planning, roster planner, service page | /services, /services/calendar, /services/types, /services/planning, /services/roster, /services/s/:id | Planners | Plan services | No | Desktop only (service page: Simple, T4, for the MC on the day) | – | – |
+| Staff My duties | /services/my-duties | Staff who serve | Same as member duties | Yes | Yes | T2 | Old page; members already use the portal version |
+| Chat (staff) | /communication/chat | Staff | Chat | Yes | Yes | T7 | Desktop chat |
+| Announcements (read), new announcement, SMS | /communication/announcements, /communication/messages | Staff | Read, write | Sometimes | Simple | T3, T5 | Desktop |
+| Moderation | /communication/chat/moderation | Moderators | Review reports | Sometimes | Simple | T3 + T4 | Desktop |
+| Automatic messages, report delivery, history | /communication/... | Admins | Set up | No | Desktop only | – | – |
+| Analytics and reports | /analytics/... | Leaders | Reports | No | Desktop only | – | – |
+| Settings (all pages) | /settings/... | Admins | Set up | No | Desktop only | – | – |
+
+## 3. Questions for you
+
+1. **Give tile on Home.** The redesign puts Give in "My church". Online giving is not approved yet, so the member spec says to show the church's approved ways to give. I suggest the tile opens a "Ways to give" page (MoMo number, bank, at church), set by Treasury in Settings. OK?
+2. **Visitor Home tiles.** Visitors have no Groups, Attendance or Give. I suggest: Services, Events, Prayer, Help. OK?
+3. **Switching to work view.** The redesign says switch from Me or the role name in the header and remember the last role. The member spec says work view needs the staff sign in with two factor. I suggest: two factor once per session, then switch freely between your roles, and the app remembers the last one. OK?
+4. **Pages that don't fit a template.** I suggest: Welcome = T8, PIN lock = T9, My card = T8 (navy card on a navy screen), Me = T1 without a hero. OK?
+5. **Simple versions before Step 6.** Until Step 6, staff pages marked Simple keep today's phone layout, and only Desktop only pages get "Best on a computer". OK?
+6. **Member portal on a computer.** You chose a sidebar and 960px content for members on desktop. The redesign says not to change desktop screens. I suggest the member portal on a computer uses the new cards and colours, but keeps the sidebar and has no bottom bar. OK?
+7. **Photos.** No church photos have been supplied. Until they are, event, news and group cards use the drawings, never stock photos. Can you send real photos (events, pastors, building) later?
+8. **Drawings.** I will draw the 16 original drawings in SVG. If one looks weak when you review the set, I will replace it with a large icon, as the redesign allows.
+
+## 4. What I cannot do in this prototype
+
+1. Real SMS codes, passkeys, HttpOnly cookies and server checks. There is no server, so codes and PINs are samples checked in the browser.
+2. A load test of 1,500 check ins in 30 minutes. This needs the server.
+3. Real phones. Install, sign in, QR scanning and notifications must be tried on a basic Android phone and a real iPhone. I test in Chrome at phone sizes.
+4. Speed on 3G. I can measure bundle size and simulate a slow network, not a real 3G phone.
