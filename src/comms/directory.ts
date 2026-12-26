@@ -6,6 +6,7 @@ import { SEED_STATE } from '../settings/seed';
 import { APerson } from '../analytics/types';
 import { USER_BY_ID } from '../settings/people';
 import { BranchId, DemoUser } from '../settings/types';
+import { MEMBER_ACCOUNTS } from '../member/accounts';
 import { Consent, CONSENT_CHANNELS, PURPOSES, Recipient } from './types';
 
 /**
@@ -46,6 +47,23 @@ export interface Directory {
   /** The person record behind each member user (the member persona). */
   personOfUser: Record<string, string>;
 }
+
+/**
+ * People who sign in to the member app. Kofi uses the member persona above; the others join chat with
+ * their own age, so the under 18 rules apply to them too. They are not added to audiences.
+ */
+const APP_GROUPS: Record<string, string[]> = {
+  'u-m-abena': ['ag-ahodwo-hc-2'],
+  'u-m-yaw': ['ag-ahodwo-hc-6'],
+  'u-m-efua': ['ag-ahodwo-hc-6'],
+  'u-m-ama': ['ag-ahodwo-hc-5'],
+  'u-m-nana': ['ag-ahodwo-youth'],
+  'u-m-yawadjei': ['ag-ahodwo-hc-9'],
+  'u-m-akua': ['ag-ahodwo-hc-4'],
+};
+/** App users under 18 whose parent or guardian agreed, and who that parent is. */
+export const APP_GUARDIANS: Record<string, string[]> = { 'a:u-m-nana': ['a:u-m-yawadjei'] };
+export const appKey = (userId: string) => `a:${userId}`;
 
 let cached: Directory | null = null;
 
@@ -107,6 +125,15 @@ export function getDirectory(): Directory {
   // The Member persona leads nothing, so they see what an ordinary member sees.
   const leads = new Set(groups.flatMap((g) => g.leaders));
   const member = all.find((r) => r.kind === 'member' && r.branchId === 'ahodwo' && (r.age ?? 0) >= 25 && !leads.has(r.key) && r.groups.some((g) => g.startsWith('ag-ahodwo-hc-')));
-  cached = { today, all, byKey: new Map(all.map((r) => [r.key, r])), groups, consent, personOfUser: member ? { 'u-agyemang': member.key } : {} };
+  const byKey = new Map(all.map((r) => [r.key, r]));
+  const personOfUser: Record<string, string> = member ? { 'u-agyemang': member.key } : {};
+  for (const a of MEMBER_ACCOUNTS.filter((x) => x.userId !== 'u-agyemang')) {
+    const key = appKey(a.userId);
+    const gs = APP_GROUPS[a.userId] ?? [];
+    byKey.set(key, { key, name: a.fullName, firstName: a.firstName, branchId: a.branchId, age: a.age, phone: a.phone, email: null, hasApp: true, deceased: false, paused: false, groups: gs, kind: a.kind === 'visitor' ? 'visitor' : 'member', userId: a.userId });
+    consent.set(key, consentOf(8000 + MEMBER_ACCOUNTS.indexOf(a)));
+    personOfUser[a.userId] = key;
+  }
+  cached = { today, all, byKey, groups, consent, personOfUser };
   return cached;
 }

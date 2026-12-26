@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BellOff, Calendar, Check, CheckCheck, ClipboardList, Clock, FileText, Hash, Image as ImageIcon, Info, Link2, Lock, Megaphone, Mic, MoreHorizontal, Paperclip, Pin, Plus, Search, Send, Shield, User, Users, X } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
@@ -62,6 +62,8 @@ import {
   youthStatus,
 } from '../../comms/chat';
 import { readComms, useComms } from '../../comms/store';
+import { getMember } from '../../member/session';
+import { MEMBER_ACCOUNTS } from '../../member/accounts';
 import { useCompact } from './compact';
 
 type Filter = 'all' | 'unread' | 'groups' | 'leaders' | 'direct';
@@ -73,6 +75,14 @@ const FILTERS: [Filter, string][] = [
   ['direct', 'Direct'],
 ];
 const EMOJI = ['👍', '🙏', '❤️', '🎉'];
+/** Phone chat (T7): a label above the first message of each day. */
+const dayLabel = (iso: string) => {
+  const day = iso.slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  return day === today ? 'Today' : day === yesterday ? 'Yesterday' : new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Accra' });
+};
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Accra' }).toUpperCase();
 const timeOf = (iso: string) => {
   const d = new Date(iso);
   const today = new Date().toISOString().slice(0, 10) === iso.slice(0, 10);
@@ -84,7 +94,12 @@ const titleOf = (chat: Chat, me: string, dir: ReturnType<typeof getDirectory>) =
 const closed = (chat: Chat) => !!chat.closesAt && new Date().toISOString() > chat.closesAt;
 
 function useChat() {
-  const { state, user } = useSettings();
+  const { state, user: staffUser } = useSettings();
+  // In the member app, chat runs as the person signed in, so their own age and groups decide what they see.
+  const compact = useCompact();
+  const signedIn = compact ? getMember().session?.userId : undefined;
+  const account = signedIn && signedIn !== staffUser.id ? MEMBER_ACCOUNTS.find((a) => a.userId === signedIn) : undefined;
+  const user = useMemo<DemoUser>(() => (account ? { ...staffUser, id: account.userId, name: account.fullName, assignments: [] } : staffUser), [account, staffUser]);
   const { store, write } = useComms();
   const dir = getDirectory();
   const allUsers = useMemo(() => Object.fromEntries(accessOf(state).users.map((u) => [u.id, u])) as Record<string, DemoUser>, [state]);
@@ -140,7 +155,7 @@ export function ChatPage() {
           ))}
         </div>
       )}
-      <div className={`flex overflow-hidden rounded-2xl border border-[#D3D8E0] bg-white ${compact ? 'h-[calc(100dvh-250px)] min-h-[480px] lg:h-[600px]' : 'h-[calc(100dvh-330px)] min-h-[520px]'}`} data-chat>
+      <div className={`flex overflow-hidden bg-white ${compact ? '-mx-4 -my-4 h-[calc(100dvh-56px-var(--p-bar)-var(--p-safe-top)-var(--p-safe-bottom))] lg:mx-0 lg:my-0 lg:h-[600px] lg:rounded-2xl lg:border lg:border-[#D3D8E0]' : 'h-[calc(100dvh-330px)] min-h-[520px] rounded-2xl border border-[#D3D8E0]'}`} data-chat>
         <aside className={`${openId || creating ? `hidden ${wide('lg:flex')}` : 'flex'} w-full shrink-0 flex-col border-r border-[#E3E7EE] ${wide('lg:w-[320px]')}`} aria-label="Conversations">
           <div className="space-y-2 border-b border-[#E3E7EE] p-3">
             <div className="flex gap-2">
@@ -227,13 +242,13 @@ export function ChatPage() {
   );
 }
 
-function Status({ m, info }: { m: ChatMessage; info: { count: number; names?: string[] } }) {
+function Status({ m, info, onNavy }: { m: ChatMessage; info: { count: number; names?: string[] }; onNavy?: boolean }) {
   if (m.status === 'Failed') return null;
   const read = info.count > 0;
   const Icon = m.status === 'Sending' ? Clock : read || m.status === 'Delivered' ? CheckCheck : Check;
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] text-[#5C636B]" data-msg-status>
-      <Icon className={`h-3.5 w-3.5 ${read ? 'text-[#2F7D4F]' : ''}`} aria-hidden="true" />
+    <span className={`inline-flex items-center gap-1 text-[11px] ${onNavy ? 'text-p-on-navy-quiet' : 'text-[#5C636B]'}`} data-msg-status>
+      <Icon className={`h-3.5 w-3.5 ${read ? (onNavy ? 'text-p-lemon' : 'text-[#2F7D4F]') : ''}`} aria-hidden="true" />
       {read ? `Read by ${info.count}` : m.status}
       {info.names && info.names.length > 0 && <span title={info.names.join(', ')}>: {info.names.slice(0, 3).join(', ')}{info.names.length > 3 ? '…' : ''}</span>}
     </span>
@@ -362,20 +377,25 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
         )}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#F7F8FB] p-3" data-messages>
           {!messages.length && <p className="p-4 text-center text-[13px] text-[#5C636B]">{find ? 'No messages match.' : 'No messages yet.'}</p>}
-          {messages.map((m) => {
+          {messages.map((m, i) => {
             const mine = m.authorKey === me.key;
+            // T7 on phones: own messages navy with white text, others white with a border, and a label for each day.
+            const navy = compact && mine;
+            const newDay = compact && (i === 0 || messages[i - 1].at.slice(0, 10) !== m.at.slice(0, 10));
             const info = readInfo(m, me, dir);
             const parent = m.replyTo ? store.messages.find((x) => x.id === m.replyTo) : undefined;
             const link = !m.removed && firstLink(m.text);
             const canEdit = mine && !m.removed && Date.now() - Date.parse(m.at) < EDIT_MINUTES * 60000;
             return (
-              <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`} data-message={m.id}>
-                <div className={`relative max-w-[86%] rounded-[16px] px-3 py-2 ${compact ? '' : 'sm:max-w-[70%]'} ${mine ? 'bg-[#E8F3CC]' : 'bg-white'} shadow-sm`}>
+              <Fragment key={m.id}>
+              {newDay && <p className="pt-1 text-center" data-day-label><span className="inline-block rounded-full bg-p-card px-3 py-1 text-p-label font-bold text-p-quiet">{dayLabel(m.at)}</span></p>}
+              <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`} data-message={m.id}>
+                <div className={`relative max-w-[86%] px-3 py-2 ${compact ? (navy ? 'rounded-[18px] rounded-br-[6px] bg-p-navy' : 'rounded-[18px] rounded-bl-[6px] border border-p-line bg-p-card') : `rounded-[16px] sm:max-w-[70%] ${mine ? 'bg-[#E8F3CC]' : 'bg-white'} shadow-sm`}`} data-mine={mine ? 'yes' : 'no'}>
                   <div className="flex items-center gap-2">
-                    <span className="text-[12px] font-bold text-[#2B4373]">{mine ? 'You' : m.authorName}</span>
+                    <span className={`text-[12px] font-bold ${navy ? 'text-p-lemon' : 'text-[#2B4373]'}`}>{mine ? 'You' : m.authorName}</span>
                     {m.important && <span className="rounded-full bg-[#FFF6E5] px-2 text-[10.5px] font-bold text-[#8A5A00]">Important</span>}
                     {m.pinned && <Pin className="h-3 w-3 text-[#8A5A00]" aria-label="Pinned" />}
-                    <span className="ml-auto text-[11px] text-[#8A919A]">{timeOf(m.at)}</span>
+                    <span className={`ml-auto text-[11px] ${navy ? 'text-p-on-navy-quiet' : 'text-[#8A919A]'}`}>{compact ? clock(m.at) : timeOf(m.at)}</span>
                   </div>
                   {parent && <p className="mt-1 truncate border-l-2 border-[#A6CE39] pl-2 text-[12px] text-[#5C636B]">{parent.removed ? 'Message removed' : `${parent.authorName}: ${parent.text}`}</p>}
                   {m.removed ? (
@@ -390,7 +410,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
                     </div>
                   ) : (
                     m.text && (
-                      <p className="mt-1 whitespace-pre-wrap break-words text-[13.5px] text-[#1B2A4E]">
+                      <p className={`mt-1 whitespace-pre-wrap break-words ${compact ? 'text-p-body' : 'text-[13.5px]'} ${navy ? 'text-p-on-navy' : 'text-[#1B2A4E]'}`}>
                         {m.text.split(/(@\w+(?: [A-Z]\w+)?)/g).map((part, k) => (part.startsWith('@') ? <strong key={k} className="text-[#2B4373]">{part}</strong> : part))}
                         {m.editedAt && <span className="ml-1 text-[11px] text-[#8A919A]">Edited</span>}
                       </p>
@@ -440,18 +460,18 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
                         </button>
                       </span>
                     ) : mine ? (
-                      <Status m={m} info={info} />
+                      <Status m={m} info={info} onNavy={navy} />
                     ) : (
                       <span />
                     )}
                     {!m.removed && (
-                      <button type="button" aria-label="Message actions" aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)} className="flex h-8 w-8 items-center justify-center rounded-full text-[#5C636B] hover:bg-[#F4F6FA]">
+                      <button type="button" aria-label="Message actions" aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)} className={`flex h-8 w-8 items-center justify-center rounded-full ${navy ? 'text-p-on-navy-quiet hover:bg-p-blue' : 'text-[#5C636B] hover:bg-[#F4F6FA]'}`}>
                         <MoreHorizontal className="h-4 w-4" />
                       </button>
                     )}
                   </div>
                   {menu === m.id && (
-                    <div className="mt-1 flex flex-wrap gap-1 border-t border-[#E3E7EE] pt-1.5" role="menu" data-msg-menu>
+                    <div className={`mt-1 flex flex-wrap gap-1 ${navy ? 'rounded-[12px] bg-p-card p-1.5' : 'border-t border-[#E3E7EE] pt-1.5'}`} role="menu" data-msg-menu>
                       {EMOJI.map((e) => (
                         <button key={e} type="button" role="menuitem" aria-label={`React ${e}`} onClick={() => { save(react(readComms().chat, m.id, me.key, e)); setMenu(null); }} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F4F6FA]">
                           {e}
@@ -502,6 +522,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
                   )}
                 </div>
               </div>
+              </Fragment>
             );
           })}
           <div ref={bottom} />

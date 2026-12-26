@@ -3,7 +3,7 @@ import { isLive } from '../settings/access';
 import { BRANCH_IDS, scopeName } from '../settings/branches';
 import { BranchId, DemoUser } from '../settings/types';
 import { keyOf } from './announcements';
-import { Directory } from './directory';
+import { APP_GUARDIANS, Directory } from './directory';
 import { localTime, looksPrivate, PRIVATE_NUDGE } from './rules';
 import { Recipient } from './types';
 
@@ -206,7 +206,7 @@ const hash = (k: string) => {
   return (h >>> 0) / 4294967296;
 };
 /** Sample: most 13 to 17 year olds have a parent's or guardian's consent recorded. */
-export const guardianConsent = (key: string) => hash(`guardian-${key}`) < 0.85;
+export const guardianConsent = (key: string) => !!APP_GUARDIANS[key] || hash(`guardian-${key}`) < 0.85;
 
 const liveRoles = (u: DemoUser | undefined) => (u && u.status === 'Active' ? u.assignments.filter((a) => isLive(a)).map((a) => a.roleId) : []);
 const CHURCH_POSTERS = ['general-overseer', 'head-admin'];
@@ -280,18 +280,21 @@ export function membersOf(chat: Chat, ctx: Pick<ChatCtx, 'dir' | 'users' | 'stor
     const last = changes.filter((c) => c.key === k).at(-1);
     return last?.change === 'removed';
   };
+  // Member app sign ins are in chat only (not in audiences), with their own age and groups.
+  const app = [...dir.byKey.values()].filter((r) => r.key.startsWith('a:'));
   if (chat.kind === 'church') {
     for (const r of staffWith(dir, users, CHURCH_POSTERS)) add(r, 'Poster');
-    for (const r of dir.all) add(r, 'Member');
+    for (const r of [...dir.all, ...app]) add(r, 'Member');
   } else if (chat.kind === 'branch') {
     for (const r of [...staffWith(dir, users, CHURCH_POSTERS), ...staffWith(dir, users, BRANCH_POSTERS, chat.branchId)]) add(r, 'Poster');
-    for (const r of dir.all) if (r.branchId === chat.branchId) add(r, 'Member');
+    for (const r of [...dir.all, ...app]) if (r.branchId === chat.branchId) add(r, 'Member');
   } else if (chat.groupId && chat.kind !== 'leaders') {
     const g = dir.groups.find((x) => x.id === chat.groupId)!;
     const staffLeaders = dir.all.filter((r) => r.kind === 'staff' && r.groups.includes(g.id) && liveRoles(users[r.userId!]).length);
     for (const r of staffLeaders) add(r, 'Leader');
     for (const k of g.leaders) if (!removed(k)) add(dir.byKey.get(k), 'Leader');
     for (const k of g.members) if (!removed(k)) add(dir.byKey.get(k), 'Member');
+    for (const r of app) if (r.groups.includes(g.id) && !removed(r.key)) add(r, 'Member');
     for (const c of changes) if (c.change === 'added' && !removed(c.key)) add(dir.byKey.get(c.key), 'Member', c.at);
   } else if (chat.groupId) {
     const g = dir.groups.find((x) => x.id === chat.groupId)!;
@@ -585,6 +588,7 @@ const surname = (n: string) => n.split(' ').at(-1);
 const PINNED_LINKS: Record<string, string[]> = { 'p:744': ['p:39'], 'p:4015': ['p:39'] };
 export function guardiansOf(key: string, dir: Directory): string[] {
   if (PINNED_LINKS[key]) return PINNED_LINKS[key];
+  if (APP_GUARDIANS[key]) return APP_GUARDIANS[key];
   const r = dir.byKey.get(key);
   if (!r || r.age === null || r.age >= 18) return [];
   const g = dir.all.find((a) => a.kind === 'member' && a.branchId === r.branchId && a.age !== null && a.age >= r.age! + 20 && a.age <= r.age! + 45 && surname(a.name) === surname(r.name));
@@ -629,6 +633,8 @@ export function directOptions(from: string, ctx: Pick<ChatCtx, 'dir' | 'store'>)
   for (const g of ctx.dir.groups) if ([...g.members, ...g.leaders].includes(from)) for (const k of [...g.members, ...g.leaders]) near.add(k);
   if (leadsAny(from, ctx.dir)) for (const r of ctx.dir.all) if (r.kind === 'staff') near.add(r.key);
   for (const [kid, gs] of Object.entries(PINNED_LINKS)) if (gs.includes(from)) near.add(kid);
+  for (const [kid, gs] of Object.entries(APP_GUARDIANS)) if (gs.includes(from)) near.add(kid);
+  for (const g of APP_GUARDIANS[from] ?? []) near.add(g);
   const out: { key: string; name: string; needsAccept: boolean }[] = [];
   for (const k of near) {
     const c = canStartDirect(from, k, ctx);
