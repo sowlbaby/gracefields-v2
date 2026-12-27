@@ -70,6 +70,10 @@ export interface Draft {
   guardianPhone: string;
   /** F9: at camp, conventions and outreach the event is the source. */
   event: string;
+  /** AK6: the visitor wrote a request on the phone and it was sent. The words are never kept here. */
+  prayerSent: boolean;
+  /** "I would like to see a pastor today". */
+  seePastor: boolean;
 }
 
 export const emptyDraft = (): Draft => ({
@@ -94,6 +98,8 @@ export const emptyDraft = (): Draft => ({
   guardianName: '',
   guardianPhone: '',
   event: '',
+  prayerSent: false,
+  seePastor: false,
 });
 
 /** "Add family member" keeps phone, area and how they heard, links to the person just saved, and skips the number page. */
@@ -296,6 +302,10 @@ export interface AkRecord {
   toCheck?: boolean;
   /** Registered on another phone too: the server kept one person and one visit. */
   repeat?: boolean;
+  /** The pastor on duty was told: name and place only. */
+  seePastor?: boolean;
+  /** Came in from the visitor's own form or the tablet desk. */
+  via?: 'qr' | 'desk';
 }
 
 export const newKey = (now = new Date()) => `ak-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -355,7 +365,7 @@ export function attention(rows: AkRecord[]) {
     toCheck: rows.filter((r) => r.toCheck).length,
     repeats: rows.filter((r) => r.repeat).length,
     noOwner: rows.filter((r) => r.status !== 'waiting' && !r.owner).length,
-    pastor: rows.filter((r) => r.prayer).length,
+    pastor: rows.filter((r) => r.seePastor).length,
     smsFailed: rows.filter((r) => r.sms === 'failed').length,
   };
 }

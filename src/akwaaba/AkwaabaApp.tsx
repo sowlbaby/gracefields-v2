@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronRight, Church, Home, LogOut, Monitor, ScanLine, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
+import { BookOpen, ChevronRight, Church, Home, LogOut, Monitor, ScanLine, Tablet, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
 import { endSession } from '../settings/session';
 import { useSettings } from '../context/SettingsContext';
 import { NotificationBell } from '../components/layout/NotificationBell';
@@ -9,7 +9,9 @@ import {
   AppHeader, BarItem, BottomBar, BottomSheet, Button, ChoiceCard, EmptyState, FeatureTile, HeroCard, InnerHeader, OfflineBar, PersonRow, Section, Sheet, StatusPill, focusDark, focusLight,
 } from '../components/pwa';
 import { WORK, WorkRole } from '../work/roles';
-import { ShowQr, VisitorsList } from '../work/AkwaabaScreens';
+import { VisitorsList } from '../work/AkwaabaScreens';
+import { ShowQr } from './ShowQr';
+import { DESK_KEY, TabletDesk } from './TabletDesk';
 import { UsherDesk } from '../work/UsherDesk';
 import { AkRecord, attention, clock, greeting, time12, todayLine } from './core';
 import { t } from './i18n';
@@ -43,6 +45,21 @@ export function AkwaabaApp(props: { tab: string; go: (tab: string) => void; mine
 function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => void; mine: WorkRole[]; onRole: (r: WorkRole) => void }) {
   const ak = useAkwaaba();
   const [picking, setPicking] = useState(false);
+  const [desk, setDesk] = useState(() => {
+    try {
+      return sessionStorage.getItem(DESK_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const startDesk = () => {
+    try {
+      sessionStorage.setItem(DESK_KEY, '1');
+    } catch {
+      /* the desk still runs until reload */
+    }
+    setDesk(true);
+  };
   // Two sessions open and none chosen today: ask once, before anyone is registered.
   const mustPick = ak.open.length > 1 && !ak.session && (tab === 'home' || tab === 'register');
   useEffect(() => {
@@ -60,6 +77,10 @@ function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => vo
       </div>
     </BottomSheet>
   );
+
+  // AK9: once started, the desk holds the screen whatever tab the address asks for.
+  if (desk && ak.session) return <TabletDesk sessionId={ak.session.id} onLeave={() => setDesk(false)} />;
+  if (tab === 'qr') return <ShowQr onClose={() => go('home')} />;
 
   if (tab === 'register' && ak.session)
     return (
@@ -84,13 +105,12 @@ function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => vo
   const inner: Record<string, { title: string; body: ReactNode }> = {
     visitors: { title: t('nav.visitors'), body: <VisitorsList /> },
     desk: { title: t('nav.desk'), body: <UsherDesk /> },
-    qr: { title: t('home.tileQr'), body: <ShowQr /> },
-    me: { title: t('me.title'), body: <MeScreen mine={mine} onRole={onRole} /> },
+    me: { title: t('me.title'), body: <MeScreen mine={mine} onRole={onRole} onDesk={ak.session ? startDesk : undefined} /> },
   };
   const screen = inner[tab] ?? inner.visitors;
   return (
     <div className="min-h-dvh bg-p-page" data-ak-shell={tab}>
-      <InnerHeader title={screen.title} onBack={tab === 'qr' ? () => go('home') : undefined} />
+      <InnerHeader title={screen.title} />
       {offline}
       <Sheet overlap={false}>
         <ServiceLine onPick={() => setPicking(true)} />
@@ -133,7 +153,7 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
     check: (r) => !!r.toCheck,
     repeat: (r) => !!r.repeat,
     owner: (r) => r.status !== 'waiting' && !r.owner,
-    pastor: (r) => r.prayer,
+    pastor: (r) => !!r.seePastor,
     sms: (r) => r.sms === 'failed',
   };
   const rows = ak.records;
@@ -293,7 +313,7 @@ function DutyCard({ post, from, to }: { post: string; from: string; to: string }
 
 /* ---------------- Me ---------------- */
 
-function MeScreen({ mine, onRole }: { mine: WorkRole[]; onRole: (r: WorkRole) => void }) {
+function MeScreen({ mine, onRole, onDesk }: { mine: WorkRole[]; onRole: (r: WorkRole) => void; onDesk?: () => void }) {
   const navigate = useNavigate();
   const { user } = useSettings();
   const ak = useAkwaaba();
@@ -324,6 +344,12 @@ function MeScreen({ mine, onRole }: { mine: WorkRole[]; onRole: (r: WorkRole) =>
           {ak.packAt ? <StatusPill tone="ok">{t('me.ready')}</StatusPill> : <WifiOff className="h-5 w-5 shrink-0 text-p-quiet" aria-hidden="true" />}
         </div>
       </Section>
+      {onDesk && (
+        <Section title={t('desk.start')}>
+          <p className="-mt-1 mb-3 text-p-body text-p-quiet">{t('desk.startLine')}</p>
+          <Button tone="white" icon={Tablet} onClick={onDesk} data-ak-desk-start>{t('desk.start')}</Button>
+        </Section>
+      )}
       <Button tone="white" icon={Monitor} onClick={() => navigate('/')}>{t('me.full')}</Button>
       <Button tone="white" icon={LogOut} onClick={() => setOut(true)} data-ak-signout>{t('me.signOut')}</Button>
 

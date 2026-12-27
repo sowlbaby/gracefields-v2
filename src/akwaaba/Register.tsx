@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, Search, UserPlus, Users } from 'lucide-react';
+import { Check, ChevronDown, HandHeart, Search, UserPlus, Users } from 'lucide-react';
 import { useSettingValue } from '../settings/useProcessRules';
 import { ActionBar, BottomSheet, Button, InnerHeader, PersonRow, StatusPill, SuccessScreen, TextField, focusLight, gutter } from '../components/pwa';
 import {
@@ -9,11 +9,13 @@ import {
 import { AkKey, t } from './i18n';
 import { AK_EVENTS, INVITERS } from './sample';
 import { Outcome, useAkwaaba } from './store';
+import { PrayerHandover } from './PrayerHandover';
+import { afterHandover } from './prayer';
 
 /* ---------------- Small controls, in the PWA look ---------------- */
 
 /** A round chip; selected chips are navy. 48px tall so a thumb finds it. */
-function Chip({ on, onClick, children, ...data }: { on: boolean; onClick: () => void; children: ReactNode; [k: `data-${string}`]: string }) {
+export function Chip({ on, onClick, children, ...data }: { on: boolean; onClick: () => void; children: ReactNode; [k: `data-${string}`]: string }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick} {...data} className={`p-press min-h-12 rounded-full px-4 text-p-body font-semibold ${on ? 'bg-p-navy text-p-on-navy' : 'border border-p-line bg-p-card text-p-navy'} ${focusLight}`}>
       {children}
@@ -22,7 +24,7 @@ function Chip({ on, onClick, children, ...data }: { on: boolean; onClick: () => 
 }
 
 /** Two large answers side by side. `value` empty means nothing chosen yet. */
-function YesNo({ name, value, onChange, error }: { name: string; value: 'yes' | 'no' | ''; onChange: (v: 'yes' | 'no') => void; error?: string }) {
+export function YesNo({ name, value, onChange, error }: { name: string; value: 'yes' | 'no' | ''; onChange: (v: 'yes' | 'no') => void; error?: string }) {
   return (
     <div>
       <div role="radiogroup" aria-label={name} aria-invalid={!!error || undefined} className="grid grid-cols-2 gap-3">
@@ -38,11 +40,11 @@ function YesNo({ name, value, onChange, error }: { name: string; value: 'yes' | 
   );
 }
 
-function FieldError({ text }: { text?: string }) {
+export function FieldError({ text }: { text?: string }) {
   return text ? <p role="alert" className="mt-1.5 text-p-label font-medium text-p-stop">{text}</p> : null;
 }
 
-function Question({ children }: { children: ReactNode }) {
+export function Question({ children }: { children: ReactNode }) {
   return <h3 className="mb-2 text-p-body font-bold text-p-navy">{children}</h3>;
 }
 
@@ -65,6 +67,7 @@ export function Register({ onExit, onDesk, onChangeService }: { onExit: () => vo
   const [picked, setPicked] = useState<string[]>([]);
   const [dupAsk, setDupAsk] = useState<Known[]>([]);
   const [declined, setDeclined] = useState<string[]>([]);
+  const [handing, setHanding] = useState(false);
   const set = (patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setShown({});
@@ -129,6 +132,12 @@ export function Register({ onExit, onDesk, onChangeService }: { onExit: () => vo
   const err = (f: DraftField) => (shown[f] ? t(shown[f]!) : undefined);
   const s = ak.session;
 
+  if (handing)
+    return (
+      <PrayerHandover onCancel={() => setHanding(false)}
+        onSend={(h) => set(afterHandover(h, ak.sendPrayer(h, { first: draft.first, last: draft.last })))} />
+    );
+
   return (
     <div className="min-h-dvh bg-p-page" data-ak-register data-ak-page={draft.page}>
       <InnerHeader title={t('reg.title')} onBack={back} />
@@ -152,7 +161,7 @@ export function Register({ onExit, onDesk, onChangeService }: { onExit: () => vo
 
           {draft.page === 1 && <NumberPage draft={draft} set={set} error={err('phone')} complete={complete} matches={matches} online={ak.online} />}
           {draft.page === 2 && <NamePage draft={draft} set={set} err={err} />}
-          {draft.page === 3 && <LastPage draft={draft} set={set} err={err} />}
+          {draft.page === 3 && <LastPage draft={draft} set={set} err={err} onPass={() => setHanding(true)} />}
         </div>
       </div>
 
@@ -363,7 +372,7 @@ function NamePage({ draft, set, err }: PageProps) {
 }
 
 /** Page 3: how they heard, contact (no answer chosen for them), prayer and introduction. */
-function LastPage({ draft, set, err }: PageProps) {
+function LastPage({ draft, set, err, onPass }: PageProps & { onPass: () => void }) {
   const q = draft.invitedBy.trim().toLowerCase();
   const people = q ? INVITERS.filter((n) => n.toLowerCase().includes(q) && n.toLowerCase() !== q).slice(0, 4) : [];
   const toggle = (c: Channel) => set({ channels: draft.channels.includes(c) ? draft.channels.filter((x) => x !== c) : [...draft.channels, c] });
@@ -425,10 +434,25 @@ function LastPage({ draft, set, err }: PageProps) {
         </div>
       )}
 
-      <div>
+      <div data-ak-prayer-q>
         <Question>{t('reg.p3.prayer')}</Question>
-        <YesNo name="prayer" value={draft.prayer ? 'yes' : 'no'} onChange={(v) => set({ prayer: v === 'yes' })} />
-        {draft.prayer && <p className="mt-2 text-p-label font-medium text-p-quiet">{t('reg.p3.prayerNote')}</p>}
+        {draft.prayerSent || draft.seePastor ? (
+          // AK6: once sent it cannot be opened again from here; the record only says it was sent.
+          <div className="flex flex-wrap gap-2" data-ak-prayer-done>
+            {draft.prayerSent && <StatusPill tone="ok">{t('reg.p3.prayerSent')}</StatusPill>}
+            {draft.seePastor && <StatusPill tone="info">{t('reg.p3.pastorTold')}</StatusPill>}
+          </div>
+        ) : (
+          <>
+            <YesNo name="prayer" value={draft.prayer ? 'yes' : 'no'} onChange={(v) => set({ prayer: v === 'yes' })} />
+            {draft.prayer && (
+              <div className="mt-3 space-y-2">
+                <p className="text-p-label font-medium text-p-quiet">{t('reg.p3.prayerNote')}</p>
+                <Button tone="white" icon={HandHeart} onClick={onPass} data-ak-pass-phone>{t('reg.p3.passPhone')}</Button>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       <div>

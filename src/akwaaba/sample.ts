@@ -9,6 +9,11 @@ export const AK_BRANCH = 'Ahodwo (Main)';
 export const AK_BRANCH_SHORT = 'Ahodwo';
 export const AK_BRANCH_PHONE = '032 202 4400';
 export const OUTREACH_LEAD = 'Efua Mensah';
+/** Today's pastor on duty, who is told when a visitor would like to see a pastor. SERVER: from the roster. */
+export const PASTOR_ON_DUTY = 'Rev. Daniel Mensah';
+/** Staff PIN to leave the tablet desk. SERVER: each lead's own PIN, checked on the server. */
+export const DESK_PIN = '2468';
+export const CHURCH_NAME = 'Gracefields Chapel';
 
 /** Both open at once, so the usher is asked once which one they are welcoming for. */
 export const AK_SESSIONS: AkSession[] = [
@@ -81,7 +86,7 @@ export function sampleRecords(day: string): AkRecord[] {
     { ...base, key: 's-quansah', at: at('09:10'), first: 'Ebo', last: 'Quansah', phone: '024 902 3341', area: 'Kokoben', ageGroup: 'adult', source: 'Flyer', contact: 'yes', channels: ['call'], owner: '', status: 'sent', sms: 'none' },
     // Returning.
     { ...base, key: 's-ofori', at: at('09:12'), first: 'Daniel', last: 'Ofori', phone: '024 412 1001', area: 'Nhyiaeso', ageGroup: 'adult', source: 'Walked in', contact: 'yes', channels: ['call', 'sms'], owner: 'Kofi Boateng', status: 'sent', sms: 'none', visit: 2, addedBy: 'Kojo Antwi' },
-    { ...base, key: 's-serwaa', at: at('09:15'), first: 'Ama', last: 'Serwaa', phone: '054 218 4412', area: 'Santasi', ageGroup: 'adult', source: 'Friend or family', contact: 'yes', channels: ['whatsapp'], owner: 'Kofi Boateng', status: 'sent', sms: 'none', visit: 3, prayer: true },
+    { ...base, key: 's-serwaa', at: at('09:15'), first: 'Ama', last: 'Serwaa', phone: '054 218 4412', area: 'Santasi', ageGroup: 'adult', source: 'Friend or family', contact: 'yes', channels: ['whatsapp'], owner: 'Kofi Boateng', status: 'sent', sms: 'none', visit: 3, prayer: true, seePastor: true },
     // A member registered as a visitor by mistake: To check, never merged.
     { ...base, key: 's-darko', at: at('09:18'), first: 'Isaac', last: 'Darko', phone: '024 330 7712', area: 'Ahodwo', ageGroup: 'adult', source: 'Walked in', contact: 'yes', channels: ['call'], owner: 'Abena Kyei', status: 'check', sms: 'none', visit: 2, member: true },
   ];

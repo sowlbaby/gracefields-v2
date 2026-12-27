@@ -9,13 +9,18 @@ import { followUpRules } from '../settings/processes';
 import { isLive } from '../settings/access';
 import {
   AkRecord, AkSession, Draft, Known, NextSteps, Outcome, chooseSession, nextSteps, sendAt, dedupeKnown, duplicates, formatPhone, localPhone, newKey, openSessions, pickOwner, recordable, returning, sendOrder, smsFor,
-  storeSessionId, storedSessionId,
+  storeSessionId, storedSessionId, matchPhone, normName,
 } from './core';
-import { AK_BRANCH, KNOWN, OUTREACH, OUTREACH_LEAD, sampleRecords, sampleSessions } from './sample';
+import { AK_BRANCH, KNOWN, OUTREACH, OUTREACH_LEAD, PASTOR_ON_DUTY, USHERS, sampleRecords, sampleSessions } from './sample';
 import { Ledger, Pack, buildPack, canCheckOffline, emptyLedger, minimise, open as unseal, packKnown, phoneCode, receive, seal } from './offline';
-import { SOURCES } from './core';
+import { SOURCES, emptyDraft } from './core';
+import { Handover, pastorAlert, prayerInput } from './prayer';
+import { HelloSubmission, INBOX_EVENT, INBOX_KEY } from './hello';
+import { createRequest } from '../care/requests';
+import { readCare, writeCare } from '../care/store';
 
 export type { Outcome };
+interface SaveOpts { addedBy?: string; sessionId?: string; via?: 'qr' | 'desk' }
 
 interface AkwaabaValue {
   day: string;
@@ -27,9 +32,9 @@ interface AkwaabaValue {
   pickSession: (id: string) => void;
   /** People this number could belong to. */
   known: Known[];
-  save: (d: Draft) => Outcome;
+  save: (d: Draft, opts?: SaveOpts) => Outcome;
   /** Record a visit for one or more people found by their number (AK4). */
-  welcomeBack: (ks: Known[], extra?: { area?: string; whatsapp?: string; phone?: string }) => Outcome;
+  welcomeBack: (ks: Known[], extra?: { area?: string; whatsapp?: string; phone?: string }, opts?: SaveOpts) => Outcome;
   /** A member found by number checks in; no visitor record is made. */
   checkInMember: (k: Known) => Outcome;
   checkedIn: string[];
@@ -41,7 +46,12 @@ interface AkwaabaValue {
   packAt?: string;
   /** Codes a typed number the same way as the offline pack. */
   code: (phone: string) => string;
+  /** AK6: send what the visitor wrote straight to Prayer and care. Nothing is kept here. */
+  sendPrayer: (h: Handover, who: { first: string; last: string }) => boolean;
 }
+
+const ALERTS_KEY = 'gf_akwaaba_alerts_v1';
+const DONE_KEY = 'gf_akwaaba_inbox_done_v1';
 
 const Ctx = createContext<AkwaabaValue | null>(null);
 const DAY_KEY = 'gf_akwaaba_day_v1';
@@ -88,6 +98,13 @@ const isoOf = (label: string) => {
   const d = new Date(`${label} 12:00`);
   return Number.isNaN(d.getTime()) ? '' : localDay(d);
 };
+
+/** One person on this number with this first name, or the only person on it. Never guessed between several. */
+function matchPhoneSimple(phone: string, first: string, known: Known[]): Known | undefined {
+  const on = matchPhone(phone, known, phoneCode);
+  const named = on.filter((k) => normName(k.first) === normName(first));
+  return named.length === 1 ? named[0] : undefined;
+}
 
 function useOnline() {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
@@ -264,7 +281,7 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
   }, [online, fullKnown]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  const save = (d: Draft): Outcome => {
+  const save = (d: Draft, opts: SaveOpts = {}): Outcome => {
     const at = new Date();
     const youth = d.ageGroup === 'youth' && !d.parentKey;
     const sms = smsFor({ contact: d.contact === 'yes' ? 'yes' : 'no', channels: d.channels, ageGroup: d.ageGroup, noPhone: d.noPhone && !youth }, hhmm(at), quiet);
@@ -276,7 +293,7 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     const record: AkRecord = {
       key: newKey(at),
       at: at.toISOString(),
-      sessionId: session?.id ?? '',
+      sessionId: opts.sessionId ?? session?.id ?? '',
       first: d.first.trim(),
       last: d.last.trim(),
       title: d.title.trim() || undefined,
@@ -297,7 +314,9 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
       status: online ? 'sent' : 'waiting',
       sms,
       parentKey: d.parentKey || undefined,
-      addedBy: user.name,
+      addedBy: opts.addedBy ?? user.name,
+      via: opts.via,
+      seePastor: d.seePastor || undefined,
       guardianName: youth ? d.guardianName.trim() || undefined : undefined,
       guardianPhone: youth ? formatPhone(d.guardianPhone) : undefined,
       familyOf: dup.family.length ? dup.family.map((k) => k.id) : undefined,
@@ -315,18 +334,18 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     return { record: sent, mode: 'new' };
   };
 
-  const welcomeBack = (ks: Known[], extra: { area?: string; whatsapp?: string; phone?: string } = {}): Outcome => {
+  const welcomeBack = (ks: Known[], extra: { area?: string; whatsapp?: string; phone?: string } = {}, opts: SaveOpts = {}): Outcome => {
     const at = new Date();
     const made = recordable(ks).map((k, i): AkRecord & { regular: boolean } => {
       const [first, ...rest] = k.name.split(' ');
       const task = tasks.find((t) => t.id === k.id);
       const r = returning(k, day);
       return {
-        key: newKey(new Date(at.getTime() + i)), at: at.toISOString(), sessionId: session?.id ?? '', first, last: rest.join(' ').replace(/\.$/, ''), phone: formatPhone(k.phone || extra.phone || ''), noPhone: !k.phone && !extra.phone,
+        key: newKey(new Date(at.getTime() + i)), at: at.toISOString(), sessionId: opts.sessionId ?? session?.id ?? '', first, last: rest.join(' ').replace(/\.$/, ''), phone: formatPhone(k.phone || extra.phone || ''), noPhone: !k.phone && !extra.phone,
         whatsapp: k.whatsapp ? formatPhone(k.whatsapp) : extra.whatsapp && ks.length === 1 ? formatPhone(extra.whatsapp) : '',
         area: k.area || (ks.length === 1 ? extra.area ?? '' : ''), ageGroup: 'adult', source: '', invitedBy: '', contact: 'kept', channels: [], introduce: false, prayer: false,
         owner: task?.assignedTo && task.assignedTo !== 'Unassigned' ? task.assignedTo : '', visit: r.visit, status: online ? 'sent' : 'waiting', sms: 'none',
-        addedBy: user.name, homeBranch: k.branch, regular: r.regular,
+        addedBy: opts.addedBy ?? user.name, homeBranch: k.branch, regular: r.regular,
       };
     });
     const plain = made.map(({ regular: _r, ...rec }) => rec);
@@ -347,7 +366,76 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     return { record, mode: 'member' };
   };
 
-  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead, packAt: packOk ? pack?.at : undefined, code: phoneCode }}>{children}</Ctx.Provider>;
+  const place = USHERS.find((u) => user.name.includes(u.name))?.post ?? 'Main door';
+  const alert = (who: { first: string; last: string }, where: string) => {
+    // SERVER: a push and an SMS to the pastor on duty from the roster. Name and place only.
+    writeJson(ALERTS_KEY, [...readJson<unknown[]>(ALERTS_KEY, []), { at: new Date().toISOString(), ...pastorAlert(who, where, PASTOR_ON_DUTY) }]);
+  };
+  const sendPrayer = (h: Handover, who: { first: string; last: string }, serviceId = session?.id, where = place) => {
+    const input = prayerInput(h, who, { branchId: 'ahodwo', serviceId });
+    let sent = false;
+    if (input) {
+      const res = createRequest(user, input, readCare(), new Date().toISOString());
+      if (res.ok) {
+        writeCare(res.store);
+        sent = true;
+      }
+    }
+    if (h.seePastor) alert(who, where);
+    return sent;
+  };
+
+  /**
+   * SERVER: the visitor's own form. Matching happens here, never on the visitor's phone: a member is
+   * checked in, a known visitor gets a visit, someone already welcomed today is left alone, and anyone
+   * else becomes a first time visitor. The visitor sees the same thank you in every case.
+   */
+  const latest = useRef({ known: fullKnown, save, welcomeBack, sendPrayer, records });
+  latest.current = { known: fullKnown, save, welcomeBack, sendPrayer, records };
+  useEffect(() => {
+    const take = () => {
+      const inbox = readJson<HelloSubmission[]>(INBOX_KEY, []);
+      if (!inbox.length) return;
+      const done = readJson<string[]>(DONE_KEY, []);
+      writeJson(INBOX_KEY, []);
+      const L = latest.current;
+      for (const f of inbox) {
+        if (done.includes(f.key)) continue;
+        done.push(f.key);
+        const who = { first: f.first, last: f.last };
+        const where = f.via === 'desk' ? 'Welcome desk' : 'Scanned the QR code';
+        if (f.prayerText || f.seePastor) L.sendPrayer({ text: f.prayerText ?? '', privacy: f.prayerPrivacy ?? 'pastors', seePastor: !!f.seePastor }, who, f.sessionId, where);
+        const by = f.via === 'desk' ? 'Tablet desk' : 'Visitor form';
+        const match = f.phone && f.ageGroup === 'adult' ? matchPhoneSimple(f.phone, f.first, L.known) : undefined;
+        if (match?.kind === 'member') {
+          setCheckedIn((ids) => (ids.includes(match.id) ? ids : [...ids, match.id]));
+          continue;
+        }
+        if (match?.hereToday) continue;
+        if (match) {
+          L.welcomeBack([match], { phone: f.phone, area: f.area }, { addedBy: by, sessionId: f.sessionId });
+          continue;
+        }
+        const d: Draft = {
+          ...emptyDraft(), page: 3, phone: f.phone, noPhone: f.noPhone, first: f.first, last: f.last, whatsappSame: !f.whatsapp, whatsapp: f.whatsapp, area: f.area,
+          ageGroup: f.ageGroup, source: f.source, invitedBy: f.invitedBy, contact: f.contact, channels: f.channels, prayer: !!f.prayerText, prayerSent: !!f.prayerText,
+          seePastor: !!f.seePastor, guardianName: f.guardianName ?? '', guardianPhone: f.guardianPhone ?? '', event: f.event ?? '',
+        };
+        L.save(d, { addedBy: by, sessionId: f.sessionId, via: f.via });
+      }
+      writeJson(DONE_KEY, done.slice(-500));
+    };
+    take();
+    const onStorage = (e: StorageEvent) => e.key === INBOX_KEY && take();
+    window.addEventListener(INBOX_EVENT, take);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(INBOX_EVENT, take);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead, packAt: packOk ? pack?.at : undefined, code: phoneCode, sendPrayer: (h, who) => sendPrayer(h, who) }}>{children}</Ctx.Provider>;
 }
 
 export function useAkwaaba(): AkwaabaValue {

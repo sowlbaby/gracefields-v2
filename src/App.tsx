@@ -59,6 +59,7 @@ const SetupPage = lazy(() => import('./pages/member/SetupPage').then((m) => ({ d
 const AssimilationPage = lazy(() => import('./pages/AssimilationPage').then((m) => ({ default: m.AssimilationPage })));
 const AttendancePage = lazy(() => import('./pages/AttendancePage').then((m) => ({ default: m.AttendancePage })));
 const ServiceAttendancePage = lazy(() => import('./pages/ServiceAttendancePage').then((m) => ({ default: m.ServiceAttendancePage })));
+const HelloPage = lazy(() => import('./akwaaba/HelloPage').then((m) => ({ default: m.HelloPage })));
 const SelfCheckInPage = lazy(() => import('./pages/SelfCheckInPage').then((m) => ({ default: m.SelfCheckInPage })));
 const ServiceQrDisplayPage = lazy(() => import('./pages/ServiceQrDisplayPage').then((m) => ({ default: m.ServiceQrDisplayPage })));
 const UsherDeskPage = lazy(() => import('./pages/UsherDeskPage').then((m) => ({ default: m.UsherDeskPage })));
@@ -181,6 +182,7 @@ export default function App() {
                     <Route path="/welcome/setup" element={<SetupPage />} />
                     <Route path="/attendance/qr/:id" element={<ServiceQrDisplayPage />} />
                     <Route path="/check-in/:serviceId" element={<SelfCheckInPage />} />
+                    <Route path="/hello/:token" element={<HelloPage />} />
                     <Route element={<ShellFor />}>
                       <Route element={<FinanceGate />}>
                         <Route path="/" element={<LeadershipDashboardPage />} />
