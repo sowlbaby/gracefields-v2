@@ -942,6 +942,11 @@ button:not(:disabled):active {
 .gf-hero-art { display: none; }
 @media (min-width: 1280px) {
   .gf-hero-art-row { position: relative; padding-right: 240px; min-height: 130px; }
+  /* One panel height on every module; extra room goes to the title row, so the tabs stay on the bottom edge
+     and the title and buttons sit centred beside the picture. Panels only grow when their content needs it. */
+  .gf-hero-has-art { display: flex; flex-direction: column; min-height: 290px; }
+  .gf-hero-has-art > .gf-hero-art-row { flex: 1 0 auto; }
+  .gf-hero-art-row:not([class*="flex-row"]) { display: flex; flex-direction: column; justify-content: center; }
   .gf-hero-art { display: block; position: absolute; right: 0; bottom: 0; width: 210px; height: 140px; object-fit: contain; object-position: right bottom; filter: drop-shadow(0 10px 16px rgba(8, 14, 32, 0.28)); pointer-events: none; user-select: none; }
 }
 
