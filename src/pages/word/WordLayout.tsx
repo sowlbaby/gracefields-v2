@@ -1,64 +1,66 @@
-import { NavLink, Outlet } from 'react-router-dom';
-import { BookOpen } from 'lucide-react';
+import { useMemo } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Archive, CalendarCheck, ClipboardCheck, ClipboardList, Plus, Sparkles } from 'lucide-react';
 import { FeatureGate } from '../../components/settings/FeatureGate';
+import { heroGhostButtonClass, heroPrimaryButtonClass, TINT, WordHeroCard, WordKpis } from '../../components/word/WordHeroCard';
+import { countDaysReadyAhead, todayIso, useWordMgmt } from '../../word/management';
+import { plansOf } from '../../word/plans';
+import { reservePool } from '../../word/today';
 
-const TABS = [
-  { to: '/word', label: 'Calendar', end: true },
-  { to: '/word/devotionals', label: 'Devotionals' },
-  { to: '/word/verses', label: 'Memory verses' },
-  { to: '/word/plans', label: 'Reading plans' },
-  { to: '/word/library', label: 'Library' },
-  { to: '/word/questions', label: 'Questions' },
-  { to: '/word/insights', label: 'Insights' },
-];
-
-/**
- * Desktop shell for Daily Word management.
- * Follows the approved Gracefields CMS layout: white top tab bar, 1px solid #DDE0E6,
- * 24px gaps, soft teal (#E1F3F1) accent, only content scrolls.
- */
+/** Desktop shell for Daily Word management: the navy module hero, then the tab. */
 export function WordLayout() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { state } = useWordMgmt();
+  const home = pathname === '/word';
+  const figures = useMemo(() => {
+    const waiting = state.devotionals.filter((d) => d.status === 'Needs approval').length;
+    return {
+      ready: countDaysReadyAhead(state, todayIso()),
+      waiting,
+      reserve: reservePool(state).length,
+      badges: {
+        devotionals: waiting,
+        verses: state.memoryVerses.filter((v) => v.status === 'Needs approval').length,
+        plans: plansOf(state).filter((p) => p.status === 'Needs approval').length,
+      },
+    };
+  }, [state]);
+
   return (
     <FeatureGate feature="dailyWord">
-      <div className="flex min-h-0 flex-1 flex-col bg-[#F5F6F8]">
-        <header className="shrink-0 border-b border-[#DDE0E6] bg-white px-6 pt-5">
-          <div className="flex flex-wrap items-center gap-3 pb-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E1F3F1] text-[#1B2A4E]">
-              <BookOpen className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="text-[20px] font-bold text-[#1B2A4E]">Daily Word</h1>
-              <p className="text-[13px] text-[#5C636B]">
-                Prepare devotionals, memory verses, and Bible readings. Private reading is never visible by name.
-              </p>
-            </div>
-          </div>
-
-          <nav aria-label="Daily Word sections" className="-mb-px flex gap-6 overflow-x-auto">
-            {TABS.map((tab) => (
-              <NavLink
-                key={tab.to}
-                to={tab.to}
-                end={tab.end}
-                className={({ isActive }) =>
-                  `shrink-0 border-b-2 pb-3 text-[14px] font-semibold transition-colors ${
-                    isActive
-                      ? 'border-[#1B2A4E] text-[#1B2A4E]'
-                      : 'border-transparent text-[#5C636B] hover:text-[#1B2A4E]'
-                  }`
-                }
-              >
-                {tab.label}
-              </NavLink>
-            ))}
-          </nav>
-        </header>
-
-        <div className="min-h-0 flex-1 overflow-y-auto p-6">
-          <div className="mx-auto max-w-[1280px] space-y-6">
-            <Outlet />
-          </div>
-        </div>
+      <div className="space-y-6 pb-10">
+        <WordHeroCard
+          title="Daily Word"
+          chip={`${figures.ready} days ready`}
+          subtitle="Devotionals, memory verses and Bible readings · private reading is never shown by name"
+          tooltip="Writers draft, a second person approves, and only approved items go live. Bible text always comes unchanged from the approved library."
+          badges={figures.badges}
+          overlapBelow={home}
+          actions={
+            <>
+              <button type="button" onClick={() => navigate('/word/devotionals?filter=Needs approval')} className={heroGhostButtonClass} data-word-review>
+                <ClipboardList className="h-4 w-4" />
+                Review queue
+              </button>
+              <button type="button" onClick={() => navigate('/word/devotionals?new=1')} className={heroPrimaryButtonClass} data-word-write>
+                <Plus className="h-4 w-4" strokeWidth={2.6} />
+                Write devotional
+              </button>
+            </>
+          }
+        />
+        {home && (
+          <WordKpis
+            items={[
+              { label: 'Days ready ahead · target 14', value: figures.ready, icon: CalendarCheck, tint: figures.ready < 14 ? TINT.amber : TINT.teal },
+              { label: 'Devotionals awaiting approval', value: figures.waiting, icon: ClipboardCheck, tint: TINT.navy },
+              { label: 'Reserve bank', value: figures.reserve, icon: Archive, tint: TINT.purple },
+              { label: 'Memory verses to approve', value: figures.badges.verses, icon: Sparkles, tint: TINT.lemon },
+            ]}
+          />
+        )}
+        <Outlet />
       </div>
     </FeatureGate>
   );

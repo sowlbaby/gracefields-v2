@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
-import { CheckCircle2, Plus, RotateCcw, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Archive, BookMarked, CheckCircle2, CircleDashed, Clock, FilePen, Globe, LucideIcon, PenLine, RotateCcw, Send, ShieldCheck, Undo2, User } from 'lucide-react';
+import { TINT, WordHead } from '../../components/word/WordHeroCard';
 import { useSettings } from '../../context/SettingsContext';
 import { BRANCH_REGISTRY } from '../../settings/branches';
 import { formatRef } from '../../word/canon';
@@ -49,6 +51,26 @@ function emptyDraft(authorId: string, writer: string): DevotionalItem {
  * Strict guardrails: human-written only (no AI), author cannot approve own devotional,
  * media requires source + permission, and only approved devotionals can be published.
  */
+const STATUS_LOOK: Record<DevotionalStatus, { cls: string; icon: LucideIcon }> = {
+  Draft: { cls: 'bg-[#F2F4F8] text-[#5C636B]', icon: CircleDashed },
+  'Needs approval': { cls: 'bg-[#F0A23B]/[0.14] text-[#945B12]', icon: Send },
+  Approved: { cls: 'bg-[#3BA776]/[0.12] text-[#246E4C]', icon: CheckCircle2 },
+  Scheduled: { cls: 'bg-[#E8ECF5] text-[#1B2A4E]', icon: Clock },
+  Published: { cls: 'bg-[#3BA776]/[0.12] text-[#246E4C]', icon: Globe },
+  Returned: { cls: 'bg-[#E5534B]/[0.12] text-[#A42E27]', icon: Undo2 },
+  Reserve: { cls: 'bg-[#EFEAFB] text-[#5B3FA8]', icon: Archive },
+};
+
+function StatusChip({ status }: { status: DevotionalStatus }) {
+  const { cls, icon: Icon } = STATUS_LOOK[status];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${cls}`}>
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {status}
+    </span>
+  );
+}
+
 export function DevotionalsTab() {
   const { state, update } = useWordMgmt();
   const { user } = useSettings();
@@ -60,14 +82,13 @@ export function DevotionalsTab() {
   const [imageSource, setImageSource] = useState('');
   const [imagePermission, setImagePermission] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  // The hero's Write devotional and Review queue buttons arrive here as ?new=1 and ?filter=.
+  const [params, setParams] = useSearchParams();
 
-  const filtered = useMemo(() => {
-    return state.devotionals.filter((d) => {
-      if (filter === 'All') return true;
-      if (filter === 'Ready') return d.status === 'Approved' || d.status === 'Scheduled' || d.status === 'Published';
-      return d.status === filter;
-    });
-  }, [state.devotionals, filter]);
+  const matches = (d: DevotionalItem, f: FilterKind) =>
+    f === 'All' || (f === 'Ready' ? d.status === 'Approved' || d.status === 'Scheduled' || d.status === 'Published' : d.status === f);
+  const countFor = (f: FilterKind) => state.devotionals.filter((d) => matches(d, f)).length;
+  const filtered = useMemo(() => state.devotionals.filter((d) => matches(d, filter)), [state.devotionals, filter]);
 
   const startNew = () => {
     const fresh = emptyDraft(user.id, user.name);
@@ -79,6 +100,14 @@ export function DevotionalsTab() {
     setReturnNote('');
     setNotice(null);
   };
+
+  useEffect(() => {
+    const f = params.get('filter') as FilterKind | null;
+    if (!params.has('new') && !f) return;
+    if (f) setFilter(f);
+    if (params.has('new')) startNew();
+    setParams({}, { replace: true });
+  }, [params]);
 
   const openItem = (d: DevotionalItem) => {
     setEditing({ ...d, questions: d.questions.length ? [...d.questions] : [''] });
@@ -150,14 +179,6 @@ export function DevotionalsTab() {
           <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Human-written devotionals only. AI may not write or publish devotionals. Only approved items go live.</span>
         </div>
-        <button
-          type="button"
-          onClick={startNew}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1B2A4E] px-3 text-[12px] font-semibold text-white"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Write devotional
-        </button>
       </div>
 
       {/* Filters */}
@@ -167,20 +188,20 @@ export function DevotionalsTab() {
             key={f}
             type="button"
             onClick={() => setFilter(f)}
-            className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold ${
-              filter === f
-                ? 'border-[#1B2A4E] bg-[#1B2A4E] text-white'
-                : 'border-[#DDE0E6] bg-white text-[#1B2A4E]'
+            className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold ${
+              filter === f ? 'bg-[#1B2A4E] text-white' : 'border border-[#DDE0E6] bg-white text-[#1B2A4E]'
             }`}
+            aria-pressed={filter === f}
           >
             {f}
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${filter === f ? 'bg-[#A6CE39] text-[#1B2A4E]' : 'bg-[#F2F4F8] text-[#5C636B]'}`}>{countFor(f)}</span>
           </button>
         ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
         {/* List */}
-        <section className="divide-y divide-[#ECEEF2] overflow-hidden rounded-2xl border border-[#DDE0E6] bg-white">
+        <section className="divide-y divide-[#ECEEF2] overflow-hidden gf-card">
           {filtered.length === 0 ? (
             <p className="p-6 text-[13px] text-[#5C636B]">No devotionals match this filter.</p>
           ) : (
@@ -195,15 +216,15 @@ export function DevotionalsTab() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[14px] font-bold text-[#1B2A4E]">{d.title || 'Untitled draft'}</p>
-                  <span className="shrink-0 rounded-full bg-[#E1F3F1] px-2 py-0.5 text-[11px] font-semibold text-[#1B2A4E]">
-                    {d.status}
-                  </span>
+                  <StatusChip status={d.status} />
                 </div>
-                <p className="mt-1 text-[12px] text-[#5C636B]">
-                  {formatRef(d.scriptureRef)} · {d.writer}
+                <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[#5C636B]">
+                  <span className="inline-flex items-center gap-1"><BookMarked className="h-3.5 w-3.5" aria-hidden="true" />{formatRef(d.scriptureRef)}</span>
+                  <span className="inline-flex items-center gap-1"><User className="h-3.5 w-3.5" aria-hidden="true" />{d.writer}</span>
                 </p>
-                <p className="mt-0.5 text-[12px] text-[#5C636B]">
-                  {d.date ?? 'Unscheduled'} · {d.language === 'tw' ? 'Asante Twi' : 'English'}
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[#5C636B]">
+                  <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden="true" />{d.date ?? 'Unscheduled'}</span>
+                  <span className="inline-flex items-center gap-1"><Globe className="h-3.5 w-3.5" aria-hidden="true" />{d.language === 'tw' ? 'Asante Twi' : 'English'}</span>
                 </p>
               </button>
             ))
@@ -211,9 +232,10 @@ export function DevotionalsTab() {
         </section>
 
         {/* Composer / Approval Panel */}
-        <section className="rounded-2xl border border-[#DDE0E6] bg-white p-6">
+        <section className="gf-card p-6">
           {!editing ? (
             <div className="py-16 text-center">
+              <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#E1F3F1] text-[#1E6B63]"><PenLine className="h-6 w-6" aria-hidden="true" /></span>
               <p className="text-[15px] font-bold text-[#1B2A4E]">Select a devotional or write a new one</p>
               <p className="mt-1 text-[13px] text-[#5C636B]">
                 Every scripture fills automatically from the approved Bible library.
@@ -222,14 +244,7 @@ export function DevotionalsTab() {
           ) : (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEEF2] pb-3">
-                <div>
-                  <h2 className="text-[18px] font-bold text-[#1B2A4E]">
-                    {editing.title || 'New devotional'}
-                  </h2>
-                  <p className="text-[12px] text-[#5C636B]">
-                    Status: <span className="font-semibold text-[#1B2A4E]">{editing.status}</span>
-                  </p>
-                </div>
+                <WordHead icon={FilePen} tint={TINT.teal} title={editing.title || 'New devotional'} detail={<span className="inline-flex items-center gap-2">Status <StatusChip status={editing.status} /></span>} />
               </div>
 
               {notice && (

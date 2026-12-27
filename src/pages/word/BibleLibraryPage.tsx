@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, CheckCircle2, ShieldAlert, Upload } from 'lucide-react';
+import { Ban, BookOpen, CheckCircle2, Lock, ShieldAlert, ShieldCheck, Upload } from 'lucide-react';
+import { TINT, WordHead } from '../../components/word/WordHeroCard';
 import { FeatureGate } from '../../components/settings/FeatureGate';
 import { TOTAL_BOOKS, TOTAL_CHAPTERS } from '../../word/canon';
 import { importBibleChapters, validateBibleCorpus, RawChapterInput } from '../../word/importer';
@@ -74,11 +75,8 @@ export function BibleLibraryPage({ embedded = false }: { embedded?: boolean }) {
       )}
 
         {/* Approved licence table */}
-        <section className="rounded-2xl border border-[#DDE0E6] bg-white p-6">
-          <h2 className="text-[16px] font-bold text-[#1B2A4E]">Approved Bible Versions & Licence Table</h2>
-          <p className="mt-1 text-[13px] text-[#5C636B]">
-            Text must remain unchanged and must never be AI-generated. Always show reference, version, and required credit.
-          </p>
+        <section className="gf-card p-6">
+          <WordHead icon={ShieldCheck} tint={TINT.teal} title="Approved Bible versions and licences" detail="Text stays unchanged and is never AI-written. Always show the reference, version and required credit." />
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-left text-[13px]">
               <thead>
@@ -143,14 +141,9 @@ export function BibleLibraryPage({ embedded = false }: { embedded?: boolean }) {
         </section>
 
         {/* Official Importer */}
-        <section className="rounded-2xl border border-[#DDE0E6] bg-white p-6">
+        <section className="gf-card p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[16px] font-bold text-[#1B2A4E]">Import Official Chapter Files</h2>
-              <p className="mt-1 text-[13px] text-[#5C636B]">
-                Paste verified JSON chapter rows from official public-domain / CC BY-SA 4.0 files. Copyrighted versions are blocked automatically.
-              </p>
-            </div>
+            <WordHead icon={Upload} tint={TINT.navy} title="Import official chapter files" detail="Paste verified JSON chapter rows from official public domain or CC BY-SA 4.0 files. Copyrighted versions are blocked automatically." />
             <button
               type="button"
               onClick={() => {
@@ -231,15 +224,12 @@ export function BibleLibraryPage({ embedded = false }: { embedded?: boolean }) {
         </section>
 
         {/* Blocked copyrighted versions */}
-        <section className="rounded-2xl border border-[#DDE0E6] bg-white p-6">
-          <h2 className="text-[16px] font-bold text-[#1B2A4E]">Blocked Translations (Do Not Copy)</h2>
-          <p className="mt-1 text-[13px] text-[#5C636B]">
-            These translations require written permission or a licensed API before they may be stored here. Until then, the app offers &ldquo;Open in another Bible app&rdquo;.
-          </p>
+        <section className="gf-card p-6">
+          <WordHead icon={Ban} tint={TINT.rose} title="Blocked translations (do not copy)" detail={<>These need written permission or a licensed API before they can be stored here. Until then, the app offers &ldquo;Open in another Bible app&rdquo;.</>} />
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {BLOCKED_VERSIONS.slice(0, 6).map((b) => (
               <div key={b.code} className="rounded-xl border border-[#DDE0E6] bg-[#F8F9FB] p-3">
-                <div className="text-[13px] font-bold text-[#1B2A4E]">{b.label}</div>
+                <div className="flex items-center gap-2 text-[13px] font-bold text-[#1B2A4E]"><Lock className="h-4 w-4 shrink-0 text-[#A42E27]" aria-hidden="true" />{b.label}</div>
                 <div className="mt-1 text-[12px] text-[#5C636B]">{b.reason}</div>
               </div>
             ))}

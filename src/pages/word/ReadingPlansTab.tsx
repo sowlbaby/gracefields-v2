@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Plus } from 'lucide-react';
+import { AlertTriangle, BookOpen, CalendarDays, CalendarRange, CheckCircle2, Clock, Flag, Library, LucideIcon, Music, Plus, ScrollText, Send, ShieldCheck, Users } from 'lucide-react';
+import { TINT, WordHead } from '../../components/word/WordHeroCard';
 import { useSettings } from '../../context/SettingsContext';
 import { CANON } from '../../word/canon';
 import { useWordMgmt } from '../../word/management';
 import { approvePlan, checkPlan, coversWholeBible, FORM_LABEL, planDays, PlanForm, plansOf, ReadingPlan, sequentialDays } from '../../word/plans';
+
+const PLAN_ICON: Record<string, LucideIcon> = { year: Library, 'two-years': Library, nt: BookOpen, gospels: ScrollText, 'psalms-proverbs': Music };
 
 const input = 'h-10 rounded-lg border border-[#DDE0E6] px-3 text-[13px]';
 
@@ -51,16 +54,16 @@ export function ReadingPlansTab() {
 
   return (
     <div className="space-y-6" data-word-plans-admin>
-      <section className="rounded-2xl border border-[#DDE0E6] bg-white p-6">
-        <h2 className="text-[17px] font-bold text-[#1B2A4E]">Reading plans</h2>
-        <p className="mt-1 text-[13px] text-[#5C636B]">
-          Members choose from published plans. Each plan is checked for missing, repeated and wrong chapters and for days that are too long. Publishing locks the version: changes apply to new readers, and members already reading keep their days.
-        </p>
+      <section className="gf-card p-6">
+        <WordHead icon={ShieldCheck} tint={TINT.teal} title="Checked before members see them" detail="Each plan is checked for missing, repeated and wrong chapters and for days that are too long. Publishing locks the version: members already reading keep their days." />
       </section>
 
       {notice && <div className="rounded-xl border border-[#DDE0E6] bg-white px-4 py-3 text-[13px] font-medium text-[#1B2A4E]" role="status">{notice}</div>}
 
-      <section className="divide-y divide-[#ECEEF2] overflow-hidden rounded-2xl border border-[#DDE0E6] bg-white">
+      <section className="divide-y divide-[#ECEEF2] overflow-hidden gf-card">
+        <div className="px-6 py-5">
+          <WordHead icon={CalendarRange} tint={TINT.navy} title="Plans" detail={`${plans.filter((p) => p.status === 'Published').length} published · ${plans.filter((p) => p.status === 'Needs approval').length} waiting for approval`} />
+        </div>
         {plans.map((p) => {
           const days = planDays(p, p.forms[0]);
           const c = checkPlan(days, coversWholeBible(p));
@@ -72,18 +75,29 @@ export function ReadingPlansTab() {
             c.longDays.length && `${c.longDays.length} days too long`,
           ].filter(Boolean);
           return (
-            <div key={p.id} className="flex flex-wrap items-start justify-between gap-4 p-5" data-plan-row={p.id}>
-              <div className="max-w-2xl">
+            <div key={p.id} className="flex flex-wrap items-start justify-between gap-4 px-6 py-5" data-plan-row={p.id}>
+              <div className="flex max-w-2xl items-start gap-3.5">
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] ${p.builtin ? TINT.navy : TINT.lemon}`}>
+                {(() => { const Icon = p.builtin ? PLAN_ICON[p.builtin] ?? BookOpen : Users; return <Icon className="h-5 w-5" aria-hidden="true" />; })()}
+              </span>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[15px] font-bold text-[#1B2A4E]">{p.name}</span>
-                  <span className="rounded-full bg-[#F5F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#5C636B]">{p.status} · version {p.version}</span>
-                  <span className="rounded-full bg-[#E1F3F1] px-2 py-0.5 text-[11px] font-semibold text-[#1B2A4E]">{p.forms.map((f) => FORM_LABEL[f]).join(' or ')}</span>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${p.status === 'Published' ? 'bg-[#3BA776]/[0.12] text-[#246E4C]' : p.status === 'Needs approval' ? 'bg-[#F0A23B]/[0.14] text-[#945B12]' : 'bg-[#F2F4F8] text-[#5C636B]'}`}>
+                    {p.status === 'Needs approval' ? <Send className="h-3.5 w-3.5" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {p.status} · version {p.version}
+                  </span>
                 </div>
-                <p className="mt-1 text-[13px] text-[#2F3640]">{p.readingTime} · {days.length} readings · church dates from {p.churchStart}</p>
+                <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-[#5C636B]">
+                  <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden="true" />{p.readingTime}</span>
+                  <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />{p.forms.map((f) => FORM_LABEL[f]).join(' or ')}</span>
+                  <span className="inline-flex items-center gap-1"><Flag className="h-3.5 w-3.5" aria-hidden="true" />Church dates from {p.churchStart}</span>
+                </p>
                 <p className={`mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold ${problems.length ? 'text-[#B42318]' : 'text-[#1E7B4F]'}`} data-plan-check={problems.length ? 'fail' : 'pass'}>
                   {problems.length ? <AlertTriangle className="h-4 w-4" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-                  {problems.length ? problems.join(', ') : coversWholeBible(p) ? 'All 1,189 chapters, each once' : 'Checks passed'}
+                  {problems.length ? problems.join(', ') : coversWholeBible(p) ? `All 1,189 chapters, each once · ${days.length} readings` : `Checks passed · ${days.length} readings`}
                 </p>
+              </div>
               </div>
               {p.status === 'Needs approval' && p.createdBy !== user.id && (
                 <button
@@ -107,9 +121,9 @@ export function ReadingPlansTab() {
         })}
       </section>
 
-      <section className="rounded-2xl border border-[#DDE0E6] bg-white p-6">
-        <h3 className="text-[15px] font-bold text-[#1B2A4E]">Create a church plan</h3>
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
+      <section className="gf-card p-6">
+        <WordHead as="h3" icon={Plus} tint={TINT.lemon} title="Create a church plan" detail="Someone other than you approves it before members can start it." />
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
           <label className="space-y-1 text-[13px]"><span className="block font-semibold text-[#1B2A4E]">Name</span><input value={name} onChange={(e) => setName(e.target.value)} className={`${input} w-full`} /></label>
           <label className="space-y-1 text-[13px]"><span className="block font-semibold text-[#1B2A4E]">Purpose</span><input value={purpose} onChange={(e) => setPurpose(e.target.value)} className={`${input} w-full`} /></label>
           <label className="space-y-1 text-[13px] md:col-span-2"><span className="block font-semibold text-[#1B2A4E]">Introduction</span><input value={intro} onChange={(e) => setIntro(e.target.value)} className={`${input} w-full`} /></label>

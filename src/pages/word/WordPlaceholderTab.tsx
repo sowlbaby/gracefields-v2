@@ -1,3 +1,5 @@
+import { Hourglass } from 'lucide-react';
+
 export function WordPlaceholderTab({
   title,
   description,
@@ -8,7 +10,8 @@ export function WordPlaceholderTab({
   phase: string;
 }) {
   return (
-    <section className="rounded-2xl border border-[#DDE0E6] bg-white p-10 text-center">
+    <section className="gf-card p-10 text-center">
+      <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#E1F3F1] text-[#1E6B63]"><Hourglass className="h-6 w-6" aria-hidden="true" /></span>
       <span className="inline-block rounded-full bg-[#E1F3F1] px-3 py-1 text-[12px] font-semibold text-[#1B2A4E]">
         Scheduled for {phase}
       </span>

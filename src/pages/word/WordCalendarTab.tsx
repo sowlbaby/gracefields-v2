@@ -11,6 +11,7 @@ import {
   Copy,
   Sparkles,
 } from 'lucide-react';
+import { TINT, WordHead } from '../../components/word/WordHeroCard';
 import { useSettings } from '../../context/SettingsContext';
 import {
   addDaysIso,
@@ -154,7 +155,7 @@ export function WordCalendarTab() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* Month Grid */}
-        <section className="rounded-2xl border border-[#DDE0E6] bg-white p-6">
+        <section className="gf-card p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <button
@@ -284,17 +285,9 @@ export function WordCalendarTab() {
         </section>
 
         {/* Day Inspector Panel */}
-        <aside className="space-y-4 rounded-2xl border border-[#DDE0E6] bg-white p-6">
+        <aside className="space-y-4 gf-card p-6">
           <div className="flex items-center gap-2 border-b border-[#ECEEF2] pb-3">
-            <CalendarIcon className="h-5 w-5 text-[#1B2A4E]" aria-hidden="true" />
-            <div>
-              <h3 className="text-[16px] font-bold text-[#1B2A4E]">{selectedDate}</h3>
-              {selectedMarks.special && (
-                <p className="text-[12px] font-semibold text-[#1B2A4E]">
-                  Special day: {selectedMarks.special.label}
-                </p>
-              )}
-            </div>
+            <WordHead as="h3" icon={CalendarIcon} tint={TINT.teal} title={new Date(`${selectedDate}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} detail={selectedMarks.special ? `Special day: ${selectedMarks.special.label}` : 'Selected day'} />
           </div>
 
           <div className="space-y-3 text-[13px]">
