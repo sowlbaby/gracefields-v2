@@ -17,6 +17,7 @@ export type DashboardZoneId =
   | 'ministry'
   | 'finance'
   | 'care'
+  | 'administration'
   | 'branches';
 
 export interface ZoneLayoutItem {
@@ -34,6 +35,7 @@ export const DEFAULT_ZONE_LAYOUT: ZoneLayoutItem[] = [
   { id: 'ministry', label: 'Ministry', visible: true },
   { id: 'finance', label: 'Finance', visible: true },
   { id: 'care', label: 'Care & communication', visible: true },
+  { id: 'administration', label: 'Administration', visible: true },
   { id: 'branches', label: 'Branches', visible: true },
 ];
 

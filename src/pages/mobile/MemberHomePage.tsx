@@ -62,9 +62,10 @@ const PrivacyTab = lazy(() => import('../member/PrivacyTab').then((m) => ({ defa
 const SecurityTab = lazy(() => import('../member/SecurityTab').then((m) => ({ default: m.SecurityTab })));
 const ServicesTab = lazy(() => import('../member/ServicesTab').then((m) => ({ default: m.ServicesTab })));
 const ServiceDetail = lazy(() => import('../member/ServicesTab').then((m) => ({ default: m.ServiceDetail })));
+const BibleTab = lazy(() => import('../member/BibleTab').then((m) => ({ default: m.BibleTab })));
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
 const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'children'];
 
@@ -280,6 +281,11 @@ export function MemberHomePage() {
           <CompactContext.Provider value>
             <PrayerTab personName={me.fullName} />
           </CompactContext.Provider>
+        </div>
+      )}
+      {tab === 'bible' && (
+        <div data-member-section="bible">
+          <BibleTab />
         </div>
       )}
       {signingOut && <SignOutSheet onClose={() => setSigningOut(false)} />}

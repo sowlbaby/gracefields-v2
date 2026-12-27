@@ -116,6 +116,14 @@ export const DEFAULT_CHAINS: ChainDef[] = [
   { id: 'announcement-church', name: 'Whole church announcement', group: 'Communication and events', submitter: 'any', submitterLabel: 'Head of Administration or Resident Pastor', order: 'sequence', churchOnly: true, steps: [step('general-overseer', { backup: 'head-admin', limitHours: 12, remindHours: 4 })] },
   { id: 'hq-event', name: 'HQ event', group: 'Communication and events', submitter: 'any', submitterLabel: 'Event coordinator', order: 'sequence', churchOnly: true, measure: 'amount', steps: [step('head-admin'), step('general-overseer')] },
   { id: 'publish-settings', name: 'Publishing changes to rules, roles or features', group: 'Settings', submitter: 'any', submitterLabel: 'Settings editor', order: 'sequence', churchOnly: true, steps: [step('general-overseer', { backup: 'head-admin', limitHours: 72 })] },
+  { id: 'vault-document', name: 'Document vault approval', group: 'Administration', submitter: 'church-secretary', order: 'sequence', steps: [step('resident-pastor', { backup: 'associate-pastor', limitHours: 48, remindHours: 24 }), step('head-admin', { backup: 'general-overseer', limitHours: 72, remindHours: 24 })] },
+  { id: 'church-letter', name: 'Official letter request', group: 'Administration', submitter: 'any', submitterLabel: 'Member or staff', order: 'sequence', steps: [step('church-secretary', { limitHours: 48, remindHours: 24 }), step('resident-pastor', { backup: 'associate-pastor', limitHours: 48, remindHours: 24 })] },
+  { id: 'certificate-issue', name: 'Certificate issue', group: 'Administration', submitter: 'church-secretary', order: 'sequence', steps: [step('resident-pastor', { backup: 'associate-pastor', limitHours: 72, remindHours: 24 })] },
+  { id: 'asset-disposal', name: 'Asset disposal', group: 'Administration', submitter: 'head-admin', order: 'sequence', churchOnly: true, steps: [step('general-overseer', { limitHours: 72, remindHours: 24 })] },
+  { id: 'facility-booking', name: 'Room and vehicle booking', group: 'Administration', submitter: 'any', submitterLabel: 'Leader or staff', order: 'sequence', steps: [step('church-secretary', { limitHours: 24, remindHours: 8 }), step('resident-pastor', { backup: 'associate-pastor', limitHours: 24, remindHours: 12 })] },
+  { id: 'devotional-publish', name: 'Daily devotional approval', group: 'Daily Word', submitter: 'any', submitterLabel: 'Approved writer or pastor', order: 'sequence', steps: [step('resident-pastor', { backup: 'associate-pastor', limitHours: 24, remindHours: 12 }), step('general-overseer', { backup: 'head-admin', limitHours: 48, remindHours: 24 })] },
+  { id: 'devotional-twi', name: 'Twi devotional review', group: 'Daily Word', submitter: 'any', submitterLabel: 'Twi editor or writer', order: 'sequence', steps: [step('resident-pastor', { backup: 'associate-pastor', limitHours: 48, remindHours: 24 })] },
+  { id: 'reading-plan', name: 'Bible reading plan approval', group: 'Daily Word', submitter: 'any', submitterLabel: 'Discipleship lead or pastor', order: 'sequence', churchOnly: true, steps: [step('resident-pastor', { backup: 'head-admin', limitHours: 48, remindHours: 24 }), step('general-overseer', { limitHours: 72, remindHours: 24 })] },
 ];
 
 export const SEED_APPROVALS: ApprovalsState = { chains: DEFAULT_CHAINS, branch: {} };
@@ -129,7 +137,8 @@ export const chainKey = (b: BranchId, id: string) => `${b}|${id}`;
 export function chainFor(s: WithApprovals, id: string, b?: BranchId): { chain: ChainDef; customised: boolean } {
   const a = approvalsOf(s);
   const own = b ? a.branch[chainKey(b, id)] : undefined;
-  return { chain: own ?? a.chains.find((c) => c.id === id)!, customised: !!own };
+  const fallback = a.chains.find((c) => c.id === id) ?? DEFAULT_CHAINS.find((c) => c.id === id)!;
+  return { chain: own ?? fallback, customised: !!own };
 }
 
 export const positionLabel = (p: PositionRef | 'any', chain?: ChainDef) => (p === 'any' ? chain?.submitterLabel ?? 'Anyone allowed to submit' : POSITION_BY_ID[p]?.label ?? p);

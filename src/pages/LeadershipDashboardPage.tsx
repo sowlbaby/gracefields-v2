@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  FolderLock,
   HeartHandshake,
   Layers,
   SlidersHorizontal,
@@ -26,6 +27,7 @@ import {
 import { useAuthRole } from '../context/AuthRoleContext';
 import { UserRoleId } from '../types';
 import { AdminDataQualityCard } from '../components/dashboard/AdminDataQualityCard';
+import { AdministrationZone, useAdminSummary } from '../components/dashboard/AdministrationZone';
 import { BranchesZone } from '../components/dashboard/BranchesZone';
 import { CareZone } from '../components/dashboard/CareZone';
 import {
@@ -71,10 +73,11 @@ const ROLE_ALLOWED_ZONES: Record<UserRoleId, DashboardZoneId[]> = {
     'ministry',
     'finance',
     'care',
+    'administration',
     'branches',
   ],
-  pastor: ['today', 'this-week', 'growth', 'people', 'care'],
-  'head-admin': ['today', 'this-week', 'people', 'branches'],
+  pastor: ['today', 'this-week', 'growth', 'people', 'care', 'administration'],
+  'head-admin': ['today', 'this-week', 'people', 'administration', 'branches'],
   'gem-accountant': ['finance'],
   hod: ['today'],
   minister: ['today'],
@@ -84,7 +87,7 @@ const ROLE_ALLOWED_ZONES: Record<UserRoleId, DashboardZoneId[]> = {
   counter: ['today'],
   leader: ['today', 'this-week', 'people', 'ministry'],
   assimilation: ['today', 'this-week', 'growth'],
-  admin: ['today', 'overview', 'this-week'],
+  admin: ['today', 'overview', 'this-week', 'administration'],
   member: ['today', 'this-week'],
 };
 
@@ -100,6 +103,7 @@ const SECTION_HEADINGS: Record<
   ministry: { title: 'Ministry', seeAllPath: '/groups' },
   finance: { title: 'Finance', seeAllPath: '/finance' },
   care: { title: 'Care & communication', seeAllPath: '/care' },
+  administration: { title: 'Administration', seeAllPath: '/admin' },
   branches: { title: 'Branches', seeAllPath: '/settings' },
 };
 
@@ -363,6 +367,7 @@ export function LeadershipDashboardPage() {
     const c = myCareCounts(settingsUser, careStore, careCtx());
     return c.requests + c.cases;
   }, [settingsUser, careStore]);
+  const adminSummary = useAdminSummary(selectedBranchId);
 
   const islandItems = useMemo<IslandSectionItem[]>(() => {
     const iconMap: Record<DashboardZoneId, typeof Sparkles> = {
@@ -374,6 +379,7 @@ export function LeadershipDashboardPage() {
       ministry: Layers,
       finance: Wallet,
       care: HeartHandshake,
+      administration: FolderLock,
       branches: Building2,
     };
     const shortLabels: Record<DashboardZoneId, string> = {
@@ -385,6 +391,7 @@ export function LeadershipDashboardPage() {
       ministry: 'Ministry',
       finance: 'Finance',
       care: 'Care',
+      administration: 'Admin',
       branches: 'Branches',
     };
 
@@ -428,6 +435,11 @@ export function LeadershipDashboardPage() {
           hasAlert = true;
           alertLabel = 'Low SMS';
           break;
+        case 'administration':
+          keyStat = `${adminSummary.needsApproval} approvals`;
+          hasAlert = adminSummary.overdueItems > 0;
+          alertLabel = adminSummary.overdueItems > 0 ? `${adminSummary.overdueItems} overdue` : undefined;
+          break;
         case 'branches': {
           const missing = lateReportsCount + pendingReportsCount;
           keyStat = `${BRANCH_PERFORMANCE.length} loc`;
@@ -456,6 +468,8 @@ export function LeadershipDashboardPage() {
     metrics.totalBranches,
     openAttentionCount,
     openCareCases,
+    adminSummary.needsApproval,
+    adminSummary.overdueItems,
     pendingReportsCount,
     selectedBranchId,
     visibleLayout,
@@ -690,6 +704,13 @@ export function LeadershipDashboardPage() {
             onNavigate={navigate}
           />
         );
+      case 'administration':
+        return (
+          <AdministrationZone
+            selectedBranchId={selectedBranchId}
+            onNavigate={navigate}
+          />
+        );
       case 'branches':
         return (
           <BranchesZone
@@ -894,7 +915,7 @@ export function LeadershipDashboardPage() {
       {/* Admin role variant extra: Data quality card */}
       {roleId === 'admin' && (
         <div className="mt-8 space-y-4">
-          <SectionTitle title="Administration" />
+          <SectionTitle title="Data quality" />
           <AdminDataQualityCard onNavigate={navigate} />
         </div>
       )}

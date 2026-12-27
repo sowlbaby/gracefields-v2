@@ -26,7 +26,7 @@ const TAB_FEATURE: Record<string, string> = {
   checkin: 'attendance.self', attendance: 'attendance',
   events: 'events', event: 'events', register: 'events.registration',
   children: 'children', groups: 'groups', prayer: 'prayer', journey: 'assimilation',
-  giving: 'finance', give: 'finance', chat: 'communication',
+  giving: 'finance', give: 'finance', chat: 'communication', bible: 'dailyWord',
 };
 
 /** Check 11: a feature switched off for the member's branch disappears, and its address does not open. */

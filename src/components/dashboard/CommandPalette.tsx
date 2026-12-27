@@ -7,9 +7,11 @@ import {
   Clock,
   CornerDownLeft,
   FileSpreadsheet,
+  FolderLock,
   HeartHandshake,
   LucideIcon,
   MessageSquare,
+  Package,
   PhoneMissed,
   Search,
   Send,
@@ -19,6 +21,8 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { canRoleSeeAdmin } from '../../admin/access';
+import { useAuthRole } from '../../context/AuthRoleContext';
 import { DashboardZoneId } from './CustomiseDrawer';
 import { IslandSectionItem } from './DynamicIsland';
 
@@ -140,6 +144,38 @@ export const COMMAND_FEATURES: CommandItem[] = [
   },
 ];
 
+const ADMIN_COMMANDS: CommandItem[] = [
+  {
+    id: 'feat-admin-vault',
+    group: 'Features',
+    label: 'Document Vault',
+    subtitle: 'Files, approvals, retention & paper index',
+    keywords: 'vault documents files pdf minutes policies',
+    icon: FolderLock,
+    sectionId: 'administration',
+    cardId: 'card-administration',
+    routePath: '/admin/documents',
+  },
+  {
+    id: 'feat-admin-assets',
+    group: 'Features',
+    label: 'Assets & borrowing',
+    subtitle: 'Register, loans, faults & stock count',
+    keywords: 'equipment borrow assets inventory supplies',
+    icon: Package,
+    routePath: '/admin/assets',
+  },
+  {
+    id: 'qa-admin-book',
+    group: 'Quick actions',
+    label: 'Book room or equipment',
+    subtitle: 'Calendar with clash checks',
+    keywords: 'room hall vehicle booking schedule',
+    icon: CalendarPlus,
+    routePath: '/admin/bookings',
+  },
+];
+
 export const COMMAND_QUICK_ACTIONS: CommandItem[] = [
   {
     id: 'qa-visitor',
@@ -225,6 +261,7 @@ export function CommandPalette({
   onJumpCard,
   onNavigate,
 }: CommandPaletteProps) {
+  const { roleId } = useAuthRole();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [recentIds, setRecentIds] = useState<string[]>(() => loadRecentIds());
@@ -241,8 +278,9 @@ export function CommandPalette({
       icon: sec.icon,
       sectionId: sec.id,
     }));
-    return [...sectionItems, ...COMMAND_FEATURES, ...COMMAND_QUICK_ACTIONS];
-  }, [sections]);
+    const roleAdmin = canRoleSeeAdmin(roleId) ? ADMIN_COMMANDS : [];
+    return [...sectionItems, ...COMMAND_FEATURES, ...COMMAND_QUICK_ACTIONS, ...roleAdmin];
+  }, [sections, roleId]);
 
   const groupedResults = useMemo(() => {
     const q = query.trim().toLowerCase();

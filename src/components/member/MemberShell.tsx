@@ -27,10 +27,10 @@ function CheckInSync() {
 
 /** Portal sections opened from Me, and from Home. Back returns to their parent tab. */
 export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
-const UNDER_HOME = ['prayer', 'news', 'card', 'give', 'events'];
+const UNDER_HOME = ['prayer', 'news', 'card', 'give', 'events', 'bible'];
 const TITLES: Record<string, MemberKey> = {
   profile: 'title.profile', family: 'title.family', groups: 'title.groups', privacy: 'title.privacy', security: 'title.security',
-  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children',
+  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible',
 };
 
 function pathTitle(pathname: string): MemberKey | null {
@@ -121,7 +121,7 @@ export function MemberShell() {
   const tab = new URLSearchParams(search).get('tab') ?? 'home';
   const onPortal = pathname === '/mobile/member';
   const items: { id: string; label: string; to: string; icon: typeof Home; active: boolean; centre?: boolean }[] = [
-    { id: 'home', label: t('nav.home'), to: '/mobile/member', icon: Home, active: onPortal && (tab === 'home' || tab === 'prayer' || tab === 'card' || (tab === 'news' && chatOn)) },
+    { id: 'home', label: t('nav.home'), to: '/mobile/member', icon: Home, active: onPortal && (tab === 'home' || tab === 'prayer' || tab === 'card' || tab === 'bible' || (tab === 'news' && chatOn)) },
     { id: 'services', label: t('nav.services'), to: '/mobile/member?tab=services', icon: CalendarDays, active: pathname.startsWith('/services') || (onPortal && ['services', 'service', 'duties'].includes(tab)) },
     { id: 'checkin', label: t('nav.checkin'), to: '/mobile/member?tab=checkin', icon: ScanLine, active: onPortal && tab === 'checkin', centre: true },
     chatOn

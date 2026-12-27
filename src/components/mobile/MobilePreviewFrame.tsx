@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { canRoleSeeAdmin } from '../../admin/access';
 import { useAuthRole } from '../../context/AuthRoleContext';
 
 const MOBILE_TABS = [
@@ -7,19 +8,21 @@ const MOBILE_TABS = [
   { label: 'Outreach', path: '/mobile/outreach' },
   { label: 'Roll call', path: '/mobile/rollcall' },
   { label: 'Member', path: '/mobile/member' },
+  { label: 'Admin', path: '/mobile/admin' },
 ];
 
 export function MobilePreviewFrame({ children }: { children: ReactNode }) {
   const { roleId } = useAuthRole();
+  const visibleTabs = MOBILE_TABS.filter((tab) => tab.path !== '/mobile/admin' || canRoleSeeAdmin(roleId));
   return (
     <div className="-mx-5 flex flex-col items-center gap-6 sm:mx-0 sm:py-2">
-      {/* Quick switcher between the 4 mobile views (staff previews only; members just see their app) */}
+      {/* Quick switcher between mobile views (staff previews only; members just see their app) */}
       <nav
         hidden={roleId === 'member'}
         aria-label="Mobile screen switcher"
         className="gf-soft-shadow inline-flex flex-wrap items-center justify-center gap-1 rounded-full bg-white p-1.5"
       >
-        {MOBILE_TABS.map((tab) => (
+        {visibleTabs.map((tab) => (
           <NavLink
             key={tab.path}
             to={tab.path}

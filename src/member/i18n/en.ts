@@ -126,6 +126,7 @@ export const en = {
   'title.family': 'Family',
   'title.privacy': 'Privacy',
   'title.security': 'Security',
+  'title.bible': 'Bible',
   'me.record': 'My record',
   'me.app': 'App',
 

@@ -107,7 +107,7 @@ export function AppShell() {
 
   // Settings fills the screen and scrolls inside its own area (it renders its own top bar, which scrolls away).
   // Members never get these full screen layouts: their pages there show Page not found inside the normal shell.
-  if (roleId !== 'member' && (pathname.startsWith('/settings') || pathname.startsWith('/analytics') || pathname.startsWith('/communication') || pathname.startsWith('/care'))) {
+  if (roleId !== 'member' && (pathname.startsWith('/settings') || pathname.startsWith('/analytics') || pathname.startsWith('/communication') || pathname.startsWith('/care') || pathname.startsWith('/admin'))) {
     return (
       <div className="h-[100dvh] overflow-hidden bg-[#F4F6FA] text-[#363F48]">
         <SessionGuard />

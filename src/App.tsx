@@ -19,6 +19,7 @@ import { FinanceGate } from './components/finance/FinanceGate';
 import { ServicesProvider } from './context/ServicesContext';
 import { EventRegProvider } from './context/EventRegContext';
 import { SettingsProvider } from './context/SettingsContext';
+import { AdminProvider } from './context/AdminContext';
 import { FeatureGate } from './components/settings/FeatureGate';
 
 /** Shown for a moment while a page downloads the first time. */
@@ -92,6 +93,12 @@ const TransfersPage = lazy(() => import('./pages/TransfersPage').then((m) => ({ 
 const WeeklyReportPage = lazy(() => import('./pages/WeeklyReportPage').then((m) => ({ default: m.WeeklyReportPage })));
 const FinanceLedgerPage = lazy(() => import('./pages/FinanceLedgerPage').then((m) => ({ default: m.FinanceLedgerPage })));
 const PledgesPage = lazy(() => import('./pages/PledgesPage').then((m) => ({ default: m.PledgesPage })));
+const BibleLibraryPage = lazy(() => import('./pages/word/BibleLibraryPage').then((m) => ({ default: m.BibleLibraryPage })));
+const WordLayout = lazy(() => import('./pages/word/WordLayout').then((m) => ({ default: m.WordLayout })));
+const WordCalendarTab = lazy(() => import('./pages/word/WordCalendarTab').then((m) => ({ default: m.WordCalendarTab })));
+const DevotionalsTab = lazy(() => import('./pages/word/DevotionalsTab').then((m) => ({ default: m.DevotionalsTab })));
+const MemoryVersesTab = lazy(() => import('./pages/word/MemoryVersesTab').then((m) => ({ default: m.MemoryVersesTab })));
+const WordPlaceholderTab = lazy(() => import('./pages/word/WordPlaceholderTab').then((m) => ({ default: m.WordPlaceholderTab })));
 const RequisitionsPage = lazy(() => import('./pages/RequisitionsPage').then((m) => ({ default: m.RequisitionsPage })));
 const ReconcilePage = lazy(() => import('./pages/ReconcilePage').then((m) => ({ default: m.ReconcilePage })));
 const ReceiptsPage = lazy(() => import('./pages/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })));
@@ -114,6 +121,20 @@ const PersonFormPage = lazy(() => import('./pages/PersonFormPage').then((m) => (
 const CareLayout = lazy(() => import('./pages/care/CareLayout').then((m) => ({ default: m.CareLayout })));
 const AnalyticsLayout = lazy(() => import('./pages/analytics/AnalyticsLayout').then((m) => ({ default: m.AnalyticsLayout })));
 const SettingsLayout = lazy(() => import('./pages/settings/SettingsLayout').then((m) => ({ default: m.SettingsLayout })));
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })));
+const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage })));
+const AdminDocumentsPage = lazy(() => import('./pages/admin/AdminDocumentsPage').then((m) => ({ default: m.AdminDocumentsPage })));
+const AdminFilePage = lazy(() => import('./pages/admin/AdminFilePage').then((m) => ({ default: m.AdminFilePage })));
+const AdminRequestsPage = lazy(() => import('./pages/admin/AdminRequestsPage').then((m) => ({ default: m.AdminRequestsPage })));
+const AdminMeetingsPage = lazy(() => import('./pages/admin/AdminMeetingsPage').then((m) => ({ default: m.AdminMeetingsPage })));
+const AdminAssetsPage = lazy(() => import('./pages/admin/AdminAssetsPage').then((m) => ({ default: m.AdminAssetsPage })));
+const AdminAssetOpsPage = lazy(() => import('./pages/admin/AdminAssetOpsPage').then((m) => ({ default: m.AdminAssetOpsPage })));
+const AdminBookingsPage = lazy(() => import('./pages/admin/AdminBookingsPage').then((m) => ({ default: m.AdminBookingsPage })));
+const AdminCompliancePage = lazy(() => import('./pages/admin/AdminCompliancePage').then((m) => ({ default: m.AdminCompliancePage })));
+const AdminContractsPage = lazy(() => import('./pages/admin/AdminContractsPage').then((m) => ({ default: m.AdminContractsPage })));
+const AdminRecordsPage = lazy(() => import('./pages/admin/AdminRecordsPage').then((m) => ({ default: m.AdminRecordsPage })));
+const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })));
+const AdminMobilePage = lazy(() => import('./pages/mobile/AdminMobilePage').then((m) => ({ default: m.AdminMobilePage })));
 const FinanceTransfersPage = lazy(() => import('./pages/FinanceTransfersPage').then((m) => ({ default: m.FinanceTransfersPage })));
 const VisitorPaperPage = lazy(() => import('./pages/VisitorPaperPage').then((m) => ({ default: m.VisitorPaperPage })));
 const VisitorProfilePage = lazy(() => import('./pages/VisitorProfilePage').then((m) => ({ default: m.VisitorProfilePage })));
@@ -138,6 +159,7 @@ export default function App() {
               <FinanceProvider>
               <ServicesProvider>
               <EventRegProvider>
+                <AdminProvider>
                 <HashRouter>
                   <CareSettingsBridge />
                   <UpdateBanner />
@@ -241,6 +263,24 @@ export default function App() {
                       <Route path="/communication/*" element={<FeatureGate feature="communication"><CommunicationLayout /></FeatureGate>} />
                       <Route path="/reports" element={<Navigate to="/analytics/reports" replace />} />
                       <Route path="/analytics/*" element={<AnalyticsLayout />} />
+                      <Route path="/admin" element={<AdminLayout />}>
+                        <Route index element={<AdminOverviewPage />} />
+                        <Route path="documents" element={<AdminDocumentsPage />} />
+                        <Route path="documents/:docId" element={<AdminFilePage />} />
+                        <Route path="assets" element={<AdminAssetsPage />} />
+                        <Route path="assets/borrowed" element={<AdminAssetsPage />} />
+                        <Route path="assets/maintenance" element={<AdminAssetsPage />} />
+                        <Route path="assets/stock" element={<AdminAssetOpsPage />} />
+                        <Route path="assets/supplies" element={<AdminAssetOpsPage />} />
+                        <Route path="assets/disposed" element={<AdminAssetOpsPage />} />
+                        <Route path="bookings/*" element={<AdminBookingsPage />} />
+                        <Route path="meetings/*" element={<AdminMeetingsPage />} />
+                        <Route path="requests/*" element={<AdminRequestsPage />} />
+                        <Route path="records/contracts" element={<AdminContractsPage />} />
+                        <Route path="records/*" element={<AdminRecordsPage />} />
+                        <Route path="compliance/*" element={<AdminCompliancePage />} />
+                        <Route path="reports" element={<AdminReportsPage />} />
+                      </Route>
                       <Route path="/settings" element={<SettingsLayout />}>
                         <Route index element={<SettingsOverviewPage />} />
                         <Route path="branches" element={<BranchesPage />} />
@@ -257,11 +297,22 @@ export default function App() {
                       <Route path="/mobile/outreach" element={<FeatureGate feature="visitors"><OutreachTaskPage /></FeatureGate>} />
                       <Route path="/mobile/rollcall" element={<FeatureGate feature="groups.homecells"><HomecellRollCallPage /></FeatureGate>} />
                       <Route path="/mobile/member" element={<MemberHomePage />} />
+                      <Route path="/word" element={<WordLayout />}>
+                        <Route index element={<WordCalendarTab />} />
+                        <Route path="devotionals" element={<DevotionalsTab />} />
+                        <Route path="verses" element={<MemoryVersesTab />} />
+                        <Route path="plans" element={<WordPlaceholderTab title="Reading plans" description="Whole Bible (1-year balanced & 2-year), New Testament, Gospels, Psalms & Proverbs, and custom church plans." phase="Phase 4" />} />
+                        <Route path="library" element={<BibleLibraryPage embedded />} />
+                        <Route path="questions" element={<WordPlaceholderTab title="Questions from members" description="Answer questions submitted from devotionals privately without exposing member reading activity." phase="Phase 7" />} />
+                        <Route path="insights" element={<WordPlaceholderTab title="Aggregate insights" description="High-level totals only with small-cell (< 5) suppression. Never shows member names, journals, or missed days." phase="Phase 7" />} />
+                      </Route>
+                      <Route path="/mobile/admin" element={<AdminMobilePage />} />
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Route>
                   </Routes>
                   </Suspense>
                 </HashRouter>
+                </AdminProvider>
               </EventRegProvider>
               </ServicesProvider>
               </FinanceProvider>

@@ -98,6 +98,22 @@ export const ALL_NAV_ITEMS: NavItemConfig[] = [
     stepNumber: 7,
   },
   {
+    id: 'administration',
+    label: 'Administration',
+    path: '/admin',
+    icon: 'FolderLock',
+    section: 'core',
+    stepNumber: 7,
+  },
+  {
+    id: 'daily-word',
+    label: 'Daily Word',
+    path: '/word',
+    icon: 'BookOpen',
+    section: 'core',
+    stepNumber: 7,
+  },
+  {
     id: 'settings',
     label: 'Settings',
     path: '/settings',
@@ -163,6 +179,8 @@ export const ROLES: RoleConfig[] = [
       'finance',
       'communication',
       'reports',
+      'administration',
+      'daily-word',
       'settings',
       'mobile-akwaaba',
     ],
@@ -194,6 +212,8 @@ export const ROLES: RoleConfig[] = [
       'services',
       'communication',
       'reports',
+      'administration',
+      'daily-word',
     ],
     quickAction: {
       label: 'Open my care',
@@ -222,6 +242,8 @@ export const ROLES: RoleConfig[] = [
       'services',
       'communication',
       'reports',
+      'administration',
+      'daily-word',
       'settings',
     ],
     quickAction: {
@@ -240,7 +262,7 @@ export const ROLES: RoleConfig[] = [
     initials: 'JB',
     branchScope: 'All 9 locations',
     defaultPath: '/finance/reports',
-    navIds: ['leadership-dashboard', 'people', 'attendance', 'groups', 'prayer', 'services', 'finance', 'reports', 'settings', 'communication'],
+    navIds: ['leadership-dashboard', 'people', 'attendance', 'groups', 'prayer', 'services', 'finance', 'reports', 'administration', 'daily-word', 'settings', 'communication'],
     quickAction: {
       label: 'Check weekly reports',
       helper: 'Forward or return',

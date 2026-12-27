@@ -50,6 +50,8 @@ export interface NavItemConfig {
     | 'Wallet'
     | 'MessageSquare'
     | 'BarChart3'
+    | 'FolderLock'
+    | 'BookOpen'
     | 'Settings'
     | 'Smartphone'
     | 'ClipboardList'

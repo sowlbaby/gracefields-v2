@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  FolderLock,
   HeartHandshake,
   Lock,
   MessageCircle,
@@ -33,6 +34,7 @@ import { careCtx, useCare } from '../care/store';
 import { myCareCounts } from '../care/counts';
 import { isResidentPastor } from '../care/access';
 import { activityRule, earlyWarnings } from '../settings/processes';
+import { useAdminSummary } from '../components/dashboard/AdministrationZone';
 
 function absenteeStatusVariant(status: AbsenteeRow['followUpStatus']) {
   if (status === 'Overdue') return 'danger' as const;
@@ -61,6 +63,7 @@ export function PastorDashboardPage() {
   // Prayer and care figures are personal: only what this pastor may open.
   const { store: careStore } = useCare();
   const care = myCareCounts(me, careStore, careCtx());
+  const adminSummary = useAdminSummary();
 
   const [activeAbsentee, setActiveAbsentee] = useState<AbsenteeRow | null>(null);
   const [absenteeNote, setAbsenteeNote] = useState('');
@@ -549,6 +552,59 @@ export function PastorDashboardPage() {
           )}
         </section>
       </div>
+
+      {/* Branch-scoped Office & Administration card */}
+      <section className="gf-card p-6" aria-labelledby="pastor-admin-title">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#E8ECF5] text-[#1B2A4E]">
+              <FolderLock className="h-5 w-5" />
+            </span>
+            <h2 id="pastor-admin-title" className="text-[16px] font-semibold text-[#1B2A4E]">
+              Office & Administration
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/admin')}
+            className="inline-flex h-10 items-center justify-center rounded-full bg-[#1B2A4E] px-5 text-[12.5px] font-bold text-white hover:bg-[#2B4373]"
+          >
+            Open Administration
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => navigate('/admin/requests')}
+            className="rounded-[16px] bg-[#F2F4F8] p-4 text-left transition-colors hover:bg-[#E8ECF5]"
+          >
+            <p className="text-[24px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
+              {adminSummary.needsApproval}
+            </p>
+            <p className="mt-1.5 text-[12px] font-semibold text-[#5C636B]">Pending approvals</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/admin/compliance')}
+            className="rounded-[16px] bg-[#F2F4F8] p-4 text-left transition-colors hover:bg-[#E8ECF5]"
+          >
+            <p className="text-[24px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
+              {adminSummary.expiringSoon}
+            </p>
+            <p className="mt-1.5 text-[12px] font-semibold text-[#5C636B]">Expiring in 60 days</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/admin/assets/borrowed')}
+            className="rounded-[16px] bg-[#F2F4F8] p-4 text-left transition-colors hover:bg-[#E8ECF5]"
+          >
+            <p className="text-[24px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
+              {adminSummary.equipmentOut}
+            </p>
+            <p className="mt-1.5 text-[12px] font-semibold text-[#5C636B]">Equipment out now</p>
+          </button>
+        </div>
+      </section>
 
       {/* Log Absentee Contact Modal */}
       <Modal

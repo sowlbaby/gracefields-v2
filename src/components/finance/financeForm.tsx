@@ -4,6 +4,7 @@ import { Modal } from '../ui';
 import { Attachment, LEDGERS, LedgerId, MOMO_NETWORKS, Method, MomoNetwork, ledgerName } from '../../data/financeData';
 import { MethodIcon } from './financeUi';
 import { useFinanceLists } from '../../settings/useProcessRules';
+import { validateFileUpload } from '../../admin/fileService';
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const inputClass =
@@ -138,9 +139,12 @@ export function AttachmentField({ value, onChange, hint }: { value: Attachment |
   const [error, setError] = useState('');
   const pick = (file: File | undefined) => {
     if (!file) return;
-    const kind = file.type === 'application/pdf' ? 'pdf' : file.type.startsWith('image/') ? 'image' : null;
-    if (!kind) return setError('Only PDF or image files');
-    if (file.size > MAX_ATTACHMENT_BYTES) return setError('File is larger than 10 MB');
+    const res = validateFileUpload(file, {
+      maxBytes: MAX_ATTACHMENT_BYTES,
+      allowedTypes: ['pdf', 'image'],
+    });
+    if (!res.ok) return setError(res.error ?? 'Only PDF or image files');
+    const kind = res.fileType === 'pdf' ? 'pdf' : 'image';
     setError('');
     onChange({ name: file.name, sizeKb: Math.max(1, Math.round(file.size / 1024)), kind });
   };
