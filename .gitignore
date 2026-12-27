@@ -10,3 +10,6 @@ coverage/
 # npm is the package manager (package-lock.json). A bun.lock makes Cloudflare install with Bun and fail.
 bun.lock
 bun.lockb
+
+# TypeScript incremental build cache
+*.tsbuildinfo
