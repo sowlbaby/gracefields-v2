@@ -19,6 +19,7 @@ import { AutomationState, SEED_AUTOMATIONS } from './automations';
 import { testPath } from '../settings/approvals';
 import { AudienceFilter } from './types';
 import { Consent, ConsentChannel, Purpose } from './types';
+import { COMMS_KEY } from './readState';
 
 /**
  * What the service has sent, opt outs staff recorded, and which notices each user has read.
@@ -60,7 +61,7 @@ export interface CommsStore {
   prefs: Record<string, Prefs>;
 }
 
-const KEY = 'gf_comms_v1';
+const KEY = COMMS_KEY;
 export const EMPTY_COMMS: CommsStore = { log: { campaigns: [], deliveries: [] }, optOuts: [], read: {}, saved: [], automations: SEED_AUTOMATIONS, creditBought: 1850, announcements: [], reports: EMPTY_DELIVERY, chat: EMPTY_CHAT, prefs: {} };
 let cache: CommsStore | null = null;
 const listeners = new Set<() => void>();

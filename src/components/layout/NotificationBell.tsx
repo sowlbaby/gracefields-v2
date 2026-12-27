@@ -4,7 +4,7 @@ import { useAuthRole } from '../../context/AuthRoleContext';
 import { Bell, Lock } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { agoLabel, NOTICE_TABS, NoticeTab, noticesFor } from '../../comms/notifications';
-import { readComms, writeComms } from '../../comms/store';
+import { readNoticeIds } from '../../comms/readState';
 import { useCare } from '../../care/store';
 
 /** The bell: Needs action, Updates, Mentions. Each item opens its record. */
@@ -29,8 +29,8 @@ export function NotificationBell({ onOpen, phone = false }: { onOpen?: () => voi
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<NoticeTab>('action');
-  const [read, setRead] = useState<string[]>(() => readComms().read[user.id] ?? []);
-  useEffect(() => setRead(readComms().read[user.id] ?? []), [user.id]);
+  const [read, setRead] = useState<string[]>(() => readNoticeIds(user.id));
+  useEffect(() => setRead(readNoticeIds(user.id)), [user.id]);
   // Care alerts arrive while the page is open, so the bell listens to the care store too.
   const { store: careStore } = useCare();
   const notices = useMemo(() => noticesFor(user).map((n) => (roleId === 'member' && n.tab === 'mention' ? { ...n, tab: 'update' as const } : n)), [user, careStore, roleId]);
@@ -41,8 +41,11 @@ export function NotificationBell({ onOpen, phone = false }: { onOpen?: () => voi
   const markRead = (ids: string[]) => {
     const next = [...new Set([...read, ...ids])];
     setRead(next);
-    const s = readComms();
-    writeComms({ ...s, read: { ...s.read, [user.id]: next } });
+    // The full store loads only when something is marked read.
+    void import('../../comms/store').then(({ readComms, writeComms }) => {
+      const s = readComms();
+      writeComms({ ...s, read: { ...s.read, [user.id]: next } });
+    });
   };
 
   useEffect(() => {

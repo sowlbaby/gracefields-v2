@@ -134,6 +134,7 @@ const AdminCompliancePage = lazy(() => import('./pages/admin/AdminCompliancePage
 const AdminContractsPage = lazy(() => import('./pages/admin/AdminContractsPage').then((m) => ({ default: m.AdminContractsPage })));
 const AdminRecordsPage = lazy(() => import('./pages/admin/AdminRecordsPage').then((m) => ({ default: m.AdminRecordsPage })));
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })));
+const PublicDayPage = lazy(() => import('./pages/word/PublicDayPage').then((m) => ({ default: m.PublicDayPage })));
 const AdminMobilePage = lazy(() => import('./pages/mobile/AdminMobilePage').then((m) => ({ default: m.AdminMobilePage })));
 const FinanceTransfersPage = lazy(() => import('./pages/FinanceTransfersPage').then((m) => ({ default: m.FinanceTransfersPage })));
 const VisitorPaperPage = lazy(() => import('./pages/VisitorPaperPage').then((m) => ({ default: m.VisitorPaperPage })));
@@ -168,6 +169,8 @@ export default function App() {
                     <Route path="/login" element={<LoginPage />} />
                     {/* Open without signing in: emergency contacts only. */}
                     <Route path="/help-now" element={<HelpNowPage />} />
+                    {/* A shared devotional: that one day, no sign in. */}
+                    <Route path="/daily-word/:date" element={<PublicDayPage />} />
                     <Route path="/pwa-preview" element={<PwaPreviewPage />} />
                     <Route path="/welcome" element={<WelcomePage />} />
                     <Route path="/work" element={<WorkPage />} />

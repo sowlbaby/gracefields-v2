@@ -1,8 +1,5 @@
-import { lazy, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { readComms, useComms } from '../../comms/store';
-import { confirmRead, hasConfirmed, isCurrent, keyOf, sortForFeed, visibleTo } from '../../comms/announcements';
-import { getDirectory } from '../../comms/directory';
 import {
   Bell,
   Briefcase,
@@ -23,7 +20,6 @@ import {
 } from 'lucide-react';
 import { usePeople } from '../../context/PeopleContext';
 import { useSettingValue } from '../../settings/useProcessRules';
-import { useSettings } from '../../context/SettingsContext';
 import { scopeName } from '../../settings/branches';
 import { CompactContext } from '../communication/compact';
 import { PinGate } from '../../components/member/PinGate';
@@ -33,14 +29,15 @@ import { InstallApp } from '../../components/member/InstallApp';
 import { SignOutSheet } from '../../components/member/SignOutSheet';
 import { t } from '../../member/i18n';
 import { HomeTab } from '../member/HomeTab';
-import { Button as PwaButton, FieldPattern, Illustration, Section as PwaSection, StatusPill } from '../../components/pwa';
-import { CheckInTab } from '../member/CheckInTab';
-import { MyCard } from '../member/MyCard';
+import { Button as PwaButton, FieldPattern, Illustration } from '../../components/pwa';
 import { moneyOpensAt, profileOf, useRecords } from '../../member/records';
 import { card } from '../../components/member/memberUi';
 import { workPreviewRole, workVerified } from '../../work/roles';
+import { useAfterFirstScreen } from '../../member/afterFirstScreen';
 
-// Home, Check in and My card load with the app; other sections load when first opened.
+// Home loads with the app; other sections load when first opened.
+// Church news needs the comms store, so it follows the first screen.
+const MemberNews = lazy(() => import('../member/MemberNews').then((m) => ({ default: m.MemberNews })));
 const ChatPage = lazy(() => import('../communication/ChatPage').then((m) => ({ default: m.ChatPage })));
 const CurrentPage = lazy(() => import('../communication/AnnouncementsPages').then((m) => ({ default: m.CurrentPage })));
 const PreferencesPage = lazy(() => import('../communication/PreferencesPages').then((m) => ({ default: m.PreferencesPage })));
@@ -63,9 +60,14 @@ const SecurityTab = lazy(() => import('../member/SecurityTab').then((m) => ({ de
 const ServicesTab = lazy(() => import('../member/ServicesTab').then((m) => ({ default: m.ServicesTab })));
 const ServiceDetail = lazy(() => import('../member/ServicesTab').then((m) => ({ default: m.ServiceDetail })));
 const BibleTab = lazy(() => import('../member/BibleTab').then((m) => ({ default: m.BibleTab })));
+const WordToday = lazy(() => import('../member/WordPages').then((m) => ({ default: m.WordToday })));
+const WordDevotional = lazy(() => import('../member/WordPages').then((m) => ({ default: m.WordDevotional })));
+const WordVerse = lazy(() => import('../member/WordPages').then((m) => ({ default: m.WordVerse })));
+const CheckInTab = lazy(() => import('../member/CheckInTab').then((m) => ({ default: m.CheckInTab })));
+const MyCard = lazy(() => import('../member/MyCard').then((m) => ({ default: m.MyCard })));
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
 const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'children'];
 
@@ -76,6 +78,7 @@ function warmSections() {
     import('../communication/ChatPage'),
     import('../communication/PreferencesPages'),
     import('../member/AttendanceTab'),
+    import('../member/CheckInTab'),
     import('../member/ChildrenTab'),
     import('../member/DocumentsTab'),
     import('../member/EventDetail'),
@@ -86,6 +89,7 @@ function warmSections() {
     import('../member/GroupsTab'),
     import('../member/HelpTab'),
     import('../member/JourneyTab'),
+    import('../member/MyCard'),
     import('../member/PrayerTab'),
     import('../member/PrivacyTab'),
     import('../member/ProfileTab'),
@@ -108,6 +112,7 @@ export function MemberHomePage() {
   const setTab = (t: MemberTab) => setParams(t === 'home' ? {} : { tab: t });
   const account = useMemberAccount();
   const chatOn = useChatOn();
+  const afterFirst = useAfterFirstScreen();
   const tabOn = useTabOn();
   const isKofi = account.userId === 'u-agyemang';
   const { people } = usePeople();
@@ -245,7 +250,7 @@ export function MemberHomePage() {
         </div>
       )}
 
-      {tab === 'home' && <HomeTab news={<MemberNews onAll={() => setTab('news')} />} />}
+      {tab === 'home' && <HomeTab news={afterFirst ? <Suspense fallback={null}><MemberNews onAll={() => setTab('news')} /></Suspense> : null} />}
 
       {(['profile', 'family', 'groups', 'attendance', 'journey', 'privacy', 'security'] as const).map(
         (k) =>
@@ -288,55 +293,15 @@ export function MemberHomePage() {
           <BibleTab />
         </div>
       )}
+      {(['word', 'devotional', 'verse'] as const).map(
+        (k) =>
+          tab === k && (
+            <div key={k} data-member-section={k}>
+              {k === 'word' ? <WordToday /> : k === 'devotional' ? <WordDevotional /> : <WordVerse />}
+            </div>
+          ),
+      )}
       {signingOut && <SignOutSheet onClose={() => setSigningOut(false)} />}
     </div>
-  );
-}
-
-/** Current announcements for the signed in member. Expired ones drop off. */
-function MemberNews({ onAll }: { onAll: () => void }) {
-  const { store, write } = useComms();
-  const dir = getDirectory();
-  const { user: kofi } = useSettings();
-  const me = keyOf(kofi, dir);
-  const now = new Date().toISOString();
-  const list = sortForFeed(visibleTo(store.announcements, kofi, dir).filter((a) => isCurrent(a, now))).slice(0, 3);
-  if (!list.length) return null;
-  // Home shows one card: the top announcement (pinned and important first). The rest are under See all.
-  const a = list[0];
-  return (
-    <PwaSection title="Church news" action={<PwaButton tone="ghost" block={false} className="min-h-12 px-2" onClick={onAll} data-member-news-all>See all</PwaButton>}>
-      <article className="overflow-hidden rounded-p-card border border-p-line bg-p-card" data-member-news>
-        <div className="flex h-28 items-center justify-center bg-p-soft-blue">
-          <Illustration name="church" large className="h-[96px] w-auto max-w-full" />
-        </div>
-        <div className="space-y-2 p-4">
-          {(a.pinned || a.important) && <StatusPill tone={a.urgent ? 'stop' : a.important ? 'wait' : 'info'}>{a.urgent ? 'Urgent' : a.important ? 'Important' : 'Pinned'}</StatusPill>}
-          <h3 className="text-p-lead font-semibold text-p-navy">{a.title}</h3>
-          <p className="line-clamp-3 text-p-body text-p-text">{a.body}</p>
-          {(a.link || a.confirm) && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {a.link && <span className="inline-flex min-h-11 items-center rounded-p-ctl bg-p-navy px-4 text-p-label font-bold text-p-on-navy">{a.link.label}</span>}
-              {a.confirm &&
-                (hasConfirmed(a, me) ? (
-                  <StatusPill tone="ok">Confirmed</StatusPill>
-                ) : (
-                  <PwaButton
-                    tone="white"
-                    block={false}
-                    className="min-h-11"
-                    onClick={() => {
-                      const s = readComms();
-                      write({ ...s, announcements: s.announcements.map((x) => (x.id === a.id ? confirmRead(x, me, new Date().toISOString()) : x)) });
-                    }}
-                  >
-                    I have read this
-                  </PwaButton>
-                ))}
-            </div>
-          )}
-        </div>
-      </article>
-    </PwaSection>
   );
 }

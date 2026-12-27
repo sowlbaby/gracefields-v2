@@ -5,17 +5,12 @@ import { ArrowLeftRight, Clock, LogOut, MapPin, MessageCircle, Search, User, Use
 import { useGroups } from '../../context/GroupsContext';
 import { Group } from '../../data/groupsData';
 import { useMemberAccount, useChatOn } from '../../member/useMemberApp';
-import { MemberAccount } from '../../member/accounts';
 import { showPhone } from '../../member/signin';
 import { useGroupTypesHere, useSettingValue } from '../../settings/useProcessRules';
 import { ErrorText, Note, Primary, Secondary, card, field, label, segBox, segBtn } from '../../components/member/memberUi';
 import { nextMeeting } from './HomeTab';
 import { time12 } from './ServicesTab';
-
-/** Groups the person is in: by the sample account, by membership, or as a leader. */
-export function myGroupsOf(groups: Group[], a: MemberAccount): Group[] {
-  return groups.filter((g) => g.status !== 'Closed' && ((a.groupIds ?? []).includes(g.id) || g.members.some((m) => m.name === a.fullName) || g.leaders.some((l) => l.name === a.fullName && !l.end)));
-}
+import { myGroupsOf } from '../../member/groups';
 
 /** T4 top: a soft colour and a drawing that match the kind of group. */
 const LOOK: Record<string, { bg: string; art: ArtName }> = {

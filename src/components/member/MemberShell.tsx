@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Home, LogOut, Megaphone, MessageCircle, ScanLine, User } from 'lucide-react';
 import { OfflineBar } from '../pwa';
@@ -7,18 +7,13 @@ import { endSession, getMember, previewAsKofi, touch, useMember } from '../../me
 import { needsPin, sessionExpired } from '../../member/signin';
 import { useChatOn, useTabOn } from '../../member/useMemberApp';
 import { MemberGate } from '../layout/MemberGate';
-import { useSettings } from '../../context/SettingsContext';
-import { useComms } from '../../comms/store';
-import { getDirectory } from '../../comms/directory';
-import { unreadTotal } from '../../comms/chat';
-import { accessOf } from '../../settings/access';
-import { DemoUser } from '../../settings/types';
 import { NotificationBell } from '../layout/NotificationBell';
 import { PinLock } from './PinLock';
 import { PreviewRolePicker } from './PreviewRolePicker';
 import { ChurchLogo } from './memberUi';
 import { SignOutSheet } from './SignOutSheet';
 import { useMemberCheckIn } from '../../member/useCheckIn';
+import { useAfterFirstScreen } from '../../member/afterFirstScreen';
 
 /** Sends check ins saved offline as soon as the connection is back, whatever screen is open. */
 function CheckInSync() {
@@ -28,10 +23,10 @@ function CheckInSync() {
 
 /** Portal sections opened from Me, and from Home. Back returns to their parent tab. */
 export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
-const UNDER_HOME = ['prayer', 'news', 'card', 'give', 'events', 'bible'];
+const UNDER_HOME = ['prayer', 'news', 'card', 'give', 'events', 'bible', 'word'];
 const TITLES: Record<string, MemberKey> = {
   profile: 'title.profile', family: 'title.family', groups: 'title.groups', privacy: 'title.privacy', security: 'title.security',
-  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible',
+  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible', word: 'title.word', devotional: 'title.devotional', verse: 'title.verse',
 };
 
 function pathTitle(pathname: string): MemberKey | null {
@@ -53,6 +48,9 @@ function useOnline() {
   return { online, last };
 }
 
+// The chat rules and sample chats load with the badge after the first screen, not with the shell.
+const ChatUnreadBadge = lazy(() => import('./ChatUnreadBadge').then((m) => ({ default: m.ChatUnreadBadge })));
+
 /**
  * The member app: a bottom bar on phones (Home, Services, Check in, Chat or Updates, Me) and the same items
  * in a dark sidebar on desktop, content up to 960px. Only the content scrolls.
@@ -62,15 +60,9 @@ export function MemberShell() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const chatOn = useChatOn();
+  const afterFirst = useAfterFirstScreen();
   const tabOn = useTabOn();
   const { online, last } = useOnline();
-  const { state, user } = useSettings();
-  const { store } = useComms();
-  // Unread chats, shown on the Chat tab.
-  const unread = useMemo(() => {
-    const users = Object.fromEntries(accessOf(state).users.map((u) => [u.id, u])) as Record<string, DemoUser>;
-    return chatOn ? unreadTotal(user, { dir: getDirectory(), users, store: store.chat }).total : 0;
-  }, [chatOn, state, user, store.chat]);
   const [locked, setLocked] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const lockedRef = useRef(false);
@@ -122,7 +114,7 @@ export function MemberShell() {
   const tab = new URLSearchParams(search).get('tab') ?? 'home';
   const onPortal = pathname === '/mobile/member';
   const items: { id: string; label: string; to: string; icon: typeof Home; active: boolean; centre?: boolean }[] = [
-    { id: 'home', label: t('nav.home'), to: '/mobile/member', icon: Home, active: onPortal && (tab === 'home' || tab === 'prayer' || tab === 'card' || tab === 'bible' || (tab === 'news' && chatOn)) },
+    { id: 'home', label: t('nav.home'), to: '/mobile/member', icon: Home, active: onPortal && (tab === 'home' || tab === 'prayer' || tab === 'card' || tab === 'bible' || tab === 'word' || tab === 'devotional' || tab === 'verse' || (tab === 'news' && chatOn)) },
     { id: 'services', label: t('nav.services'), to: '/mobile/member?tab=services', icon: CalendarDays, active: pathname.startsWith('/services') || (onPortal && ['services', 'service', 'duties'].includes(tab)) },
     { id: 'checkin', label: t('nav.checkin'), to: '/mobile/member?tab=checkin', icon: ScanLine, active: onPortal && tab === 'checkin', centre: true },
     chatOn
@@ -140,6 +132,10 @@ export function MemberShell() {
     if (onPortal && UNDER_ME.includes(tab)) return navigate('/mobile/member?tab=me');
     if (onPortal && UNDER_HOME.includes(tab)) return navigate('/mobile/member');
     if (onPortal && tab === 'service') return navigate('/mobile/member?tab=services');
+    if (onPortal && (tab === 'devotional' || tab === 'verse')) {
+      const date = new URLSearchParams(search).get('date');
+      return navigate(`/mobile/member?tab=word${date ? `&date=${date}` : ''}`);
+    }
     const id = new URLSearchParams(search).get('id');
     if (onPortal && tab === 'event') return navigate('/mobile/member?tab=events');
     if (onPortal && tab === 'register') return navigate(`/mobile/member?tab=event&id=${id}`);
@@ -221,11 +217,7 @@ export function MemberShell() {
                   </span>
                 )}
                 <span className={`max-w-full truncate px-1 text-p-label ${i.active ? 'font-bold text-p-on-navy' : 'font-medium text-p-on-navy-quiet'}`}>{i.label}</span>
-                {i.id === 'chat' && unread > 0 && (
-                  <span className="absolute right-[16%] top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-p-lemon px-1 text-p-label font-bold text-p-navy" aria-label={`${unread} unread`} data-chat-unread>
-                    {unread > 99 ? '99+' : unread}
-                  </span>
-                )}
+                {i.id === 'chat' && afterFirst && <Suspense fallback={null}><ChatUnreadBadge /></Suspense>}
               </Link>
             </li>
           ))}

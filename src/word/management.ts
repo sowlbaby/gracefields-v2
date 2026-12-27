@@ -58,6 +58,8 @@ export interface DevotionalItem {
   date?: string;
   audio?: MediaRights;
   picture?: MediaRights;
+  /** Mock content: members see "Sample, not church teaching". */
+  sample?: boolean;
   status: DevotionalStatus;
   approvals: ApprovalDecisionRecord[];
   createdAt: string;
@@ -364,19 +366,27 @@ function buildSeedState(): WordMgmtState {
     approvals: approvedBy
       ? [{ byId: approvedBy.id, byName: approvedBy.name, at: approvedAt, decision: 'Approved' }]
       : [],
+    sample: true,
     createdAt: approvedAt,
     updatedAt: approvedAt,
   });
 
   const readingSchedule: Record<string, string> = {};
   const readings = ['Psalms 23', 'Psalms 1', 'Psalms 100', 'Psalms 117', 'Psalms 121', 'Psalms 150', '1 Corinthians 13'];
-  for (let i = 0; i < 21; i++) {
-    readingSchedule[addDaysIso(today, i)] = readings[i % readings.length];
+  for (let i = -7; i < 21; i++) {
+    readingSchedule[addDaysIso(today, i)] = readings[(i + 7) % readings.length];
   }
 
   return {
     memoryCadence: 'weekly',
     devotionals: [
+      // Earlier days, so members can step back through the week.
+      sampleDev('dev-p6', 'A Song for Every Breath', 'Songs of Praise', 'PSA.150.6', -6, 'Published', 'Pastor Grace Osei', 'u-osei', { id: 'u-mensah', name: 'Rev. Daniel Mensah' }),
+      sampleDev('dev-p5', 'Love Is Patient', 'The Way of Love', '1CO.13.4', -5, 'Published', 'Rev. Daniel Mensah', 'u-mensah', { id: 'u-go', name: 'Rev. Kwaku Boateng' }),
+      sampleDev('dev-p4', 'The Lord Keeps You', 'Walking with the Shepherd', 'PSA.121.8', -4, 'Published', 'Mrs. Joyce Badu', 'u-badu', { id: 'u-mensah', name: 'Rev. Daniel Mensah' }),
+      sampleDev('dev-p3', 'His Mercy Is Everlasting', 'Songs of Praise', 'PSA.100.5', -3, 'Published', 'Pastor Grace Osei', 'u-osei', { id: 'u-mensah', name: 'Rev. Daniel Mensah' }),
+      sampleDev('dev-p2', 'Great Is His Kindness', 'Songs of Praise', 'PSA.117.1', -2, 'Published', 'Mrs. Joyce Badu', 'u-badu', { id: 'u-go', name: 'Rev. Kwaku Boateng' }),
+      sampleDev('dev-p1', 'The Way of the Righteous', 'Walking with the Shepherd', 'PSA.1.6', -1, 'Published', 'Rev. Daniel Mensah', 'u-mensah', { id: 'u-go', name: 'Rev. Kwaku Boateng' }),
       sampleDev('dev-1', 'Guided Beside Still Waters', 'Walking with the Shepherd', 'PSA.23.1', 0, 'Scheduled', 'Rev. Daniel Mensah', 'u-mensah', { id: 'u-go', name: 'Rev. Kwaku Boateng' }),
       sampleDev('dev-2', 'Planted by Living Streams', 'Walking with the Shepherd', 'PSA.1.3', 1, 'Scheduled', 'Mrs. Joyce Badu', 'u-badu', { id: 'u-mensah', name: 'Rev. Daniel Mensah' }),
       sampleDev('dev-3', 'Help That Never Sleeps', 'Walking with the Shepherd', 'PSA.121.2', 2, 'Scheduled', 'Pastor Grace Osei', 'u-osei', { id: 'u-mensah', name: 'Rev. Daniel Mensah' }),

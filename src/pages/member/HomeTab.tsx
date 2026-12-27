@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { lazy, ReactNode, Suspense } from 'react';
 import { ChevronRight, Gift, GraduationCap, IdCard, ScanLine, CalendarPlus, Ticket, UserCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useServices } from '../../context/ServicesContext';
@@ -8,7 +8,7 @@ import { useCare } from '../../care/store';
 import { celebrationPauses } from '../../care/cases';
 import { INITIAL_EVENTS, SVC_TODAY, addDays, fmtDay, fmtTime } from '../../data/servicesData';
 import { useGroups } from '../../context/GroupsContext';
-import { myGroupsOf } from './GroupsTab';
+import { myGroupsOf } from '../../member/groups';
 import { finishList, profileOf, useRecords } from '../../member/records';
 import { balanceOf } from '../../data/eventRegData';
 import { nextService } from '../../member/checkin';
@@ -22,6 +22,9 @@ import type { ArtName } from '../../components/pwa';
 import { NotificationBell } from '../../components/layout/NotificationBell';
 import { PreviewRolePicker } from '../../components/member/PreviewRolePicker';
 import { profileOf as photoOf } from '../../member/records';
+
+// Daily Word loads only where the branch has it switched on.
+const TodayWordCard = lazy(() => import('./TodayWordCard').then((m) => ({ default: m.TodayWordCard })));
 
 const time12 = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
@@ -147,16 +150,18 @@ export function HomeTab({ news }: { news: ReactNode }) {
     ...(missing.length ? [{ id: 'profile', label: 'Finish your profile', detail: missing.slice(0, 2).map((m) => m.label).join(', '), to: '/mobile/member?tab=profile', icon: IdCard }] : []),
   ].slice(0, 3);
 
-  /* My church: six tiles at most. Visitors get Services, Events, Prayer and Help. */
+  /* My church: six tiles at most. Visitors get Services, Events, Prayer, Word and Help. */
   const tiles: { id: string; label: string; art: ArtName; soft: 'rose' | 'lemon' | 'amber' | 'blue' | 'teal' | 'purple'; to: string }[] = visitor
     ? [
         { id: 'services', label: 'Services', art: 'church', soft: 'blue', to: '/mobile/member?tab=services' },
         { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/mobile/member?tab=events' },
         ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', art: 'praying' as ArtName, soft: 'rose' as const, to: '/mobile/member?tab=prayer' }] : []),
+        { id: 'word', label: 'Word', art: 'bible', soft: 'teal', to: '/mobile/member?tab=word' },
         { id: 'help', label: 'Help', art: 'chat', soft: 'teal', to: '/mobile/member?tab=help' },
       ]
     : [
         ...(allowPrayer ? [{ id: 'prayer', label: 'Prayer', art: 'praying' as ArtName, soft: 'rose' as const, to: '/mobile/member?tab=prayer' }] : []),
+        { id: 'word', label: 'Word', art: 'bible', soft: 'teal', to: '/mobile/member?tab=word' },
         { id: 'groups', label: 'Groups', art: 'homecell', soft: 'lemon', to: '/mobile/member?tab=groups' },
         { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/mobile/member?tab=events' },
         ...(showGiving ? [{ id: 'give', label: 'Give', art: 'offering' as ArtName, soft: 'blue' as const, to: onlineGiving ? '/mobile/member?tab=giving' : '/mobile/member?tab=give' }] : []),
@@ -203,6 +208,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
       </AppHeader>
 
       <Sheet bar={false}>
+        {tabOn('word') && <Suspense fallback={null}><TodayWordCard /></Suspense>}
         {forYou.length > 0 && (
           <Section title="For you">
             <ul className="divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4" data-for-you>
@@ -235,7 +241,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
 
         <Section title="My church">
           <nav aria-label="My church" className="grid grid-cols-2 gap-3" data-shortcuts>
-            {tiles.filter((s) => tabOn(s.id)).map((s) => (
+            {tiles.filter((s) => tabOn(s.id)).slice(0, 6).map((s) => (
               <FeatureTile key={s.id} label={s.label} art={s.art} soft={s.soft} onClick={() => navigate(s.to)} data-shortcut={s.id} />
             ))}
           </nav>

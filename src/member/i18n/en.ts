@@ -127,6 +127,9 @@ export const en = {
   'title.privacy': 'Privacy',
   'title.security': 'Security',
   'title.bible': 'Bible',
+  'title.word': "Today's Word",
+  'title.devotional': 'Devotional',
+  'title.verse': 'Memory verse',
   'me.record': 'My record',
   'me.app': 'App',
 
