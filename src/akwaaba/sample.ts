@@ -33,13 +33,16 @@ export function sampleSessions(): AkSession[] {
 }
 
 export const USHERS = [
-  { name: 'Efua Mensah', post: 'Main door', from: '08:30', to: '11:00', lead: true },
+  { name: 'Efua Mensah', post: 'Registration desk', from: '08:15', to: '11:00', lead: true },
   { name: 'Akua Danso', post: 'Main door', from: '08:30', to: '11:00' },
-  { name: 'Kojo Antwi', post: 'Side gate', from: '08:30', to: '10:30' },
-  { name: 'Adwoa Pokua', post: 'Welcome desk', from: '08:00', to: '12:00' },
+  { name: 'Kojo Antwi', post: 'Seating', from: '08:30', to: '10:30' },
+  { name: 'Adwoa Pokua', post: 'Registration desk', from: '08:00', to: '12:00' },
   { name: 'Yaw Mintah', post: 'Car park', from: '08:00', to: '10:00' },
-  { name: 'Esther Boateng', post: 'Children’s wing', from: '08:45', to: '12:00' },
+  { name: 'Esther Boateng', post: "Children's area", from: '08:45', to: '12:00' },
 ];
+/** Ushers not on duty today who can step in. SERVER: the Services roster reserve list. */
+export const RESERVES = ['Bro. Kwesi Ampofo', 'Sis. Linda Owusu', 'Bro. Michael Tetteh'];
+export const DRESS_NOTE = 'White top, navy trousers or skirt, and your Akwaaba sash.';
 
 export const OUTREACH: OutreachPerson[] = [
   { name: 'Kofi Boateng', areas: ['Santasi', 'Nhyiaeso', 'Kwadaso'] },

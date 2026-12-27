@@ -115,7 +115,7 @@ function Details({ r, onEdit, onMistake }: { r: AkRecord; onEdit: () => void; on
           {r.introduce && <Line label={t('rec.introduce')} value={t('reg.p3.yes')} />}
         </dl>
         <p className="mt-2 text-p-label font-medium text-p-quiet">
-          {r.via ? t('rec.via') : t('rec.addedBy', { name: r.addedBy ?? '', time: clock(r.at) })}
+          {r.via === 'qr' || r.via === 'desk' ? t('rec.via') : t('rec.addedBy', { name: r.addedBy ?? '', time: clock(r.at) })}
           {last ? ` ${t('rec.edited', { name: last.by, time: clock(last.at) })}` : ''}
         </p>
       </section>

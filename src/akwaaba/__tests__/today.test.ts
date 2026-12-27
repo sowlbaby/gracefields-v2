@@ -44,11 +44,11 @@ describe('Akwaaba access (check 7)', () => {
 describe('Akwaaba today’s visitors (AK10)', () => {
   it('the chips split the day as the brief says', () => {
     assert.equal(filterList(rows, 'first', '').length, 9);
-    assert.equal(filterList(rows, 'returning', '').length, 2, 'the member is not a returning visitor');
+    assert.equal(filterList(rows, 'returning', '').length, 3, 'the member registered by mistake stays a visitor record until checked');
     assert.deepEqual(filterList(rows, 'waiting', '').map((r) => r.first).sort(), ['Afia', 'Nana Yaa']);
     assert.ok(filterList(rows, 'help', '').some((r) => r.first === 'Ebo'), 'no owner');
     assert.ok(filterList(rows, 'help', '').some((r) => r.first === 'Kwame'), 'message failed');
-    assert.ok(!needsHelp(rows.find((r) => r.member)!));
+    assert.ok(needsHelp(rows.find((r) => r.member)!), 'To check');
   });
 
   it('search finds by name, newest first', () => {

@@ -305,7 +305,7 @@ export interface AkRecord {
   /** The pastor on duty was told: name and place only. */
   seePastor?: boolean;
   /** Came in from the visitor's own form or the tablet desk. */
-  via?: 'qr' | 'desk';
+  via?: 'qr' | 'desk' | 'paper';
   /** Same day corrections: when, by whom, which fields. */
   edits?: { at: string; by: string; fields: string[] }[];
   /** "Added by mistake": hidden from lists and counts, never deleted. */

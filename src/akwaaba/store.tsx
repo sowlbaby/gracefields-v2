@@ -11,7 +11,7 @@ import {
   AkRecord, AkSession, Draft, Known, NextSteps, Outcome, chooseSession, nextSteps, sendAt, dedupeKnown, duplicates, formatPhone, localPhone, newKey, openSessions, pickOwner, recordable, returning, sendOrder, smsFor,
   storeSessionId, storedSessionId, matchPhone, normName,
 } from './core';
-import { AK_BRANCH, KNOWN, OUTREACH, OUTREACH_LEAD, PASTOR_ON_DUTY, USHERS, sampleRecords, sampleSessions } from './sample';
+import { DRESS_NOTE, AK_BRANCH, KNOWN, OUTREACH, OUTREACH_LEAD, PASTOR_ON_DUTY, USHERS, sampleRecords, sampleSessions } from './sample';
 import { Ledger, Pack, buildPack, canCheckOffline, emptyLedger, minimise, open as unseal, packKnown, phoneCode, receive, seal } from './offline';
 import { SOURCES, emptyDraft } from './core';
 import { Handover, pastorAlert, prayerInput } from './prayer';
@@ -21,10 +21,11 @@ import { readCare, writeCare } from '../care/store';
 import { CheckInPerson, CheckInResult, useServiceSession } from '../context/AttendanceContext';
 import { useAttendanceOps } from '../context/AttendanceOpsContext';
 import { SERVICE_INSTANCES } from '../data/attendanceData';
+import { CHECKLIST, DutyDay, POSITIONS, Position, ServiceReport, PaperRow, dayTotals, moveSlot, teamMessage } from './duty';
 import { Count, Editable, averageCounts, editRecord, hideRecord, visibleToday } from './today';
 
 export type { Outcome };
-interface SaveOpts { addedBy?: string; sessionId?: string; via?: 'qr' | 'desk' }
+interface SaveOpts { addedBy?: string; sessionId?: string; via?: 'qr' | 'desk' | 'paper'; at?: Date }
 
 interface AkwaabaValue {
   day: string;
@@ -67,6 +68,17 @@ interface AkwaabaValue {
   counts: CountState;
   saveCount: (c: Count) => void;
   finishCount: (pick: 'mine' | 'other' | 'average', note: string) => boolean;
+  /** AK13, AK14: today's duty roster. */
+  duty: DutyDay;
+  setMyDuty: (status: DutyDay['slots'][number]['status'], note?: string) => void;
+  moveDuty: (name: string, to: { position?: Position; replaceWith?: string }) => void;
+  tick: (item: string) => void;
+  sendTeam: (text: string) => boolean;
+  /** AK15: the lead's report for this session. */
+  report: ServiceReport | null;
+  submitReport: (r: Pick<ServiceReport, 'wentWell' | 'problems' | 'needed'>, acceptWaiting: boolean) => boolean;
+  /** AK16: rows typed from paper, saved with the paper's date. */
+  savePaper: (rows: PaperRow[], o: { sessionId: string; date: string }) => number;
 }
 
 export interface CountState {
@@ -79,6 +91,8 @@ export interface CountState {
 const ALERTS_KEY = 'gf_akwaaba_alerts_v1';
 const VIEWS_KEY = 'gf_akwaaba_views_v1';
 const COUNT_KEY = 'gf_akwaaba_count_v1';
+const DUTY_KEY = 'gf_akwaaba_duty_v1';
+const REPORT_KEY = 'gf_akwaaba_report_v1';
 const DONE_KEY = 'gf_akwaaba_inbox_done_v1';
 
 const Ctx = createContext<AkwaabaValue | null>(null);
@@ -310,7 +324,7 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
 
 
   const save = (d: Draft, opts: SaveOpts = {}): Outcome => {
-    const at = new Date();
+    const at = opts.at ?? new Date();
     const youth = d.ageGroup === 'youth' && !d.parentKey;
     const sms = smsFor({ contact: d.contact === 'yes' ? 'yes' : 'no', channels: d.channels, ageGroup: d.ageGroup, noPhone: d.noPhone && !youth }, hhmm(at), quiet);
     const dup = d.parentKey ? { family: [], review: [] } : duplicates(d, known, phoneCode);
@@ -363,7 +377,7 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
   };
 
   const welcomeBack = (ks: Known[], extra: { area?: string; whatsapp?: string; phone?: string } = {}, opts: SaveOpts = {}): Outcome => {
-    const at = new Date();
+    const at = opts.at ?? new Date();
     const made = recordable(ks).map((k, i): AkRecord & { regular: boolean } => {
       const [first, ...rest] = k.name.split(' ');
       const task = tasks.find((t) => t.id === k.id);
@@ -492,7 +506,7 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     // Sample: the second counter at the side door has already sent theirs.
     return { sessionId: sid, other: { by: 'Kojo Antwi', at: `${day}T10:20:00`, count: { men: 48, women: 71, youth: 26, children: 18 } } };
   });
-  useEffect(() => writeJson(COUNT_KEY, counts), [counts]);
+  useEffect(() => { writeJson(COUNT_KEY, counts); }, [counts]);
   const saveCount = (c: Count) => setCounts((x) => ({ ...x, sessionId: session?.id ?? '', mine: { by: user.name, at: new Date().toISOString(), count: c } }));
   const finishCount = (pick: 'mine' | 'other' | 'average', note: string) => {
     const { mine, other } = counts;
@@ -505,7 +519,64 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead, packAt: packOk ? pack?.at : undefined, code: phoneCode, sendPrayer: (h, who) => sendPrayer(h, who), today, hiddenToday, edit, hide, logView, deskCheckIn, present: att.present, counts, saveCount, finishCount }}>{children}</Ctx.Provider>;
+  /* ---------------- AK13 to AK16 ---------------- */
+  const [duty, setDuty] = useState<DutyDay>(() => {
+    const saved = readJson<DutyDay | null>(DUTY_KEY, null);
+    if (saved && saved.day === day) return saved;
+    // Sample: most have confirmed, Kojo asked for a swap, Yaw has not answered.
+    const status = { 'Akua Danso': 'arrived', 'Kojo Antwi': 'swap', 'Adwoa Pokua': 'confirmed', 'Esther Boateng': 'confirmed', 'Efua Mensah': 'pending', 'Yaw Mintah': 'pending' } as const;
+    return {
+      day, lead: OUTREACH_LEAD, dress: DRESS_NOTE, checklist: Object.fromEntries(CHECKLIST.map((c) => [c, c === 'QR printed'])), messages: [],
+      slots: USHERS.map((u) => ({ name: u.name, position: (POSITIONS as readonly string[]).includes(u.post) ? (u.post as Position) : 'Main door', arrive: u.from, status: status[u.name as keyof typeof status] ?? 'pending', note: u.name === 'Kojo Antwi' ? 'Family funeral. Can swap with Bro. Kwesi.' : undefined })),
+    };
+  });
+  useEffect(() => { writeJson(DUTY_KEY, duty); }, [duty]);
+  // SERVER: confirm, cannot come and swap go to the Services roster and the lead is told.
+  const setMyDuty = (status: DutyDay['slots'][number]['status'], note?: string) =>
+    setDuty((d) => ({ ...d, slots: d.slots.map((x) => (x.name === user.name ? { ...x, status, note: note ?? x.note } : x)) }));
+  const moveDuty = (name: string, to: { position?: Position; replaceWith?: string }) => setDuty((d) => moveSlot(d, name, to));
+  const tick = (item: string) => setDuty((d) => ({ ...d, checklist: { ...d.checklist, [item]: !d.checklist[item] } }));
+  // SERVER: posted to today's duty chat in Communication.
+  const sendTeam = (text: string) => {
+    const m = teamMessage(text);
+    if (!m) return false;
+    setDuty((d) => ({ ...d, messages: [...d.messages, { at: new Date().toISOString(), by: user.name, text: m }] }));
+    return true;
+  };
+
+  const [report, setReport] = useState<ServiceReport | null>(() => {
+    const r = readJson<ServiceReport | null>(REPORT_KEY, null);
+    return r && r.sessionId === session?.id && r.submittedAt?.slice(0, 10) === new Date().toISOString().slice(0, 10) ? r : null;
+  });
+  const submitReport = (r: Pick<ServiceReport, 'wentWell' | 'problems' | 'needed'>, acceptWaiting: boolean) => {
+    const totals = dayTotals(today.filter((x) => x.sessionId === session?.id || !session));
+    if (totals.waiting > 0 && !acceptWaiting) return false;
+    // SERVER: to the Outreach lead and the Resident Pastor, and kept with the service.
+    const next: ServiceReport = { sessionId: session?.id ?? '', totals, headcount: counts.done ? Object.values(counts.done.count).reduce((a, b) => a + b, 0) : undefined, ...r, submittedAt: new Date().toISOString(), submittedBy: user.name, waitingAtSubmit: totals.waiting || undefined, to: [OUTREACH_LEAD + ' (Outreach lead)', 'Resident Pastor'] };
+    setReport(next);
+    writeJson(REPORT_KEY, next);
+    return true;
+  };
+
+  const savePaper = (rows: PaperRow[], o: { sessionId: string; date: string }) => {
+    const s = sessions.find((x) => x.id === o.sessionId);
+    let n = 0;
+    rows.forEach((r, i) => {
+      const at = new Date(`${o.date}T${s?.start ?? '09:00'}:00`);
+      at.setMinutes(at.getMinutes() + i);
+      const d: Draft = { ...emptyDraft(), page: 3, phone: r.phone, noPhone: !r.phone.trim(), first: r.first, last: r.last, area: r.area, ageGroup: r.ageGroup, source: r.source, contact: r.phone.trim() ? r.contact : 'no', channels: r.contact === 'yes' ? ['call'] : [], prayer: r.prayer };
+      const opts = { addedBy: `${user.name} (paper)`, sessionId: o.sessionId, via: 'paper' as const, at };
+      // A number already known becomes a visit for that person, never a second record.
+      const match = r.phone.trim() && r.ageGroup !== 'child' ? matchPhoneSimple(r.phone, r.first, fullKnown) : undefined;
+      if (match?.kind === 'member') return;
+      if (match) welcomeBack([match], { phone: r.phone, area: r.area }, opts);
+      else save(d, opts);
+      n += 1;
+    });
+    return n;
+  };
+
+  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead, packAt: packOk ? pack?.at : undefined, code: phoneCode, sendPrayer: (h, who) => sendPrayer(h, who), today, hiddenToday, edit, hide, logView, deskCheckIn, present: att.present, counts, saveCount, finishCount, duty, setMyDuty, moveDuty, tick, sendTeam, report, submitReport, savePaper }}>{children}</Ctx.Provider>;
 }
 
 export function useAkwaaba(): AkwaabaValue {

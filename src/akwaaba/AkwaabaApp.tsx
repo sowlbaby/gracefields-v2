@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronRight, Church, Home, LogOut, Monitor, ScanLine, Tablet, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
+import { BookOpen, ChevronRight, Church, Home, LogOut, Monitor, ScanLine, Tablet, ClipboardList, FileText, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
 import { endSession } from '../settings/session';
 import { useSettings } from '../context/SettingsContext';
 import { NotificationBell } from '../components/layout/NotificationBell';
@@ -18,6 +18,9 @@ import { Register } from './Register';
 import { RecordSheet, TodayList } from './TodayList';
 import { Desk } from './Desk';
 import { Headcount } from './Headcount';
+import { MyDuty, TeamView } from './Duty';
+import { Report } from './Report';
+import { Paper } from './Paper';
 import { AkwaabaProvider, useAkwaaba } from './store';
 
 export const AK_TABS: BarItem[] = [
@@ -46,6 +49,8 @@ export function AkwaabaApp(props: { tab: string; go: (tab: string) => void; mine
 function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => void; mine: WorkRole[]; onRole: (r: WorkRole) => void }) {
   const ak = useAkwaaba();
   const [picking, setPicking] = useState(false);
+  // Each screen starts at the top, not where the last one was scrolled to.
+  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
   const [desk, setDesk] = useState(() => {
     try {
       return sessionStorage.getItem(DESK_KEY) === '1';
@@ -84,6 +89,9 @@ function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => vo
   if (tab === 'qr') return <ShowQr onClose={() => go('home')} />;
   // Counting hides the bar and keeps one button at the bottom.
   if (tab === 'count') return <Headcount onBack={() => go('home')} />;
+  // Lead screens: full screen with one button at the bottom.
+  if (tab === 'report' && ak.isLead) return <Report onBack={() => go('me')} />;
+  if (tab === 'paper' && ak.isLead) return <Paper onBack={() => go('me')} />;
 
   if (tab === 'register' && ak.session)
     return (
@@ -108,12 +116,15 @@ function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => vo
   const inner: Record<string, { title: string; body: ReactNode }> = {
     visitors: { title: t('home.tileToday'), body: <TodayList /> },
     desk: { title: t('nav.desk'), body: <Desk onRegister={() => go('register')} /> },
-    me: { title: t('me.title'), body: <MeScreen mine={mine} onRole={onRole} onDesk={ak.session ? startDesk : undefined} /> },
+    duty: { title: t('duty.title'), body: <MyDuty onTeam={ak.isLead ? () => go('team') : undefined} /> },
+    ...(ak.isLead ? { team: { title: t('team.title'), body: <TeamView /> } } : {}),
+    me: { title: t('me.title'), body: <MeScreen mine={mine} onRole={onRole} onDesk={ak.session ? startDesk : undefined} go={go} /> },
   };
   const screen = inner[tab] ?? inner.visitors;
+  const back: Record<string, string> = { team: 'duty' };
   return (
     <div className="min-h-dvh bg-p-page" data-ak-shell={tab}>
-      <InnerHeader title={screen.title} />
+      <InnerHeader title={screen.title} onBack={back[tab] ? () => go(back[tab]) : undefined} />
       {offline}
       <Sheet overlap={false}>
         <ServiceLine onPick={() => setPicking(true)} />
@@ -170,6 +181,7 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
     need.pastor && { tone: 'info' as const, text: t('home.pastor', { n: need.pastor }), id: 'pastor' },
     need.smsFailed && { tone: 'stop' as const, text: need.smsFailed === 1 ? t('home.smsFailedOne') : t('home.smsFailed', { n: need.smsFailed }), id: 'sms' },
   ].filter(Boolean) as { tone: 'wait' | 'stop' | 'info'; text: string; id: string }[];
+  // The same count as the list, the service report and what goes to the Dashboard (check 13).
   const live = todayLine(rows.map((r) => ({ visitCount: r.visit })));
 
   return (
@@ -216,7 +228,7 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
           <FeatureTile label={t('home.tileDesk')} art="usher" soft="lemon" onClick={() => go('desk')} data-ak-tile="desk" />
           <FeatureTile label={t('home.tileToday')} art="family" soft="blue" count={rows.length} onClick={() => go('visitors')} data-ak-tile="today" />
           <FeatureTile label={t('home.tileHeadcount')} art="church" soft="amber" onClick={() => go('count')} data-ak-tile="headcount" />
-          <FeatureTile label={t('home.tileDuty')} art="calendar" soft="amber" onClick={() => setDuty(true)} data-ak-tile="duty" />
+          <FeatureTile label={t('home.tileDuty')} art="calendar" soft="amber" onClick={() => go('duty')} data-ak-tile="duty" />
         </div>
 
         {!ak.session && !ak.open.length && <DutyCard post={mine.post} from={mine.from} to={mine.to} />}
@@ -266,7 +278,7 @@ function DutyCard({ post, from, to }: { post: string; from: string; to: string }
 
 /* ---------------- Me ---------------- */
 
-function MeScreen({ mine, onRole, onDesk }: { mine: WorkRole[]; onRole: (r: WorkRole) => void; onDesk?: () => void }) {
+function MeScreen({ mine, onRole, onDesk, go }: { mine: WorkRole[]; onRole: (r: WorkRole) => void; onDesk?: () => void; go: (tab: string) => void }) {
   const navigate = useNavigate();
   const { user } = useSettings();
   const ak = useAkwaaba();
@@ -297,6 +309,19 @@ function MeScreen({ mine, onRole, onDesk }: { mine: WorkRole[]; onRole: (r: Work
           {ak.packAt ? <StatusPill tone="ok">{t('me.ready')}</StatusPill> : <WifiOff className="h-5 w-5 shrink-0 text-p-quiet" aria-hidden="true" />}
         </div>
       </Section>
+      {ak.isLead && (
+        <Section title={t('me.leadTools')}>
+          <div className="divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4" data-ak-lead-tools>
+            {([['team', t('team.open'), Users], ['report', t('report.open'), ClipboardList], ['paper', t('paper.open'), FileText]] as const).map(([id, label, Icon]) => (
+              <button key={id} type="button" onClick={() => go(id)} className={`flex min-h-14 w-full items-center gap-3 text-left ${focusLight}`} data-ak-lead={id}>
+                <Icon className="h-5 w-5 shrink-0 text-p-navy" aria-hidden="true" />
+                <span className="flex-1 text-p-body font-bold text-p-navy">{label}</span>
+                <ChevronRight className="h-5 w-5 text-p-quiet" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
       {onDesk && (
         <Section title={t('desk.start')}>
           <p className="-mt-1 mb-3 text-p-body text-p-quiet">{t('desk.startLine')}</p>

@@ -34,15 +34,15 @@ export type ListChip = 'all' | 'first' | 'returning' | 'waiting' | 'help' | 'hid
 export const LIST_CHIPS: ListChip[] = ['all', 'first', 'returning', 'waiting', 'help'];
 
 /** "Needs help": nobody owns them yet, the number or message failed, a pastor was asked for, or it waits to be checked. */
-export const needsHelp = (r: AkRecord) => !r.member && (!r.owner || r.sms === 'failed' || !!r.checkNumber || !!r.seePastor || !!r.toCheck || !!r.review);
+export const needsHelp = (r: AkRecord) => r.status === 'check' || (!r.member && (!r.owner || r.sms === 'failed' || !!r.checkNumber || !!r.seePastor || !!r.toCheck || !!r.review));
 
 export function filterList(rows: AkRecord[], chip: ListChip, q: string): AkRecord[] {
   const words = q.trim().toLowerCase();
   return rows
     .filter((r) => (chip === 'hidden' ? !!r.hidden : !r.hidden))
     .filter((r) => {
-      if (chip === 'first') return !r.member && r.visit === 1;
-      if (chip === 'returning') return !r.member && r.visit > 1;
+      if (chip === 'first') return r.visit <= 1;
+      if (chip === 'returning') return r.visit > 1;
       if (chip === 'waiting') return r.status === 'waiting';
       if (chip === 'help') return needsHelp(r);
       return true;
