@@ -73,7 +73,7 @@ export function Register({ onExit, onDesk, onChangeService }: { onExit: () => vo
     if (!outcome) saveDraft(draft);
   }, [draft, outcome]);
 
-  const matches = useMemo(() => (draft.noPhone || draft.parentKey ? [] : matchPhone(draft.phone, ak.known)), [draft.phone, draft.noPhone, draft.parentKey, ak.known]);
+  const matches = useMemo(() => (draft.noPhone || draft.parentKey ? [] : matchPhone(draft.phone, ak.known, ak.code)), [draft.phone, draft.noPhone, draft.parentKey, ak.known]);
   const complete = !draft.noPhone && phoneComplete(draft.phone);
   const fresh = draft.page === 1 && complete && asked !== localPhone(draft.phone);
   // One person on this number: straight to Returning visitor. Several: "Who is here today?"
@@ -99,7 +99,7 @@ export function Register({ onExit, onDesk, onChangeService }: { onExit: () => vo
     return (
       <Returning ks={showing}
         onBack={() => { dismiss(); setBack(null); }}
-        onRecord={(extra) => { dismiss(); setBack(null); clearDraft(); setOutcome(ak.welcomeBack(showing, extra)); }}
+        onRecord={(extra) => { dismiss(); setBack(null); clearDraft(); setOutcome(ak.welcomeBack(showing, { ...extra, phone: draft.phone })); }}
         onCheckIn={(k) => { dismiss(); setBack(null); clearDraft(); setOutcome(ak.checkInMember(k)); }}
         onNotThis={() => { dismiss(); setDeclined((d) => [...d, ...showing.map((k) => k.id)]); setBack(null); setDraft((d) => ({ ...d, page: 2 })); }} />
     );
@@ -110,7 +110,7 @@ export function Register({ onExit, onDesk, onChangeService }: { onExit: () => vo
     if (Object.keys(e).length) return setShown(e);
     // F8: same number and a similar name: ask before making a second record.
     if (draft.page === 2 && !draft.parentKey) {
-      const ask = duplicates(draft, ak.known).ask.filter((k) => !declined.includes(k.id));
+      const ask = duplicates(draft, ak.known, ak.code).ask.filter((k) => !declined.includes(k.id));
       if (ask.length) return setDupAsk(ask);
     }
     if (draft.page < 3) return go((draft.page + 1) as Page);
@@ -294,7 +294,7 @@ function NamePage({ draft, set, err }: PageProps) {
   const localities = useSettingValue<string[]>('lists.localities') ?? [];
   const ak = useAkwaaba();
   const family = ak.records.find((r) => r.key === draft.parentKey);
-  const shared = draft.parentKey ? [] : duplicates(draft, ak.known).family;
+  const shared = draft.parentKey ? [] : duplicates(draft, ak.known, ak.code).family;
   const [more, setMore] = useState(!!draft.title);
   const [q, setQ] = useState('');
   const known = localities.includes(draft.area);

@@ -290,6 +290,12 @@ export interface AkRecord {
   checkNumber?: boolean;
   /** F9: the camp, convention or outreach they came from. */
   event?: string;
+  /** Coded number kept after sending, so the phone can still say "already welcomed today". */
+  code?: string;
+  /** Saved offline without a way to check the number: matched by the server after sending. */
+  toCheck?: boolean;
+  /** Registered on another phone too: the server kept one person and one visit. */
+  repeat?: boolean;
 }
 
 export const newKey = (now = new Date()) => `ak-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -346,6 +352,8 @@ export function smsFor(r: Pick<AkRecord, 'contact' | 'channels' | 'ageGroup' | '
 export function attention(rows: AkRecord[]) {
   return {
     waiting: rows.filter((r) => r.status === 'waiting').length,
+    toCheck: rows.filter((r) => r.toCheck).length,
+    repeats: rows.filter((r) => r.repeat).length,
     noOwner: rows.filter((r) => r.status !== 'waiting' && !r.owner).length,
     pastor: rows.filter((r) => r.prayer).length,
     smsFailed: rows.filter((r) => r.sms === 'failed').length,
@@ -370,6 +378,9 @@ export interface Known {
   /** For someone already recorded today: who did it, and when. */
   addedBy?: string;
   addedAt?: string;
+  /** From the offline pack: a coded number instead of the number itself. */
+  code?: string;
+  fromPack?: { hasArea: boolean };
 }
 
 /** One row per person: the same person can be on today's list and on file. */
@@ -384,10 +395,11 @@ export function dedupeKnown(list: Known[]): Known[] {
 }
 
 /** Everyone who shares this number. Several people can: each is shown by first name. Never merged automatically (F8). */
-export function matchPhone(phone: string, known: Known[]): Known[] {
+export function matchPhone(phone: string, known: Known[], code?: (p: string) => string): Known[] {
   const l = localPhone(phone);
   if (!phoneComplete(l)) return [];
-  return known.filter((k) => localPhone(k.phone) === l);
+  const c = code?.(l);
+  return known.filter((k) => (k.phone ? localPhone(k.phone) === l : !!c && k.code === c));
 }
 
 /** Oldest first, so records reach the server in the order they were taken. */
@@ -412,7 +424,8 @@ export function resultLines(o: Outcome, parentName?: string): string[] {
   const lines: string[] = [];
   if (o.mode === 'returning' && !o.others?.length) lines.push(o.regular ? t('done.regular', { n: r.visit }) : t('done.visit', { n: r.visit }));
   if (o.mode === 'returning' && o.others?.length) lines.push(t('done.visits', { n: o.others.length + 1 }));
-  if (r.status === 'waiting') return [...lines, t('done.offline')];
+  if (r.status === 'waiting') return [...lines, t('done.offline'), ...(r.toCheck ? [t('done.toCheck')] : [])];
+  if (r.repeat) return [...lines, t('done.repeat', { name: r.first })];
   if (r.ageGroup === 'child') return [...lines, parentName ? t('done.child', { parent: parentName }) : t('done.noContact')];
   if (r.contact === 'no') return [...lines, t('done.noContact')];
   if (r.owner) lines.push(r.viaInviter ? t('done.ownerInviter', { owner: r.owner.split(' ')[0], inviter: r.invitedBy }) : t(contactTarget(r) === 'parent' ? 'done.ownerParent' : 'done.owner', { owner: r.owner.split(' ')[0] }));
@@ -443,7 +456,7 @@ export function returning(k: Known, today: string, needed = 3) {
 export const recordable = (ks: Known[]) => ks.filter((k) => k.kind === 'visitor' && !k.hereToday);
 
 /** Ask once, only for what is missing: area, and WhatsApp when they have a phone. */
-export const missingOf = (k: Known) => ({ area: !k.area, whatsapp: !!k.phone && !k.whatsapp });
+export const missingOf = (k: Known) => (k.fromPack ? { area: !k.fromPack.hasArea, whatsapp: false } : { area: !k.area, whatsapp: !!k.phone && !k.whatsapp });
 
 /* ---------------- Duplicates (F8) ---------------- */
 
@@ -482,9 +495,9 @@ export function similarName(a: string, b: string): boolean {
  * F8. Same phone and a similar name: ask the usher. Same phone and a different name: family.
  * A similar name only: save, and the Church Secretary reviews it. Nothing is ever merged here.
  */
-export function duplicates(d: Pick<Draft, 'first' | 'last' | 'phone' | 'noPhone'>, known: Known[]) {
+export function duplicates(d: Pick<Draft, 'first' | 'last' | 'phone' | 'noPhone'>, known: Known[], code?: (p: string) => string) {
   const name = `${d.first} ${d.last}`.trim();
-  const samePhone = d.noPhone ? [] : matchPhone(d.phone, known);
+  const samePhone = d.noPhone ? [] : matchPhone(d.phone, known, code);
   const ask = samePhone.filter((k) => similarName(k.name, name));
   const family = samePhone.filter((k) => !ask.includes(k));
   const review = known.filter((k) => !samePhone.includes(k) && k.kind === 'visitor' && similarName(k.name, name));

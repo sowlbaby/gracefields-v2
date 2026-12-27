@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronRight, Church, Home, Monitor, ScanLine, UserPlus, UserRound, Users } from 'lucide-react';
+import { BookOpen, ChevronRight, Church, Home, LogOut, Monitor, ScanLine, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
+import { endSession } from '../settings/session';
 import { useSettings } from '../context/SettingsContext';
 import { NotificationBell } from '../components/layout/NotificationBell';
 import { PreviewRolePicker } from '../components/member/PreviewRolePicker';
@@ -68,7 +69,7 @@ function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => vo
       </>
     );
 
-  const offline = !ak.online && <OfflineBar />;
+  const offline = !ak.online && <OfflineBar updated={ak.packAt ? clock(ak.packAt) : undefined} />;
   const bar = <BottomBar items={AK_TABS} active={tab === 'qr' ? 'home' : tab === 'register' ? 'home' : tab} onPick={go} />;
 
   if (tab === 'home' || tab === 'register')
@@ -129,6 +130,8 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
   const opened = ak.records.find((r) => r.key === openKey) ?? null;
   const LIST_OF: Record<string, (r: AkRecord) => boolean> = {
     waiting: (r) => r.status === 'waiting',
+    check: (r) => !!r.toCheck,
+    repeat: (r) => !!r.repeat,
     owner: (r) => r.status !== 'waiting' && !r.owner,
     pastor: (r) => r.prayer,
     sms: (r) => r.sms === 'failed',
@@ -139,6 +142,8 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
   const first = user.name.replace(/^(Rev\.|Mr\.|Mrs\.|Ms\.|Sis\.|Bro\.|Dr\.)\s+/, '').split(' ')[0];
   const lines = [
     need.waiting && { tone: 'wait' as const, text: need.waiting === 1 ? t('home.waitingOne') : t('home.waiting', { n: need.waiting }), id: 'waiting' },
+    need.toCheck && { tone: 'wait' as const, text: t('home.toCheck', { n: need.toCheck }), id: 'check' },
+    need.repeats && { tone: 'info' as const, text: t('home.repeats', { n: need.repeats }), id: 'repeat' },
     need.noOwner && { tone: 'stop' as const, text: need.noOwner === 1 ? t('home.noOwnerOne') : t('home.noOwner', { n: need.noOwner }), id: 'owner' },
     need.pastor && { tone: 'info' as const, text: t('home.pastor', { n: need.pastor }), id: 'pastor' },
     need.smsFailed && { tone: 'stop' as const, text: need.smsFailed === 1 ? t('home.smsFailedOne') : t('home.smsFailed', { n: need.smsFailed }), id: 'sms' },
@@ -147,11 +152,12 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
 
   return (
     <>
+      {/* Above the header: the sheet below overlaps the header's foot and would hide it. */}
+      {offline}
       <AppHeader greeting={`${greeting()},`} name={first} branch={AK_BRANCH} initials={user.initials} page={t('home.page')}
         right={<div className="flex items-center gap-1"><PreviewRolePicker /><NotificationBell phone /></div>}>
         <div className="mt-5 px-4 p-sm:px-5"><ServiceLine dark onPick={onPick} /></div>
       </AppHeader>
-      {offline}
       <Sheet>
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 text-p-body font-semibold text-p-navy" data-ak-live>{live || t('home.empty')}</p>
@@ -290,6 +296,18 @@ function DutyCard({ post, from, to }: { post: string; from: string; to: string }
 function MeScreen({ mine, onRole }: { mine: WorkRole[]; onRole: (r: WorkRole) => void }) {
   const navigate = useNavigate();
   const { user } = useSettings();
+  const ak = useAkwaaba();
+  const [out, setOut] = useState(false);
+  const waiting = ak.records.filter((r) => r.status === 'waiting' && !r.sample).length;
+  const signOut = () => {
+    endSession();
+    try {
+      sessionStorage.removeItem('gfc_work_2fa');
+    } catch {
+      /* nothing to clear */
+    }
+    navigate('/login', { replace: true });
+  };
   return (
     <div className="space-y-7" data-ak-me>
       <div className="rounded-p-card border border-p-line bg-p-card px-4"><PersonRow name={user.name} detail={user.title} /></div>
@@ -300,7 +318,29 @@ function MeScreen({ mine, onRole }: { mine: WorkRole[]; onRole: (r: WorkRole) =>
           </div>
         </Section>
       )}
+      <Section title={t('me.offline')}>
+        <div className="flex items-center gap-3 rounded-p-card border border-p-line bg-p-card px-4 py-4" data-ak-offline-pack={ak.packAt ? 'ready' : 'none'}>
+          <p className="min-w-0 flex-1 text-p-body text-p-text">{ak.packAt ? t('me.offlineAt', { time: clock(ak.packAt) }) : t('me.offlineNone')}</p>
+          {ak.packAt ? <StatusPill tone="ok">{t('me.ready')}</StatusPill> : <WifiOff className="h-5 w-5 shrink-0 text-p-quiet" aria-hidden="true" />}
+        </div>
+      </Section>
       <Button tone="white" icon={Monitor} onClick={() => navigate('/')}>{t('me.full')}</Button>
+      <Button tone="white" icon={LogOut} onClick={() => setOut(true)} data-ak-signout>{t('me.signOut')}</Button>
+
+      {/* Part 5.7: never sign out with records waiting without a clear warning. They stay sealed on the phone. */}
+      <BottomSheet open={out} title={t('me.signOutTitle')} onClose={() => setOut(false)}>
+        <div className="space-y-3 pb-2" data-ak-signout-sheet>
+          {waiting > 0 ? (
+            <p role="alert" className="rounded-p-ctl bg-p-wait-soft px-4 py-3 text-p-body font-semibold text-p-wait" data-ak-signout-waiting>
+              {waiting === 1 ? t('me.signOutWaitingOne') : t('me.signOutWaiting', { n: waiting })}
+            </p>
+          ) : (
+            <p className="text-p-body text-p-text">{t('me.signOutPlain')}</p>
+          )}
+          <Button onClick={() => setOut(false)} data-ak-stay>{t('me.stay')}</Button>
+          <Button tone="white" onClick={signOut} data-ak-signout-confirm>{waiting > 0 ? t('me.signOutAnyway') : t('me.signOutConfirm')}</Button>
+        </div>
+      </BottomSheet>
     </div>
   );
 }

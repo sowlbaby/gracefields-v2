@@ -154,7 +154,7 @@ describe('Akwaaba offline and result', () => {
     const rows = sampleRecords(DAY);
     assert.equal(rows.length, 12);
     assert.equal(todayLine(rows.map((r) => ({ visitCount: r.visit }))), '12 visitors today. 9 first time, 3 returning.');
-    assert.deepEqual(attention(rows), { waiting: 2, noOwner: 1, pastor: 1, smsFailed: 1 });
+    assert.deepEqual(attention(rows), { waiting: 2, toCheck: 0, repeats: 0, noOwner: 1, pastor: 1, smsFailed: 1 });
     assert.ok(rows.every((r) => r.sample));
     assert.equal(rows.filter((r) => r.parentKey === 's-asare-kwame').length, 3, 'a family of 4');
     assert.ok(rows.some((r) => r.noPhone) && rows.some((r) => r.ageGroup === 'youth') && rows.some((r) => r.member));

@@ -12,6 +12,8 @@ import {
   storeSessionId, storedSessionId,
 } from './core';
 import { AK_BRANCH, KNOWN, OUTREACH, OUTREACH_LEAD, sampleRecords, sampleSessions } from './sample';
+import { Ledger, Pack, buildPack, canCheckOffline, emptyLedger, minimise, open as unseal, packKnown, phoneCode, receive, seal } from './offline';
+import { SOURCES } from './core';
 
 export type { Outcome };
 
@@ -27,7 +29,7 @@ interface AkwaabaValue {
   known: Known[];
   save: (d: Draft) => Outcome;
   /** Record a visit for one or more people found by their number (AK4). */
-  welcomeBack: (ks: Known[], extra?: { area?: string; whatsapp?: string }) => Outcome;
+  welcomeBack: (ks: Known[], extra?: { area?: string; whatsapp?: string; phone?: string }) => Outcome;
   /** A member found by number checks in; no visitor record is made. */
   checkInMember: (k: Known) => Outcome;
   checkedIn: string[];
@@ -35,10 +37,33 @@ interface AkwaabaValue {
   stepsFor: (r: AkRecord) => NextSteps;
   /** Akwaaba or Outreach lead: sees welcome message delivery. */
   isLead: boolean;
+  /** When the offline pack was last downloaded, if there is one for today. */
+  packAt?: string;
+  /** Codes a typed number the same way as the offline pack. */
+  code: (phone: string) => string;
 }
 
 const Ctx = createContext<AkwaabaValue | null>(null);
 const DAY_KEY = 'gf_akwaaba_day_v1';
+const VAULT_KEY = 'gf_akwaaba_vault_v1';
+const PACK_KEY = 'gf_akwaaba_pack_v1';
+const LEDGER_KEY = 'gf_akwaaba_server_v1';
+
+const readJson = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+const writeJson = (key: string, v: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* private window: kept in memory only */
+  }
+};
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
@@ -89,14 +114,29 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
   const [records, setRecords] = useState<AkRecord[]>(first.records);
   const [checkedIn, setCheckedIn] = useState<string[]>(first.checkedIn);
   const [sessionId, setSessionId] = useState(() => storedSessionId());
+  const [pack, setPack] = useState<Pack | null>(() => readJson<Pack | null>(PACK_KEY, null));
+  // Waiting records live encrypted (Part 5.3); nothing is written back until they have been read.
+  const [vaultReady, setVaultReady] = useState(false);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(DAY_KEY, JSON.stringify({ day, records, checkedIn }));
-    } catch {
-      /* private window: today's list lives only in memory */
-    }
-  }, [day, records, checkedIn]);
+    let live = true;
+    const sealed = readJson<{ day: string; box: string } | null>(VAULT_KEY, null);
+    if (!sealed) return setVaultReady(true);
+    unseal<AkRecord[]>(sealed.box)
+      .then((waiting) => live && setRecords((rows) => [...rows.filter((r) => !waiting.some((w) => w.key === r.key)), ...waiting].sort((a, b) => a.at.localeCompare(b.at))))
+      .catch(() => { /* a key from another browser profile: nothing can be read */ })
+      .finally(() => live && setVaultReady(true));
+    return () => { live = false; };
+  }, []);
+
+  useEffect(() => {
+    // Sent records keep only what today's list needs (Part 5.7); waiting ones go into the encrypted box.
+    writeJson(DAY_KEY, { day, records: records.filter((r) => r.status !== 'waiting').map(minimise), checkedIn });
+    if (!vaultReady) return;
+    const waiting = records.filter((r) => r.status === 'waiting');
+    if (!waiting.length) return void localStorage.removeItem(VAULT_KEY);
+    void seal(waiting).then((box) => writeJson(VAULT_KEY, { day, box })).catch(() => {});
+  }, [day, records, checkedIn, vaultReady]);
 
   const sessions = sampleSessions();
   const open = openSessions(sessions, AK_BRANCH);
@@ -152,11 +192,24 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     const due = sendOrder(records);
     if (!due.length) return;
     flushing.current = true;
-    const sent: Record<string, string> = {};
-    for (const r of due) sent[r.key] = send(r);
-    setRecords((rows) => rows.map((r) => (sent[r.key] !== undefined ? { ...r, status: 'sent', owner: sent[r.key] } : r)));
+    const done = deliver(due);
+    setRecords((rows) => rows.map((r) => (done[r.key] ? { ...r, ...done[r.key] } : r)));
     flushing.current = false;
-  }, [online, records, send]);
+  }, [online, records]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * Hand records to the server (simulated with a ledger on this browser). A key it has seen is ignored; the
+   * same person registered on two phones the same day keeps one visit and is flagged for the lead.
+   */
+  function deliver(batch: AkRecord[]): Record<string, Partial<AkRecord>> {
+    const r = receive(readJson<Ledger>(LEDGER_KEY, emptyLedger()), batch);
+    writeJson(LEDGER_KEY, r.ledger);
+    const out: Record<string, Partial<AkRecord>> = {};
+    for (const x of r.saved) out[x.key] = { status: 'sent', owner: send(x), toCheck: undefined };
+    for (const x of r.repeats) out[x.key] = { status: 'sent', repeat: true, toCheck: undefined, sms: 'none' };
+    for (const x of r.ignored) out[x.key] = { status: 'sent', toCheck: undefined };
+    return out;
+  }
 
   // The provider reports back a moment after sending. SERVER: delivery reports from Mnotify; a test number
   // ending 0000 fails so the "number to be checked" path can be seen.
@@ -173,6 +226,7 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(id);
   }, [records]);
 
+  const localities = useSettingValue<string[]>('lists.localities') ?? [];
   const rules = followUpRules(state);
   const stepsFor = (r: AkRecord) => {
     const homecell = INITIAL_GROUPS.find((g) => g.type === 'Homecell' && g.locality === r.area && g.branch === AK_BRANCH) ?? INITIAL_GROUPS.find((g) => g.type === 'Homecell' && g.locality === r.area);
@@ -180,11 +234,12 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
   };
   const isLead = user.assignments.some((a) => isLive(a) && (a.roleId === 'akwaaba-lead' || a.roleId === 'outreach-lead'));
 
-  const known = useMemo<Known[]>(() => {
-    const today = records.map((r): Known => ({
-      id: r.key, first: r.first, name: `${r.first} ${r.last}`.trim(), phone: r.phone, kind: r.member ? 'member' : 'visitor', visits: r.visit, hereToday: true,
-      area: r.area, whatsapp: r.whatsapp || r.phone, addedBy: r.addedBy, addedAt: r.at, branch: r.homeBranch,
-    }));
+  const todayKnown = useMemo(() => records.map((r): Known => ({
+    id: r.key, first: r.first, name: `${r.first} ${r.last}`.trim(), phone: r.phone, code: r.code ?? (r.phone ? phoneCode(r.phone) : undefined), kind: r.member ? 'member' : 'visitor', visits: r.visit, hereToday: true,
+    area: r.area, whatsapp: r.whatsapp || r.phone, addedBy: r.addedBy, addedAt: r.at, branch: r.homeBranch,
+  })), [records]);
+  const fullKnown = useMemo<Known[]>(() => {
+    const today = todayKnown;
     const onFile = tasks.map((t): Known => {
       const m = metaByTaskId[t.id];
       return {
@@ -195,13 +250,25 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     // Members are known by number, so a member is offered check in and never becomes a visitor.
     const members = KNOWN.filter((k) => k.kind === 'member' && checkedIn.includes(k.id)).map((k) => ({ ...k, hereToday: true }));
     return dedupeKnown([...today, ...members, ...KNOWN, ...onFile]);
-  }, [records, tasks, metaByTaskId, checkedIn, day]);
+  }, [todayKnown, tasks, metaByTaskId, checkedIn, day]);
+  // Offline the phone only has today's list and the coded pack (Part 5.2).
+  const packOk = canCheckOffline(pack, day);
+  const known = online ? fullKnown : [...todayKnown, ...(packOk ? packKnown(pack).filter((p) => !todayKnown.some((k) => k.code === p.code && k.first === p.first)) : [])];
+
+  // Before the service, and whenever the list changes while online, keep a pack for working offline.
+  useEffect(() => {
+    if (!online) return;
+    const next = buildPack(fullKnown, { day, at: new Date().toISOString(), branch: AK_BRANCH, sessions, areas: localities, sources: [...SOURCES] });
+    setPack(next);
+    writeJson(PACK_KEY, next);
+  }, [online, fullKnown]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const save = (d: Draft): Outcome => {
     const at = new Date();
     const youth = d.ageGroup === 'youth' && !d.parentKey;
     const sms = smsFor({ contact: d.contact === 'yes' ? 'yes' : 'no', channels: d.channels, ageGroup: d.ageGroup, noPhone: d.noPhone && !youth }, hhmm(at), quiet);
-    const dup = d.parentKey ? { family: [], review: [] } : duplicates(d, known);
+    const dup = d.parentKey ? { family: [], review: [] } : duplicates(d, known, phoneCode);
     const consent = currentConsent(state);
     // F6: no phone and nobody to go through means nobody to contact; with an inviter, only if they agreed.
     const viaInviter = d.noPhone && d.ageGroup === 'adult' && !!d.invitedBy.trim() && d.contact === 'yes';
@@ -240,27 +307,31 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
       viaInviter: viaInviter || undefined,
       smsAt: sms === 'queued' || sms === 'held' ? sendAt(at.toISOString(), quiet) : undefined,
       event: d.source === 'Event' && d.event.trim() ? d.event.trim() : undefined,
+      // Part 5.6: offline with no pack for today, the number cannot be checked here.
+      toCheck: !online && !d.noPhone && !packOk ? true : undefined,
     };
-    if (online) record.owner = send(record);
-    setRecords((rows) => [...rows, record]);
-    return { record, mode: 'new' };
+    const sent = online ? { ...record, ...deliver([record])[record.key] } : record;
+    setRecords((rows) => [...rows, sent]);
+    return { record: sent, mode: 'new' };
   };
 
-  const welcomeBack = (ks: Known[], extra: { area?: string; whatsapp?: string } = {}): Outcome => {
+  const welcomeBack = (ks: Known[], extra: { area?: string; whatsapp?: string; phone?: string } = {}): Outcome => {
     const at = new Date();
     const made = recordable(ks).map((k, i): AkRecord & { regular: boolean } => {
       const [first, ...rest] = k.name.split(' ');
       const task = tasks.find((t) => t.id === k.id);
       const r = returning(k, day);
       return {
-        key: newKey(new Date(at.getTime() + i)), at: at.toISOString(), sessionId: session?.id ?? '', first, last: rest.join(' '), phone: formatPhone(k.phone), noPhone: !k.phone,
+        key: newKey(new Date(at.getTime() + i)), at: at.toISOString(), sessionId: session?.id ?? '', first, last: rest.join(' ').replace(/\.$/, ''), phone: formatPhone(k.phone || extra.phone || ''), noPhone: !k.phone && !extra.phone,
         whatsapp: k.whatsapp ? formatPhone(k.whatsapp) : extra.whatsapp && ks.length === 1 ? formatPhone(extra.whatsapp) : '',
         area: k.area || (ks.length === 1 ? extra.area ?? '' : ''), ageGroup: 'adult', source: '', invitedBy: '', contact: 'kept', channels: [], introduce: false, prayer: false,
         owner: task?.assignedTo && task.assignedTo !== 'Unassigned' ? task.assignedTo : '', visit: r.visit, status: online ? 'sent' : 'waiting', sms: 'none',
         addedBy: user.name, homeBranch: k.branch, regular: r.regular,
       };
     });
-    const recs = made.map(({ regular: _r, ...rec }) => (online ? { ...rec, owner: send(rec) } : rec));
+    const plain = made.map(({ regular: _r, ...rec }) => rec);
+    const done = online ? deliver(plain) : {};
+    const recs = plain.map((rec) => ({ ...rec, ...done[rec.key] }));
     setRecords((rows) => [...rows, ...recs]);
     return { record: recs[0], others: recs.slice(1), mode: 'returning', regular: made[0]?.regular };
   };
@@ -276,7 +347,7 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     return { record, mode: 'member' };
   };
 
-  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead, packAt: packOk ? pack?.at : undefined, code: phoneCode }}>{children}</Ctx.Provider>;
 }
 
 export function useAkwaaba(): AkwaabaValue {
