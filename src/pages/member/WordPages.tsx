@@ -10,6 +10,7 @@ import { formatRef } from '../../word/canon';
 import { getLicence } from '../../word/licences';
 import { addDaysIso, useWordMgmt } from '../../word/management';
 import { finishStep, toggleIn, useWordMe, WordStep } from '../../word/me';
+import { isDayDone, planReadingToday, tickDay } from '../../word/plans';
 import { recordChapterVisit } from '../../word/store';
 import { publicDayUrl, SHARE_SIZES, ShareSize, shareOrSave, verseImage } from '../../word/share';
 import {
@@ -63,8 +64,12 @@ export function WordToday() {
   const { me, update } = useWordMe(a.userId);
   const dev = devotionalFor(state, date, a.branchId);
   const verse = memoryVerseFor(state, date);
-  const reading = readingFor(state, date);
-  const done = me.days[date] ?? {};
+  // The member's own plan comes first; otherwise the church's reading for the day.
+  const fromPlan = date === today ? planReadingToday(me.plans, today) : null;
+  const church = readingFor(state, date);
+  const reading = fromPlan ? { label: fromPlan.passages.map(formatRef).join(', '), chapterId: fromPlan.passages[0] ?? null } : church;
+  // Ticking the day's chapters in the plan counts as the Bible step too.
+  const done = { ...me.days[date], ...(fromPlan && isDayDone(fromPlan.plan, fromPlan.index) ? { bible: true as const } : {}) };
   const devMin = dev ? readMinutes(dev.item.message) : 0;
   const total = devMin + (verse ? 1 : 0) + (reading ? 4 : 0);
   const steps: WordStep[] = [...(dev ? ['read' as const] : []), ...(verse ? ['remember' as const] : []), ...(reading ? ['bible' as const] : [])];
@@ -130,15 +135,19 @@ export function WordToday() {
           <div className="flex items-start gap-3">
             <TealIcon><BookOpen className="h-6 w-6" aria-hidden="true" /></TealIcon>
             <div className="min-w-0 flex-1">
-              <p className="text-p-label font-bold text-p-quiet">Bible reading · 4 min</p>
+              <p className="text-p-label font-bold text-p-quiet">{fromPlan ? `${fromPlan.plan.name} · reading ${fromPlan.index + 1}` : 'Bible reading · 4 min'}</p>
               <h3 className="text-p-lead font-semibold text-p-navy">{reading.label}</h3>
             </div>
             <DoneTick done={!!done.bible} label="Read" />
           </div>
           <Button className="mt-4" tone="white" onClick={openReading} data-word-open="bible">Open the Bible</Button>
           {!done.bible && (
-            <Button tone="ghost" className="mt-1" onClick={() => update((m) => finishStep(m, date, 'bible'))} data-word-mark="bible">I have read it</Button>
+            <Button tone="ghost" className="mt-1" onClick={() => update((m) => {
+              const marked = finishStep(m, date, 'bible');
+              return fromPlan ? { ...marked, plans: marked.plans.map((p) => (p.id === fromPlan.plan.id ? tickDay(p, fromPlan.index, new Date().toISOString()) : p)) } : marked;
+            })} data-word-mark="bible">I have read it</Button>
           )}
+          <Button tone="ghost" className="mt-1" onClick={() => navigate('/mobile/member?tab=plans')} data-word-plans-link>{fromPlan ? 'My reading plans' : 'Choose a reading plan'}</Button>
         </section>
       )}
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { UserPlan } from './plans';
 
 /**
  * A member's own Daily Word: steps finished, Amen, saved devotionals.
@@ -17,9 +18,11 @@ export interface WordMe {
   amen: string[];
   /** Devotional ids saved for later. */
   saved: string[];
+  /** Reading plans this person started, up to 2 active. */
+  plans: UserPlan[];
 }
 
-const EMPTY: WordMe = { days: {}, amen: [], saved: [] };
+const EMPTY: WordMe = { days: {}, amen: [], saved: [], plans: [] };
 
 function readAll(): Record<string, WordMe> {
   try {

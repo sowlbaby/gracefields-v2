@@ -5,6 +5,7 @@ import { useMemberAccount } from '../../member/useMemberApp';
 import { formatRef } from '../../word/canon';
 import { useWordMgmt } from '../../word/management';
 import { useWordMe, WordStep } from '../../word/me';
+import { isDayDone, planReadingToday } from '../../word/plans';
 import { devotionalFor, memoryVerseFor, readingFor, wordToday } from '../../word/today';
 
 const STEP_LABEL: Record<WordStep, string> = { read: 'Read', remember: 'Remember', bible: 'Bible' };
@@ -18,9 +19,10 @@ export function TodayWordCard() {
   const date = wordToday();
   const dev = devotionalFor(state, date, a.branchId);
   const verse = memoryVerseFor(state, date);
-  const reading = readingFor(state, date);
+  const fromPlan = planReadingToday(me.plans, date);
+  const reading = fromPlan ?? readingFor(state, date);
   if (!dev && !verse && !reading) return null;
-  const done = me.days[date] ?? {};
+  const done = { ...me.days[date], ...(fromPlan && isDayDone(fromPlan.plan, fromPlan.index) ? { bible: true as const } : {}) };
   const steps: WordStep[] = [...(dev ? ['read' as const] : []), ...(verse ? ['remember' as const] : []), ...(reading ? ['bible' as const] : [])];
 
   return (

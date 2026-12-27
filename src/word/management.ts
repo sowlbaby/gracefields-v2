@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatRef, parseStandardRef } from './canon';
 import { BUNDLED_CHAPTERS } from './sampleBible';
 import { BibleVersionId } from './types';
+import type { ReadingPlan } from './plans';
 
 /**
  * Isolated management store for Daily Word (Phase 2).
@@ -96,6 +97,8 @@ export interface WordMgmtState {
   specialDays: SpecialDay[];
   /** Date (YYYY-MM-DD) -> approved reading label (e.g. 'Psalm 23'). */
   readingSchedule: Record<string, string>;
+  /** Reading plans. Missing in stores saved before Phase 4; the sample plans fill in. */
+  plans?: ReadingPlan[];
 }
 
 /** Look up verbatim text from bundled preview chapters for a standard ref (e.g. 'PSA.23.1' or 'PSA.23'). */

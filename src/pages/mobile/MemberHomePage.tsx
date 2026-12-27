@@ -63,11 +63,12 @@ const BibleTab = lazy(() => import('../member/BibleTab').then((m) => ({ default:
 const WordToday = lazy(() => import('../member/WordPages').then((m) => ({ default: m.WordToday })));
 const WordDevotional = lazy(() => import('../member/WordPages').then((m) => ({ default: m.WordDevotional })));
 const WordVerse = lazy(() => import('../member/WordPages').then((m) => ({ default: m.WordVerse })));
+const WordPlans = lazy(() => import('../member/WordPlans').then((m) => ({ default: m.WordPlans })));
 const CheckInTab = lazy(() => import('../member/CheckInTab').then((m) => ({ default: m.CheckInTab })));
 const MyCard = lazy(() => import('../member/MyCard').then((m) => ({ default: m.MyCard })));
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'plans' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'plans', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
 const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'children'];
 
@@ -293,11 +294,11 @@ export function MemberHomePage() {
           <BibleTab />
         </div>
       )}
-      {(['word', 'devotional', 'verse'] as const).map(
+      {(['word', 'devotional', 'verse', 'plans'] as const).map(
         (k) =>
           tab === k && (
             <div key={k} data-member-section={k}>
-              {k === 'word' ? <WordToday /> : k === 'devotional' ? <WordDevotional /> : <WordVerse />}
+              {k === 'word' ? <WordToday /> : k === 'devotional' ? <WordDevotional /> : k === 'verse' ? <WordVerse /> : <WordPlans />}
             </div>
           ),
       )}

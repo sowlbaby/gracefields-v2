@@ -98,6 +98,7 @@ const WordLayout = lazy(() => import('./pages/word/WordLayout').then((m) => ({ d
 const WordCalendarTab = lazy(() => import('./pages/word/WordCalendarTab').then((m) => ({ default: m.WordCalendarTab })));
 const DevotionalsTab = lazy(() => import('./pages/word/DevotionalsTab').then((m) => ({ default: m.DevotionalsTab })));
 const MemoryVersesTab = lazy(() => import('./pages/word/MemoryVersesTab').then((m) => ({ default: m.MemoryVersesTab })));
+const ReadingPlansTab = lazy(() => import('./pages/word/ReadingPlansTab').then((m) => ({ default: m.ReadingPlansTab })));
 const WordPlaceholderTab = lazy(() => import('./pages/word/WordPlaceholderTab').then((m) => ({ default: m.WordPlaceholderTab })));
 const RequisitionsPage = lazy(() => import('./pages/RequisitionsPage').then((m) => ({ default: m.RequisitionsPage })));
 const ReconcilePage = lazy(() => import('./pages/ReconcilePage').then((m) => ({ default: m.ReconcilePage })));
@@ -304,7 +305,7 @@ export default function App() {
                         <Route index element={<WordCalendarTab />} />
                         <Route path="devotionals" element={<DevotionalsTab />} />
                         <Route path="verses" element={<MemoryVersesTab />} />
-                        <Route path="plans" element={<WordPlaceholderTab title="Reading plans" description="Whole Bible (1-year balanced & 2-year), New Testament, Gospels, Psalms & Proverbs, and custom church plans." phase="Phase 4" />} />
+                        <Route path="plans" element={<ReadingPlansTab />} />
                         <Route path="library" element={<BibleLibraryPage embedded />} />
                         <Route path="questions" element={<WordPlaceholderTab title="Questions from members" description="Answer questions submitted from devotionals privately without exposing member reading activity." phase="Phase 7" />} />
                         <Route path="insights" element={<WordPlaceholderTab title="Aggregate insights" description="High-level totals only with small-cell (< 5) suppression. Never shows member names, journals, or missed days." phase="Phase 7" />} />

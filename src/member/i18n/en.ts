@@ -130,6 +130,7 @@ export const en = {
   'title.word': "Today's Word",
   'title.devotional': 'Devotional',
   'title.verse': 'Memory verse',
+  'title.plans': 'Reading plans',
   'me.record': 'My record',
   'me.app': 'App',
 

@@ -112,7 +112,7 @@ describe('Daily Word Phase 3: Today page, devotional, memory verse, Home card, s
   });
 
   it('keeps progress moving forward and per person', () => {
-    let me: WordMe = { days: {}, amen: [], saved: [] };
+    let me: WordMe = { days: {}, amen: [], saved: [], plans: [] };
     me = finishStep(me, today, 'read');
     me = finishStep(me, today, 'bible');
     me = finishStep(me, today, 'read');
