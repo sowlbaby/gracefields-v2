@@ -5,6 +5,7 @@ import { useMemberAccount } from '../../member/useMemberApp';
 import { APPROVAL_FIELDS, ApprovalField, DirectPatch, askChange, finishList, profileOf, saveDirect, useRecords } from '../../member/records';
 import { showPhone } from '../../member/signin';
 import { BRANCH_REGISTRY } from '../../settings/branches';
+import { useSettingValue } from '../../settings/useProcessRules';
 import { ErrorText, Note, Primary, Secondary, TextButton, card, field, label } from '../../components/member/memberUi';
 
 const MARITAL = ['Single', 'Married', 'Widowed', 'Divorced', 'Separated'];
@@ -36,6 +37,8 @@ export function ProfileTab() {
   const a = useMemberAccount();
   const rec = useRecords();
   const p = profileOf(a.userId);
+  // Settings > Member portal > Edit own contact details. Off: details show, and the office makes changes.
+  const canEdit = useSettingValue<boolean>('portal.editContact', a.branchId);
   const mine = rec.changes.filter((c) => c.userId === a.userId);
   const todo = finishList(p);
   const [editing, setEditing] = useState(false);
@@ -124,10 +127,11 @@ export function ProfileTab() {
 
       <section className={`${card} p-4`} aria-label="Contact and other details">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-p-lead font-bold text-p-navy">You can change these</h2>
-          {!editing && <TextButton onClick={startEdit} data-profile-edit>Edit</TextButton>}
+          <h2 className="text-p-lead font-bold text-p-navy">{canEdit ? 'You can change these' : 'Your details'}</h2>
+          {canEdit && !editing && <TextButton onClick={startEdit} data-profile-edit>Edit</TextButton>}
         </div>
-        {editing ? (
+        {!canEdit && <p className="mt-1 text-p-body text-p-quiet" data-profile-locked>To change these, speak to your branch office.</p>}
+        {canEdit && editing ? (
           <form onSubmit={save} className="mt-2 space-y-3" noValidate data-profile-form>
             {(
               [

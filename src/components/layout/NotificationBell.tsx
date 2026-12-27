@@ -8,7 +8,8 @@ import { readComms, writeComms } from '../../comms/store';
 import { useCare } from '../../care/store';
 
 /** The bell: Needs action, Updates, Mentions. Each item opens its record. */
-export function NotificationBell({ onOpen }: { onOpen?: () => void }) {
+/** `phone`: the member app and work view use the darker red, so the white count reads at 4.5 to 1. */
+export function NotificationBell({ onOpen, phone = false }: { onOpen?: () => void; phone?: boolean }) {
   const { user } = useSettings();
   const go = useNavigate();
   const { roleId } = useAuthRole();
@@ -70,7 +71,7 @@ export function NotificationBell({ onOpen }: { onOpen?: () => void }) {
       >
         <Bell className="h-5 w-5" />
         {unread.length > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#E5534B] px-1 text-[10.5px] font-extrabold tabular-nums text-white ring-2 ring-[#F4F6FA]">
+          <span className={`absolute -top-0.5 -right-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full ${phone ? 'bg-p-stop' : 'bg-[#E5534B]'} px-1 text-[10.5px] font-extrabold tabular-nums text-white ring-2 ring-[#F4F6FA]`}>
             {unread.length}
           </span>
         )}

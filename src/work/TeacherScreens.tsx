@@ -67,13 +67,13 @@ export function ClassRollCall() {
         <p className="text-p-title font-bold text-p-navy">{c.lessons[c.next]}</p>
       </div>
       <p className="text-p-body text-p-quiet" aria-live="polite"><strong className="text-p-navy" data-class-count>{ins.length}</strong> of {c.students.length} present</p>
-      <ul className="space-y-2">
+      <ul className={`${card} divide-y divide-p-line overflow-hidden`}>
         {c.students.map((s) => {
           const on = !!present[s.id];
           return (
             <li key={s.id}>
-              <button type="button" aria-pressed={on} onClick={() => setPresent({ ...present, [s.id]: !on })} className={`p-press flex min-h-16 w-full items-center gap-3 rounded-p-card border-2 px-4 text-left ${on ? 'border-p-ok bg-p-card' : 'border-p-line bg-p-card'}`} data-class-student={s.id}>
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${on ? 'bg-p-ok text-white' : 'bg-p-field text-p-quiet'}`}>{on ? <Check className="h-5 w-5" aria-hidden="true" /> : <X className="h-5 w-5" aria-hidden="true" />}</span>
+              <button type="button" aria-pressed={on} onClick={() => setPresent({ ...present, [s.id]: !on })} className={`p-press flex min-h-16 w-full items-center gap-3 px-4 text-left ${on ? 'bg-p-soft-teal' : 'bg-p-card'}`} data-class-student={s.id}>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${on ? 'bg-p-ok text-white' : 'bg-p-page text-p-quiet'}`}>{on ? <Check className="h-5 w-5" aria-hidden="true" /> : <X className="h-5 w-5" aria-hidden="true" />}</span>
                 <span className="min-w-0 flex-1 text-p-lead font-semibold text-p-navy">{s.name}</span>
                 {s.done + (on ? 1 : 0) >= c.pass ? <StatusPill tone="ok">Enough lessons</StatusPill> : <span className="text-p-label font-medium text-p-quiet">{s.done}/{c.pass}</span>}
               </button>

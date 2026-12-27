@@ -139,6 +139,7 @@ export function ChatPage() {
       const pb = b.chat.kind === 'church' || b.chat.kind === 'branch' ? 1 : 0;
       return pb - pa || Number(closed(a.chat)) - Number(closed(b.chat)) || (lastOf(b.chat)?.at ?? '').localeCompare(lastOf(a.chat)?.at ?? '');
     });
+  const phoneFilters = FILTERS.filter(([f]) => (list.some(({ chat }) => chat.kind === 'leaders') ? f !== 'unread' : f !== 'leaders'));
   const open = list.find((x) => x.chat.id === openId);
   // Removed from the group while the chat was open: access ends at once.
   const lost = openId && !open;
@@ -157,6 +158,28 @@ export function ChatPage() {
       )}
       <div className={`flex overflow-hidden bg-white ${compact ? '-mx-4 -my-4 h-[calc(100dvh-56px-var(--p-bar)-var(--p-safe-top)-var(--p-safe-bottom))] lg:mx-0 lg:my-0 lg:h-[600px] lg:rounded-2xl lg:border lg:border-[#D3D8E0]' : 'h-[calc(100dvh-330px)] min-h-[520px] rounded-2xl border border-[#D3D8E0]'}`} data-chat>
         <aside className={`${openId || creating ? `hidden ${wide('lg:flex')}` : 'flex'} w-full shrink-0 flex-col border-r border-[#E3E7EE] ${wide('lg:w-[320px]')}`} aria-label="Conversations">
+          {compact ? (
+            // Member app (T7): search and New on one row, then up to 4 chips on one line.
+            <div className="space-y-3 border-b border-p-line px-4 pb-3 pt-4">
+              <div className="flex gap-2">
+                <label className="relative block flex-1">
+                  <span className="sr-only">Search chats</span>
+                  <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-p-quiet" aria-hidden="true" />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" className="h-12 w-full rounded-full border border-p-field bg-p-card pl-12 pr-4 text-p-body text-p-navy placeholder:text-p-quiet focus:outline-none focus-visible:ring-2 focus-visible:ring-p-navy" />
+                </label>
+                <button type="button" onClick={() => setCreating(true)} aria-label="New chat" className="p-press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-p-navy text-p-lemon focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-p-navy" data-chat-new>
+                  <Plus className="h-6 w-6" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="flex gap-2 overflow-x-auto" role="tablist" aria-label="Filter chats">
+                {phoneFilters.map(([f, l]) => (
+                  <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={`inline-flex h-11 shrink-0 items-center rounded-full px-4 text-p-label font-bold ${filter === f ? 'bg-p-navy text-p-on-navy' : 'border border-p-line bg-p-card text-p-navy'}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
           <div className="space-y-2 border-b border-[#E3E7EE] p-3">
             <div className="flex gap-2">
               <button type="button" onClick={() => setCreating(true)} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#A6CE39] px-4 text-[13px] font-bold text-[#1B2A4E]" data-chat-new>
@@ -181,30 +204,31 @@ export function ChatPage() {
               ))}
             </div>
           </div>
+          )}
           <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-chat-list>
-            {!rows.length && <li className="p-4 text-[13px] text-[#5C636B]">{filter === 'direct' ? 'No direct messages yet. Use New to start one.' : 'No chats here.'}</li>}
+            {!rows.length && <li className={compact ? 'p-4 text-p-body text-p-quiet' : 'p-4 text-[13px] text-[#5C636B]'}>{filter === 'direct' ? 'No direct messages yet. Use New to start one.' : 'No chats here.'}</li>}
             {rows.map(({ chat, members }) => {
               const last = lastOf(chat);
               const unread = unreadCount(chat, me, store);
               const Icon = ICON[chat.kind];
               return (
                 <li key={chat.id}>
-                  <button type="button" onClick={() => { setOpenId(chat.id); setDetails(false); }} aria-current={chat.id === openId ? 'true' : undefined} className={`flex min-h-[64px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-[#F7F8FB] ${chat.id === openId ? 'bg-[#F1F8E0]' : ''}`} data-chat-row={chat.id}>
-                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${chat.kind === 'leaders' ? 'bg-[#2B4373] text-white' : chat.kind === 'church' || chat.kind === 'branch' ? 'bg-[#1B2A4E] text-[#A6CE39]' : 'bg-[#E8ECF5] text-[#2B4373]'}`}>
-                      <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+                  <button type="button" onClick={() => { setOpenId(chat.id); setDetails(false); }} aria-current={chat.id === openId ? 'true' : undefined} className={compact ? 'p-press flex min-h-[76px] w-full items-center gap-3 border-b border-p-line px-4 py-3 text-left' : `flex min-h-[64px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-[#F7F8FB] ${chat.id === openId ? 'bg-[#F1F8E0]' : ''}`} data-chat-row={chat.id}>
+                    <span className={`flex ${compact ? 'h-12 w-12' : 'h-10 w-10'} shrink-0 items-center justify-center rounded-full ${chat.kind === 'leaders' ? 'bg-[#2B4373] text-white' : chat.kind === 'church' || chat.kind === 'branch' ? 'bg-[#1B2A4E] text-[#A6CE39]' : 'bg-[#E8ECF5] text-[#2B4373]'}`}>
+                      <Icon className={compact ? 'h-6 w-6' : 'h-4.5 w-4.5'} aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[13.5px] font-bold text-[#1B2A4E]">{titleOf(chat, me, dir)}</span>
-                        <span className="shrink-0 text-[11px] text-[#8A919A]">{last ? timeOf(last.at) : ''}</span>
+                        <span className={`truncate font-bold ${compact ? 'text-p-body text-p-navy' : 'text-[13.5px] text-[#1B2A4E]'}`}>{titleOf(chat, me, dir)}</span>
+                        <span className={`shrink-0 ${compact ? 'text-p-label text-p-quiet' : 'text-[11px] text-[#8A919A]'}`}>{last ? timeOf(last.at) : ''}</span>
                       </span>
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[12.5px] text-[#5C636B]">{last ? (last.removed ? 'Message removed' : `${last.authorName.split(' ').slice(-1)[0]}: ${last.text || last.file?.name || last.card?.title}`) : `${members.members.length.toLocaleString('en-GH')} members`}</span>
+                      <span className={`flex items-center justify-between gap-2 ${compact ? 'mt-0.5' : ''}`}>
+                        <span className={`truncate ${compact ? 'text-p-label text-p-quiet' : 'text-[12.5px] text-[#5C636B]'}`}>{last ? (last.removed ? 'Message removed' : `${last.authorName.split(' ').slice(-1)[0]}: ${last.text || last.file?.name || last.card?.title}`) : `${members.members.length.toLocaleString('en-GH')} members`}</span>
                         <span className="flex shrink-0 items-center gap-1">
                           {closed(chat) && <Lock className="h-3.5 w-3.5 text-[#8A919A]" aria-label="Closed" />}
                           {chat.kind === 'direct' && store.dms.some((t) => t.id === chat.id && t.status === 'pending' && t.to === me) && <span className="rounded-full bg-[#FFF6E5] px-1.5 text-[10.5px] font-bold text-[#8A5A00]">Request</span>}
                           {isMuted(store, chat.id, me, now) && <BellOff className="h-3.5 w-3.5 text-[#8A919A]" aria-label="Muted" />}
-                          {unread > 0 && <span className="min-w-[20px] rounded-full bg-[#A6CE39] px-1.5 text-center text-[11px] font-bold text-[#1B2A4E]">{unread}</span>}
+                          {unread > 0 && <span className={`rounded-full bg-[#A6CE39] text-center font-bold text-[#1B2A4E] ${compact ? 'min-w-6 px-2 text-p-label' : 'min-w-[20px] px-1.5 text-[11px]'}`}>{unread}</span>}
                         </span>
                       </span>
                     </span>
@@ -322,26 +346,27 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
   return (
     <div className="relative flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b border-[#E3E7EE] px-3 py-2">
-          <button type="button" onClick={onBack} aria-label="Back to chats" className={`flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA] ${compact ? '' : 'lg:hidden'}`}>
+        {/* Member app: navy, so it reads as one header with the page bar above (inner page header). */}
+        <header className={compact ? 'flex items-center gap-2 bg-p-navy px-3 pb-3 text-p-on-navy' : 'flex items-center gap-2 border-b border-[#E3E7EE] px-3 py-2'}>
+          <button type="button" onClick={onBack} aria-label="Back to chats" className={compact ? 'p-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-p-on-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-p-lemon' : 'flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA] lg:hidden'}>
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-bold text-[#1B2A4E]" data-chat-title>
+            <h2 className={compact ? 'truncate text-p-lead font-bold text-p-on-navy' : 'truncate text-[15px] font-bold text-[#1B2A4E]'} data-chat-title>
               {titleOf(chat, me.key, dir)}
             </h2>
-            <p className="truncate text-[12px] text-[#5C636B]">
+            <p className={compact ? 'truncate text-p-label text-p-on-navy-quiet' : 'truncate text-[12px] text-[#5C636B]'}>
               {KIND_LABEL[chat.kind]}
               {chat.youth ? ' · Youth' : ''}
               {chat.kind === 'direct' ? '' : ` · ${members.members.length.toLocaleString('en-GH')} members`}
               {closed(chat) ? ' · Closed' : store.readOnly.includes(chat.id) ? ' · Read only' : ''}
             </p>
           </div>
-          <button type="button" aria-label="Search this chat" onClick={() => setFind(find === null ? '' : null)} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA]">
-            <Search className="h-5 w-5 text-[#2B4373]" />
+          <button type="button" aria-label="Search this chat" onClick={() => setFind(find === null ? '' : null)} className={`flex h-11 w-11 items-center justify-center rounded-full ${compact ? 'focus-visible:outline-2 focus-visible:outline-p-lemon' : 'hover:bg-[#F4F6FA]'}`}>
+            <Search className={`h-5 w-5 ${compact ? 'text-p-on-navy' : 'text-[#2B4373]'}`} />
           </button>
-          <button type="button" aria-label="Chat details" aria-expanded={details} onClick={() => setDetails(!details)} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F4F6FA]">
-            <Info className="h-5 w-5 text-[#2B4373]" />
+          <button type="button" aria-label="Chat details" aria-expanded={details} onClick={() => setDetails(!details)} className={`flex h-11 w-11 items-center justify-center rounded-full ${compact ? 'focus-visible:outline-2 focus-visible:outline-p-lemon' : 'hover:bg-[#F4F6FA]'}`}>
+            <Info className={`h-5 w-5 ${compact ? 'text-p-on-navy' : 'text-[#2B4373]'}`} />
           </button>
         </header>
         {find !== null && (
@@ -395,11 +420,11 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
                     <span className={`text-[12px] font-bold ${navy ? 'text-p-lemon' : 'text-[#2B4373]'}`}>{mine ? 'You' : m.authorName}</span>
                     {m.important && <span className="rounded-full bg-[#FFF6E5] px-2 text-[10.5px] font-bold text-[#8A5A00]">Important</span>}
                     {m.pinned && <Pin className="h-3 w-3 text-[#8A5A00]" aria-label="Pinned" />}
-                    <span className={`ml-auto text-[11px] ${navy ? 'text-p-on-navy-quiet' : 'text-[#8A919A]'}`}>{compact ? clock(m.at) : timeOf(m.at)}</span>
+                    <span className={`ml-auto text-[11px] ${navy ? 'text-p-on-navy-quiet' : compact ? 'text-p-quiet' : 'text-[#8A919A]'}`}>{compact ? clock(m.at) : timeOf(m.at)}</span>
                   </div>
                   {parent && <p className="mt-1 truncate border-l-2 border-[#A6CE39] pl-2 text-[12px] text-[#5C636B]">{parent.removed ? 'Message removed' : `${parent.authorName}: ${parent.text}`}</p>}
                   {m.removed ? (
-                    <p className="mt-1 text-[13px] italic text-[#8A919A]">{m.removed === 'moderator' ? 'Message removed by an admin' : 'Message removed'}</p>
+                    <p className={`mt-1 text-[13px] italic ${compact ? 'text-p-quiet' : 'text-[#8A919A]'}`}>{m.removed === 'moderator' ? 'Message removed by an admin' : 'Message removed'}</p>
                   ) : editing?.id === m.id ? (
                     <div className="mt-1 space-y-1">
                       <textarea aria-label="Edit message" value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} rows={2} className="w-full rounded-[10px] border border-[#D3D8E0] p-2 text-[13.5px]" />
@@ -412,7 +437,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
                     m.text && (
                       <p className={`mt-1 whitespace-pre-wrap break-words ${compact ? 'text-p-body' : 'text-[13.5px]'} ${navy ? 'text-p-on-navy' : 'text-[#1B2A4E]'}`}>
                         {m.text.split(/(@\w+(?: [A-Z]\w+)?)/g).map((part, k) => (part.startsWith('@') ? <strong key={k} className="text-[#2B4373]">{part}</strong> : part))}
-                        {m.editedAt && <span className="ml-1 text-[11px] text-[#8A919A]">Edited</span>}
+                        {m.editedAt && <span className={`ml-1 text-[11px] ${compact ? 'text-p-quiet' : 'text-[#8A919A]'}`}>Edited</span>}
                       </p>
                     )
                   )}
@@ -429,7 +454,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
                   )}
                   {m.card && !m.removed && (
                     <div className="mt-1.5 rounded-[12px] border border-[#D3D8E0] bg-white p-2" data-share-card={m.card.kind}>
-                      <p className="text-[11px] font-bold uppercase tracking-wide text-[#8A919A]">{m.card.kind}</p>
+                      <p className={`text-[11px] font-bold uppercase tracking-wide ${compact ? 'text-p-quiet' : 'text-[#8A919A]'}`}>{m.card.kind}</p>
                       <p className="text-[13px] font-bold text-[#1B2A4E]">{m.card.title}</p>
                       {canOpenCard(m.card, me.key, canReport) ? (
                         <Link to={m.card.path} className="mt-1 inline-flex h-9 items-center text-[12.5px] font-bold text-[#2B4373] underline">

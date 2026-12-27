@@ -96,10 +96,10 @@ export function Approvals() {
       </div>
       {note && <p role="status" className="rounded-p-card bg-p-soft-teal px-4 py-3 text-p-body font-semibold text-p-navy" data-approval-note>{note}</p>}
       {list.length ? (
-        <ul className="space-y-2">
+        <ul className={`${card} divide-y divide-p-line`}>
           {list.map((i) => (
             <li key={i.target.id}>
-              <button type="button" onClick={() => { setOpen(i); setComment(''); setError(''); setNote(''); }} className={`${card} p-press flex min-h-16 w-full items-center gap-3 p-4 text-left`} data-approval={i.target.id}>
+              <button type="button" onClick={() => { setOpen(i); setComment(''); setError(''); setNote(''); }} className="p-press flex min-h-16 w-full items-center gap-3 p-4 text-left" data-approval={i.target.id}>
                 <span className="min-w-0 flex-1">
                   <span className="block text-p-lead font-semibold text-p-navy">{i.title}</span>
                   <span className="block text-p-label font-medium text-p-quiet">{i.kind} · {i.scope}{i.due ? ` · due ${fmtDay(i.due)}` : ''}</span>
@@ -120,7 +120,7 @@ export function Approvals() {
             <ol className="space-y-2" aria-label="Steps">
               {open.steps.map((s, i) => {
                 const did = open.approval.history.some((h) => h.step === s && h.action === 'Approved');
-                return <li key={s} className="flex min-h-11 items-center gap-3"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-p-label font-bold ${did ? 'bg-p-ok text-white' : 'bg-p-field text-p-navy'}`}>{i + 1}</span><span className="text-p-body font-semibold text-p-navy">{s}</span>{did && <StatusPill tone="ok">Approved</StatusPill>}</li>;
+                return <li key={s} className="flex min-h-11 items-center gap-3"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-p-label font-bold ${did ? 'bg-p-ok text-white' : 'bg-p-page text-p-navy'}`}>{i + 1}</span><span className="text-p-body font-semibold text-p-navy">{s}</span>{did && <StatusPill tone="ok">Approved</StatusPill>}</li>;
               })}
             </ol>
             {open.mine ? (

@@ -129,7 +129,7 @@ export function CollectionSheet() {
               <p className="mb-2 text-p-body font-semibold text-p-navy">{row}</p>
               <div className="grid grid-cols-2 gap-2">
                 {cols.map((m) => (
-                  <button key={m} type="button" onClick={() => openPad({ kind: 'cell', row, method: m })} disabled={locked} className="p-press flex min-h-12 items-center justify-between rounded-p-ctl bg-p-field px-3 disabled:opacity-70" data-cell={`${row}|${m}`}>
+                  <button key={m} type="button" onClick={() => openPad({ kind: 'cell', row, method: m })} disabled={locked} className="p-press flex min-h-12 items-center justify-between rounded-p-ctl bg-p-page px-3 disabled:opacity-70" data-cell={`${row}|${m}`}>
                     <span className="text-p-label font-semibold text-p-quiet">{m}</span>
                     <span className="text-p-body font-bold text-p-navy">{fmtGhs(sheet.grid[row]?.[m] ?? 0)}</span>
                   </button>
@@ -145,7 +145,7 @@ export function CollectionSheet() {
       {edit && (
         <BottomSheet open title={edit.kind === 'note' ? `How many GHS ${edit.note} notes?` : edit.kind === 'coins' ? 'Coins in cedis' : `${edit.row} · ${edit.method} in cedis`} onClose={() => setEdit(null)}>
           <div className="space-y-4" data-sheet-pad>
-            <p className="rounded-p-card bg-p-field py-4 text-center text-p-hero font-bold text-p-navy" data-pad-value>{edit.kind === 'note' ? typed || '0' : `GHS ${typed || '0'}`}</p>
+            <p className="rounded-p-card bg-p-page py-4 text-center text-p-hero font-bold text-p-navy" data-pad-value>{edit.kind === 'note' ? typed || '0' : `GHS ${typed || '0'}`}</p>
             <NumberPad value={typed} max={edit.kind === 'note' ? 4 : 7} onChange={setTyped} />
             <Button onClick={save} data-pad-save>Save</Button>
           </div>

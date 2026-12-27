@@ -44,7 +44,7 @@ export function ChildrenDesk({ view }: { view: 'checkin' | 'pickup' }) {
       <div className="space-y-4" data-children-pickup>
         <p className="text-p-body text-p-quiet"><strong className="text-p-navy">{inRoom.length}</strong> {inRoom.length === 1 ? 'child' : 'children'} in the rooms</p>
         <div className="flex justify-center gap-3" aria-label="Pickup code" role="img" data-pickup-entry={code}>
-          {[0, 1, 2, 3].map((i) => <span key={i} className={`flex h-16 w-14 items-center justify-center rounded-p-card border-2 text-p-hero font-bold text-p-navy ${code[i] ? 'border-p-navy bg-p-card' : 'border-p-line bg-p-field'}`}>{code[i] ?? ''}</span>)}
+          {[0, 1, 2, 3].map((i) => <span key={i} className={`flex h-16 w-14 items-center justify-center rounded-p-card border-2 text-p-hero font-bold text-p-navy ${code[i] ? 'border-p-navy bg-p-card' : 'border-p-line bg-p-page'}`}>{code[i] ?? ''}</span>)}
         </div>
         {result && <ResultCard r={result} />}
         <NumberPad value={code} max={4} onChange={(v) => { setCode(v); setResult(null); }} />

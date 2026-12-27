@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { readComms, useComms } from '../../comms/store';
 import { confirmRead, hasConfirmed, isCurrent, keyOf, sortForFeed, visibleTo } from '../../comms/announcements';
@@ -25,21 +25,9 @@ import { usePeople } from '../../context/PeopleContext';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { useSettings } from '../../context/SettingsContext';
 import { scopeName } from '../../settings/branches';
-import { ChatPage } from '../communication/ChatPage';
-import { CurrentPage } from '../communication/AnnouncementsPages';
-import { PreferencesPage } from '../communication/PreferencesPages';
 import { CompactContext } from '../communication/compact';
-import { PrayerTab } from '../member/PrayerTab';
-import { JourneyTab } from '../member/JourneyTab';
-import { GivingTab } from '../member/GivingTab';
-import { DocumentsTab } from '../member/DocumentsTab';
-import { WaysToGiveTab } from '../member/WaysToGiveTab';
-import { EventsTab } from '../member/EventsTab';
-import { EventDetail } from '../member/EventDetail';
-import { EventRegister } from '../member/EventRegister';
-import { ChildrenTab } from '../member/ChildrenTab';
 import { PinGate } from '../../components/member/PinGate';
-import { useChatOn, useMemberAccount } from '../../member/useMemberApp';
+import { useChatOn, useMemberAccount, useTabOn } from '../../member/useMemberApp';
 import { showPhone } from '../../member/signin';
 import { InstallApp } from '../../components/member/InstallApp';
 import { SignOutSheet } from '../../components/member/SignOutSheet';
@@ -48,24 +36,69 @@ import { HomeTab } from '../member/HomeTab';
 import { Button as PwaButton, FieldPattern, Illustration, Section as PwaSection, StatusPill } from '../../components/pwa';
 import { CheckInTab } from '../member/CheckInTab';
 import { MyCard } from '../member/MyCard';
-import { ServiceDetail, ServicesTab } from '../member/ServicesTab';
-import { HelpTab } from '../member/HelpTab';
-import { ProfileTab } from '../member/ProfileTab';
-import { FamilyTab } from '../member/FamilyTab';
-import { GroupsTab } from '../member/GroupsTab';
-import { AttendanceTab } from '../member/AttendanceTab';
-import { PrivacyTab } from '../member/PrivacyTab';
-import { SecurityTab } from '../member/SecurityTab';
 import { moneyOpensAt, profileOf, useRecords } from '../../member/records';
 import { card } from '../../components/member/memberUi';
 import { workPreviewRole, workVerified } from '../../work/roles';
+
+// Home, Check in and My card load with the app; other sections load when first opened.
+const ChatPage = lazy(() => import('../communication/ChatPage').then((m) => ({ default: m.ChatPage })));
+const CurrentPage = lazy(() => import('../communication/AnnouncementsPages').then((m) => ({ default: m.CurrentPage })));
+const PreferencesPage = lazy(() => import('../communication/PreferencesPages').then((m) => ({ default: m.PreferencesPage })));
+const PrayerTab = lazy(() => import('../member/PrayerTab').then((m) => ({ default: m.PrayerTab })));
+const JourneyTab = lazy(() => import('../member/JourneyTab').then((m) => ({ default: m.JourneyTab })));
+const GivingTab = lazy(() => import('../member/GivingTab').then((m) => ({ default: m.GivingTab })));
+const DocumentsTab = lazy(() => import('../member/DocumentsTab').then((m) => ({ default: m.DocumentsTab })));
+const WaysToGiveTab = lazy(() => import('../member/WaysToGiveTab').then((m) => ({ default: m.WaysToGiveTab })));
+const EventsTab = lazy(() => import('../member/EventsTab').then((m) => ({ default: m.EventsTab })));
+const EventDetail = lazy(() => import('../member/EventDetail').then((m) => ({ default: m.EventDetail })));
+const EventRegister = lazy(() => import('../member/EventRegister').then((m) => ({ default: m.EventRegister })));
+const ChildrenTab = lazy(() => import('../member/ChildrenTab').then((m) => ({ default: m.ChildrenTab })));
+const HelpTab = lazy(() => import('../member/HelpTab').then((m) => ({ default: m.HelpTab })));
+const ProfileTab = lazy(() => import('../member/ProfileTab').then((m) => ({ default: m.ProfileTab })));
+const FamilyTab = lazy(() => import('../member/FamilyTab').then((m) => ({ default: m.FamilyTab })));
+const GroupsTab = lazy(() => import('../member/GroupsTab').then((m) => ({ default: m.GroupsTab })));
+const AttendanceTab = lazy(() => import('../member/AttendanceTab').then((m) => ({ default: m.AttendanceTab })));
+const PrivacyTab = lazy(() => import('../member/PrivacyTab').then((m) => ({ default: m.PrivacyTab })));
+const SecurityTab = lazy(() => import('../member/SecurityTab').then((m) => ({ default: m.SecurityTab })));
+const ServicesTab = lazy(() => import('../member/ServicesTab').then((m) => ({ default: m.ServicesTab })));
+const ServiceDetail = lazy(() => import('../member/ServicesTab').then((m) => ({ default: m.ServiceDetail })));
 
 type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
 const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
 const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'children'];
 
+/** After the first screen, fetch the other sections quietly so the service worker caches them for offline use. */
+function warmSections() {
+  const go = () => { void Promise.all([
+    import('../communication/AnnouncementsPages'),
+    import('../communication/ChatPage'),
+    import('../communication/PreferencesPages'),
+    import('../member/AttendanceTab'),
+    import('../member/ChildrenTab'),
+    import('../member/DocumentsTab'),
+    import('../member/EventDetail'),
+    import('../member/EventRegister'),
+    import('../member/EventsTab'),
+    import('../member/FamilyTab'),
+    import('../member/GivingTab'),
+    import('../member/GroupsTab'),
+    import('../member/HelpTab'),
+    import('../member/JourneyTab'),
+    import('../member/PrayerTab'),
+    import('../member/PrivacyTab'),
+    import('../member/ProfileTab'),
+    import('../member/SecurityTab'),
+    import('../member/ServicesTab'),
+    import('../member/WaysToGiveTab'),
+  ]).catch(() => undefined); };
+  const idle = (window as Window & { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+  if (idle) idle(go); else window.setTimeout(go, 2000);
+}
+let warmed = false;
+
 export function MemberHomePage() {
+  useEffect(() => { if (!warmed && navigator.onLine) { warmed = true; warmSections(); } }, []);
   // The open section lives in the address, so the bottom bar can open it and Back works.
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -74,6 +107,7 @@ export function MemberHomePage() {
   const setTab = (t: MemberTab) => setParams(t === 'home' ? {} : { tab: t });
   const account = useMemberAccount();
   const chatOn = useChatOn();
+  const tabOn = useTabOn();
   const isKofi = account.userId === 'u-agyemang';
   const { people } = usePeople();
   // Kofi has a People record (p-5); the other sample people use their account details.
@@ -89,6 +123,7 @@ export function MemberHomePage() {
   const photo = profileOf(account.userId).photo;
   // A switched off section does not open from its address either.
   if (tab === 'chat' && !chatOn) return <Navigate to="/mobile/member?tab=news" replace />;
+  if (!tabOn(tab)) return <Navigate to="/mobile/member" replace />;
   if (((tab === 'giving' || tab === 'give') && !showGiving) || (tab === 'prayer' && !allowPrayer)) return <Navigate to="/mobile/member" replace />;
   if (account.kind === 'visitor' && NOT_FOR_VISITORS.includes(tab)) return <Navigate to="/mobile/member?tab=me" replace />;
   if (tab === 'details') return <Navigate to="/mobile/member?tab=profile" replace />;
@@ -187,10 +222,10 @@ export function MemberHomePage() {
             <div className="divide-y divide-p-line overflow-hidden rounded-p-card border border-p-line bg-p-card">
               {row('profile', t('title.profile'), UserRound, () => setTab('profile'))}
               {account.kind !== 'visitor' && row('family', t('title.family'), Home, () => setTab('family'), 'bg-p-soft-purple')}
-              {account.kind !== 'visitor' && row('groups', t('title.groups'), Users, () => setTab('groups'), 'bg-p-soft-lemon')}
-              {account.journey && row('journey', t('title.journey'), GraduationCap, () => setTab('journey'), 'bg-p-soft-teal')}
-              {account.kind !== 'visitor' && row('attendance', t('title.attendance'), CalendarCheck, () => setTab('attendance'), 'bg-p-soft-blue')}
-              {showGiving && row('giving', t('title.giving'), Wallet, () => setTab('giving'), 'bg-p-soft-amber')}
+              {account.kind !== 'visitor' && tabOn('groups') && row('groups', t('title.groups'), Users, () => setTab('groups'), 'bg-p-soft-lemon')}
+              {account.journey && tabOn('journey') && row('journey', t('title.journey'), GraduationCap, () => setTab('journey'), 'bg-p-soft-teal')}
+              {account.kind !== 'visitor' && tabOn('attendance') && row('attendance', t('title.attendance'), CalendarCheck, () => setTab('attendance'), 'bg-p-soft-blue')}
+              {showGiving && tabOn('giving') && row('giving', t('title.giving'), Wallet, () => setTab('giving'), 'bg-p-soft-amber')}
               {account.kind !== 'visitor' && row('documents', t('title.documents'), FileText, () => setTab('documents'), 'bg-p-soft-blue')}
             </div>
           </section>

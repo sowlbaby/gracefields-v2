@@ -28,7 +28,7 @@
   --color-p-soft-purple: #ECEBF9; /* family, children */
   /* Deeper partners of the soft colours, for drawings and pill icons (3 to 1 or more on the soft colour). */
   --color-p-deep-teal: #1F7A70;
-  --color-p-deep-amber: #B4630B;
+  --color-p-deep-amber: #8F4E06; /* 5.8 to 1 on soft amber */
   --color-p-deep-rose: #B23A5B;
   --color-p-deep-purple: #5847B8;
 

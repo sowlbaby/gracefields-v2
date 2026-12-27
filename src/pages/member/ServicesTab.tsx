@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarPlus, Clock, ExternalLink, MapPin, Share2, Video } from 'lucide-react';
 import { useServices } from '../../context/ServicesContext';
 import { SVC_TODAY, addDays, fmtDay } from '../../data/servicesData';
-import { DayStrip, EmptyState, FieldPattern, Illustration, TimelineRow } from '../../components/pwa';
+import { Button, DayStrip, EmptyState, FieldPattern, HeroCard, Illustration, TimelineRow } from '../../components/pwa';
 import { PublicService, ServiceFilter, mapLink, memberServices, toPublic } from '../../member/services';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { scopeName } from '../../settings/branches';
@@ -63,9 +63,17 @@ function ServiceList() {
   const byDate = list.reduce<Record<string, PublicService[]>>((m, s) => ({ ...m, [s.date]: [...(m[s.date] ?? []), s] }), {});
   const week = Array.from({ length: 7 }, (_, i) => addDays(SVC_TODAY, i));
   const [day, setDay] = useState(SVC_TODAY);
+  const next = list[0];
+  const open = (id: string) => navigate(`/mobile/member?tab=service&id=${encodeURIComponent(id)}`);
 
   return (
     <>
+      {next && (
+        // T2 banner: the next service with its drawing, day, time and place.
+        <div data-service-next={next.id}>
+          <HeroCard eyebrow={`Next · ${next.date === SVC_TODAY ? 'Today' : fmtDay(next.date, { weekday: 'long', day: 'numeric', month: 'short' })}`} title={next.name} detail={`${time12(next.start)} · ${next.online && next.venue === 'Online' ? 'Online' : next.branch}`} art="calendar" action={<Button block={false} onClick={() => open(next.id)}>View service</Button>} />
+        </div>
+      )}
       <div role="radiogroup" aria-label="Show" className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" role="radio" aria-checked={filter === f.id} onClick={() => setFilter(f.id)} className={`p-press min-h-11 rounded-full border px-4 text-p-body font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-p-navy ${filter === f.id ? 'border-p-navy bg-p-navy text-p-on-navy' : 'border-p-line bg-p-card text-p-navy'}`} data-service-filter={f.id}>
@@ -83,7 +91,7 @@ function ServiceList() {
           <h2 className="text-p-lead font-bold text-p-navy">{date === SVC_TODAY ? 'Today' : fmtDay(date, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
           {items.map((s) => (
             <div key={s.id} data-service-row={s.id}>
-              <TimelineRow time={time12(s.start)} title={s.name} detail={s.online && s.venue === 'Online' ? 'Online' : `${s.venue}, ${s.branch}`} soft={s.online && s.venue === 'Online' ? 'purple' : 'blue'} onClick={() => navigate(`/mobile/member?tab=service&id=${encodeURIComponent(s.id)}`)}
+              <TimelineRow time={time12(s.start)} title={s.name} detail={s.online && s.venue === 'Online' ? 'Online' : `${s.venue}, ${s.branch}`} soft={s.online && s.venue === 'Online' ? 'purple' : 'blue'} onClick={() => open(s.id)}
                 right={s.online ? <Video className="h-5 w-5 shrink-0 text-p-navy" aria-label="Online" /> : undefined} />
             </div>
           ))}

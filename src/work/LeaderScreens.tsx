@@ -91,12 +91,12 @@ export function RollCall() {
       </div>
       <label htmlFor="rc-q" className="sr-only">Find a member</label>
       <input id="rc-q" value={q} onChange={(e) => setQ(e.target.value)} className={field} placeholder="Find a member" />
-      <ul className="space-y-2">
+      <ul className={`${card} divide-y divide-p-line overflow-hidden`}>
         {shown.map((m) => {
           const k = markOf(m);
           return (
             <li key={m.id}>
-              <button type="button" onClick={() => cycle(m)} aria-label={`${m.name}: ${k === 'in' ? 'present' : k === 'out' ? 'absent' : 'excused'}`} className={`p-press flex min-h-16 w-full items-center gap-3 rounded-p-card border-2 px-4 text-left ${k === 'in' ? 'border-p-ok bg-p-card' : k === 'out' ? 'border-p-stop bg-p-soft-rose' : 'border-p-wait bg-p-soft-amber'}`} data-roll={m.id} data-mark={k}>
+              <button type="button" onClick={() => cycle(m)} aria-label={`${m.name}: ${k === 'in' ? 'present' : k === 'out' ? 'absent' : 'excused'}`} className={`p-press flex min-h-16 w-full items-center gap-3 px-4 text-left ${k === 'in' ? 'bg-p-card' : k === 'out' ? 'bg-p-soft-rose' : 'bg-p-soft-amber'}`} data-roll={m.id} data-mark={k}>
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${k === 'in' ? 'bg-p-ok text-white' : k === 'out' ? 'bg-p-stop text-white' : 'bg-p-wait text-white'}`}>
                   {k === 'in' ? <Check className="h-5 w-5" aria-hidden="true" /> : k === 'out' ? <X className="h-5 w-5" aria-hidden="true" /> : <span className="text-p-label font-bold">E</span>}
                 </span>

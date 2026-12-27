@@ -3,120 +3,128 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PwaPreviewPage } from './pages/pwa/PwaPreviewPage';
 import { CareSettingsBridge } from './care/CareSettingsBridge';
+import { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ShellFor } from './components/member/ShellFor';
 import { UpdateBanner } from './components/member/UpdateBanner';
-import { WelcomePage } from './pages/member/WelcomePage';
-import { SignInPage } from './pages/member/SignInPage';
-import { SetupPage } from './pages/member/SetupPage';
 import { AuthRoleProvider } from './context/AuthRoleContext';
 import { PeopleProvider } from './context/PeopleContext';
 import { VisitorsProvider } from './context/VisitorsContext';
 import { AttendanceProvider } from './context/AttendanceContext';
 import { AttendanceOpsProvider } from './context/AttendanceOpsContext';
 import { GroupsProvider } from './context/GroupsContext';
-import { AssimilationPage } from './pages/AssimilationPage';
-import { AttendancePage } from './pages/AttendancePage';
-import { ServiceAttendancePage } from './pages/ServiceAttendancePage';
-import { SelfCheckInPage } from './pages/SelfCheckInPage';
-import { ServiceQrDisplayPage } from './pages/ServiceQrDisplayPage';
-import { UsherDeskPage } from './pages/UsherDeskPage';
-import { RollCallPage } from './pages/RollCallPage';
-import { HeadcountPage } from './pages/HeadcountPage';
-import { AbsenteesPage } from './pages/AbsenteesPage';
-import { CorrectionsPage } from './pages/CorrectionsPage';
-import { GroupDetailPage } from './pages/GroupDetailPage';
-import { GroupsPhasePage } from './pages/GroupsPhasePage';
-import { GroupWizardPage } from './pages/GroupWizardPage';
-import { GroupsReportsPage } from './pages/GroupsReportsPage';
-import { JoinRequestsPage } from './pages/JoinRequestsPage';
-import { SkillsPage } from './pages/SkillsPage';
-import { HomecellsPage } from './pages/HomecellsPage';
-import { LeaderViewPage } from './pages/LeaderViewPage';
-import { ImportAttendancePage } from './pages/ImportAttendancePage';
-import { AttendanceReportsPage } from './pages/AttendanceReportsPage';
-import { ChildrenCheckInPage } from './pages/ChildrenCheckInPage';
-import { ChildrenPage } from './pages/ChildrenPage';
-import { CommunicationLayout } from './pages/communication/CommunicationLayout';
-import { FinancePage } from './pages/FinancePage';
-import { CollectionsPage } from './pages/CollectionsPage';
-import { CollectionSheetPage } from './pages/CollectionSheetPage';
-import { BulkTithePage } from './pages/BulkTithePage';
-import { MonthlyReportPage } from './pages/MonthlyReportPage';
-import { PeriodsPage } from './pages/PeriodsPage';
-import { ReportsLibraryPage } from './pages/ReportsLibraryPage';
-import { RemittancesPage } from './pages/RemittancesPage';
-import { ReportsInboxPage } from './pages/ReportsInboxPage';
-import { ReversalsPage } from './pages/ReversalsPage';
-import { TransfersPage } from './pages/TransfersPage';
-import { WeeklyReportPage } from './pages/WeeklyReportPage';
-import { FinanceLedgerPage } from './pages/FinanceLedgerPage';
 import { FinanceProvider } from './context/FinanceContext';
 import { FinanceGate } from './components/finance/FinanceGate';
-import { PledgesPage } from './pages/PledgesPage';
-import { RequisitionsPage } from './pages/RequisitionsPage';
-import { ReconcilePage } from './pages/ReconcilePage';
-import { ReceiptsPage } from './pages/ReceiptsPage';
-import { BudgetsPage } from './pages/BudgetsPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { FollowUpTasksPage } from './pages/FollowUpTasksPage';
-import { GroupsPage } from './pages/GroupsPage';
-import { DuplicatesMergePage } from './pages/DuplicatesMergePage';
-import { HomecellHandOffPage } from './pages/HomecellHandOffPage';
-import { HouseholdsPage } from './pages/HouseholdsPage';
-import { ImportPeoplePage } from './pages/ImportPeoplePage';
-import { LeadershipDashboardPage } from './pages/LeadershipDashboardPage';
-import { LoginPage } from './pages/LoginPage';
-import { HelpNowPage } from './pages/care/HelpNowPage';
-import { MemberProfilePage } from './pages/MemberProfilePage';
-import { OutreachBoardPage } from './pages/OutreachBoardPage';
-import { PastorDashboardPage } from './pages/PastorDashboardPage';
-import { PeoplePage } from './pages/PeoplePage';
-import { PersonFormPage } from './pages/PersonFormPage';
-import { CareLayout } from './pages/care/CareLayout';
-import { AnalyticsLayout } from './pages/analytics/AnalyticsLayout';
-import ServicesHomePage from './pages/ServicesHomePage';
-import ServicesCalendarPage from './pages/ServicesCalendarPage';
-import ServiceTypesPage from './pages/ServiceTypesPage';
-import ServiceTypeWizardPage from './pages/ServiceTypeWizardPage';
-import RosterPlannerPage from './pages/RosterPlannerPage';
-import MyDutiesPage from './pages/MyDutiesPage';
-import ApprovalsCentrePage from './pages/ApprovalsCentrePage';
-import ServicesPlanningPage from './pages/ServicesPlanningPage';
-import EventsListPage from './pages/EventsListPage';
-import EventWizardPage from './pages/EventWizardPage';
-import EventFormBuilderPage from './pages/EventFormBuilderPage';
-import EventDashboardPage from './pages/EventDashboardPage';
-import EventRegisterPage from './pages/EventRegisterPage';
-import ServiceInstancePage from './pages/ServiceInstancePage';
 import { ServicesProvider } from './context/ServicesContext';
 import { EventRegProvider } from './context/EventRegContext';
 import { SettingsProvider } from './context/SettingsContext';
-import { SettingsLayout } from './pages/settings/SettingsLayout';
 import { FeatureGate } from './components/settings/FeatureGate';
-import SettingsOverviewPage from './pages/settings/SettingsOverviewPage';
-import SettingsRegistryPage from './pages/settings/SettingsRegistryPage';
-import BranchWorkspacePage from './pages/settings/BranchWorkspacePage';
-import BranchesPage from './pages/settings/BranchesPage';
-import TemplatesPage from './pages/settings/TemplatesPage';
-import FeaturesPage from './pages/settings/FeaturesPage';
-import RolesPage from './pages/settings/RolesPage';
-import UsersPage from './pages/settings/UsersPage';
-import PositionsPage from './pages/settings/PositionsPage';
-import ApprovalsPage from './pages/settings/ApprovalsPage';
-import { FinanceTransfersPage } from './pages/FinanceTransfersPage';
-import { VisitorPaperPage } from './pages/VisitorPaperPage';
-import { VisitorProfilePage } from './pages/VisitorProfilePage';
-import { VisitorQrPage } from './pages/VisitorQrPage';
-import { VisitorRegisterPage } from './pages/VisitorRegisterPage';
-import { VisitorsPage } from './pages/VisitorsPage';
-import { AkwaabaCapturePage } from './pages/mobile/AkwaabaCapturePage';
-import { HomecellRollCallPage } from './pages/mobile/HomecellRollCallPage';
-import { MemberHomePage } from './pages/mobile/MemberHomePage';
-import { WorkPage } from './work/WorkPage';
-import { OutreachTaskPage } from './pages/mobile/OutreachTaskPage';
+
+/** Shown for a moment while a page downloads the first time. */
+function PageLoading() {
+  return <div className="flex min-h-dvh items-center justify-center bg-p-page" role="status" aria-live="polite"><span className="h-10 w-10 animate-spin rounded-full border-4 border-p-line border-t-p-navy" /><span className="sr-only">Loading</span></div>;
+}
+
+// Pages load when first opened, so the phone app does not download the desktop screens.
+const ServicesHomePage = lazy(() => import('./pages/ServicesHomePage'));
+const ServicesCalendarPage = lazy(() => import('./pages/ServicesCalendarPage'));
+const ServiceTypesPage = lazy(() => import('./pages/ServiceTypesPage'));
+const ServiceTypeWizardPage = lazy(() => import('./pages/ServiceTypeWizardPage'));
+const RosterPlannerPage = lazy(() => import('./pages/RosterPlannerPage'));
+const MyDutiesPage = lazy(() => import('./pages/MyDutiesPage'));
+const ApprovalsCentrePage = lazy(() => import('./pages/ApprovalsCentrePage'));
+const ServicesPlanningPage = lazy(() => import('./pages/ServicesPlanningPage'));
+const EventsListPage = lazy(() => import('./pages/EventsListPage'));
+const EventWizardPage = lazy(() => import('./pages/EventWizardPage'));
+const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
+const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
+const EventRegisterPage = lazy(() => import('./pages/EventRegisterPage'));
+const ServiceInstancePage = lazy(() => import('./pages/ServiceInstancePage'));
+const SettingsOverviewPage = lazy(() => import('./pages/settings/SettingsOverviewPage'));
+const SettingsRegistryPage = lazy(() => import('./pages/settings/SettingsRegistryPage'));
+const BranchWorkspacePage = lazy(() => import('./pages/settings/BranchWorkspacePage'));
+const BranchesPage = lazy(() => import('./pages/settings/BranchesPage'));
+const TemplatesPage = lazy(() => import('./pages/settings/TemplatesPage'));
+const FeaturesPage = lazy(() => import('./pages/settings/FeaturesPage'));
+const RolesPage = lazy(() => import('./pages/settings/RolesPage'));
+const UsersPage = lazy(() => import('./pages/settings/UsersPage'));
+const PositionsPage = lazy(() => import('./pages/settings/PositionsPage'));
+const ApprovalsPage = lazy(() => import('./pages/settings/ApprovalsPage'));
+const PwaPreviewPage = lazy(() => import('./pages/pwa/PwaPreviewPage').then((m) => ({ default: m.PwaPreviewPage })));
+const WelcomePage = lazy(() => import('./pages/member/WelcomePage').then((m) => ({ default: m.WelcomePage })));
+const SignInPage = lazy(() => import('./pages/member/SignInPage').then((m) => ({ default: m.SignInPage })));
+const SetupPage = lazy(() => import('./pages/member/SetupPage').then((m) => ({ default: m.SetupPage })));
+const AssimilationPage = lazy(() => import('./pages/AssimilationPage').then((m) => ({ default: m.AssimilationPage })));
+const AttendancePage = lazy(() => import('./pages/AttendancePage').then((m) => ({ default: m.AttendancePage })));
+const ServiceAttendancePage = lazy(() => import('./pages/ServiceAttendancePage').then((m) => ({ default: m.ServiceAttendancePage })));
+const SelfCheckInPage = lazy(() => import('./pages/SelfCheckInPage').then((m) => ({ default: m.SelfCheckInPage })));
+const ServiceQrDisplayPage = lazy(() => import('./pages/ServiceQrDisplayPage').then((m) => ({ default: m.ServiceQrDisplayPage })));
+const UsherDeskPage = lazy(() => import('./pages/UsherDeskPage').then((m) => ({ default: m.UsherDeskPage })));
+const RollCallPage = lazy(() => import('./pages/RollCallPage').then((m) => ({ default: m.RollCallPage })));
+const HeadcountPage = lazy(() => import('./pages/HeadcountPage').then((m) => ({ default: m.HeadcountPage })));
+const AbsenteesPage = lazy(() => import('./pages/AbsenteesPage').then((m) => ({ default: m.AbsenteesPage })));
+const CorrectionsPage = lazy(() => import('./pages/CorrectionsPage').then((m) => ({ default: m.CorrectionsPage })));
+const GroupDetailPage = lazy(() => import('./pages/GroupDetailPage').then((m) => ({ default: m.GroupDetailPage })));
+const GroupsPhasePage = lazy(() => import('./pages/GroupsPhasePage').then((m) => ({ default: m.GroupsPhasePage })));
+const GroupWizardPage = lazy(() => import('./pages/GroupWizardPage').then((m) => ({ default: m.GroupWizardPage })));
+const GroupsReportsPage = lazy(() => import('./pages/GroupsReportsPage').then((m) => ({ default: m.GroupsReportsPage })));
+const JoinRequestsPage = lazy(() => import('./pages/JoinRequestsPage').then((m) => ({ default: m.JoinRequestsPage })));
+const SkillsPage = lazy(() => import('./pages/SkillsPage').then((m) => ({ default: m.SkillsPage })));
+const HomecellsPage = lazy(() => import('./pages/HomecellsPage').then((m) => ({ default: m.HomecellsPage })));
+const LeaderViewPage = lazy(() => import('./pages/LeaderViewPage').then((m) => ({ default: m.LeaderViewPage })));
+const ImportAttendancePage = lazy(() => import('./pages/ImportAttendancePage').then((m) => ({ default: m.ImportAttendancePage })));
+const AttendanceReportsPage = lazy(() => import('./pages/AttendanceReportsPage').then((m) => ({ default: m.AttendanceReportsPage })));
+const ChildrenCheckInPage = lazy(() => import('./pages/ChildrenCheckInPage').then((m) => ({ default: m.ChildrenCheckInPage })));
+const ChildrenPage = lazy(() => import('./pages/ChildrenPage').then((m) => ({ default: m.ChildrenPage })));
+const CommunicationLayout = lazy(() => import('./pages/communication/CommunicationLayout').then((m) => ({ default: m.CommunicationLayout })));
+const FinancePage = lazy(() => import('./pages/FinancePage').then((m) => ({ default: m.FinancePage })));
+const CollectionsPage = lazy(() => import('./pages/CollectionsPage').then((m) => ({ default: m.CollectionsPage })));
+const CollectionSheetPage = lazy(() => import('./pages/CollectionSheetPage').then((m) => ({ default: m.CollectionSheetPage })));
+const BulkTithePage = lazy(() => import('./pages/BulkTithePage').then((m) => ({ default: m.BulkTithePage })));
+const MonthlyReportPage = lazy(() => import('./pages/MonthlyReportPage').then((m) => ({ default: m.MonthlyReportPage })));
+const PeriodsPage = lazy(() => import('./pages/PeriodsPage').then((m) => ({ default: m.PeriodsPage })));
+const ReportsLibraryPage = lazy(() => import('./pages/ReportsLibraryPage').then((m) => ({ default: m.ReportsLibraryPage })));
+const RemittancesPage = lazy(() => import('./pages/RemittancesPage').then((m) => ({ default: m.RemittancesPage })));
+const ReportsInboxPage = lazy(() => import('./pages/ReportsInboxPage').then((m) => ({ default: m.ReportsInboxPage })));
+const ReversalsPage = lazy(() => import('./pages/ReversalsPage').then((m) => ({ default: m.ReversalsPage })));
+const TransfersPage = lazy(() => import('./pages/TransfersPage').then((m) => ({ default: m.TransfersPage })));
+const WeeklyReportPage = lazy(() => import('./pages/WeeklyReportPage').then((m) => ({ default: m.WeeklyReportPage })));
+const FinanceLedgerPage = lazy(() => import('./pages/FinanceLedgerPage').then((m) => ({ default: m.FinanceLedgerPage })));
+const PledgesPage = lazy(() => import('./pages/PledgesPage').then((m) => ({ default: m.PledgesPage })));
+const RequisitionsPage = lazy(() => import('./pages/RequisitionsPage').then((m) => ({ default: m.RequisitionsPage })));
+const ReconcilePage = lazy(() => import('./pages/ReconcilePage').then((m) => ({ default: m.ReconcilePage })));
+const ReceiptsPage = lazy(() => import('./pages/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })));
+const BudgetsPage = lazy(() => import('./pages/BudgetsPage').then((m) => ({ default: m.BudgetsPage })));
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const FollowUpTasksPage = lazy(() => import('./pages/FollowUpTasksPage').then((m) => ({ default: m.FollowUpTasksPage })));
+const GroupsPage = lazy(() => import('./pages/GroupsPage').then((m) => ({ default: m.GroupsPage })));
+const DuplicatesMergePage = lazy(() => import('./pages/DuplicatesMergePage').then((m) => ({ default: m.DuplicatesMergePage })));
+const HomecellHandOffPage = lazy(() => import('./pages/HomecellHandOffPage').then((m) => ({ default: m.HomecellHandOffPage })));
+const HouseholdsPage = lazy(() => import('./pages/HouseholdsPage').then((m) => ({ default: m.HouseholdsPage })));
+const ImportPeoplePage = lazy(() => import('./pages/ImportPeoplePage').then((m) => ({ default: m.ImportPeoplePage })));
+const LeadershipDashboardPage = lazy(() => import('./pages/LeadershipDashboardPage').then((m) => ({ default: m.LeadershipDashboardPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const HelpNowPage = lazy(() => import('./pages/care/HelpNowPage').then((m) => ({ default: m.HelpNowPage })));
+const MemberProfilePage = lazy(() => import('./pages/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage })));
+const OutreachBoardPage = lazy(() => import('./pages/OutreachBoardPage').then((m) => ({ default: m.OutreachBoardPage })));
+const PastorDashboardPage = lazy(() => import('./pages/PastorDashboardPage').then((m) => ({ default: m.PastorDashboardPage })));
+const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })));
+const PersonFormPage = lazy(() => import('./pages/PersonFormPage').then((m) => ({ default: m.PersonFormPage })));
+const CareLayout = lazy(() => import('./pages/care/CareLayout').then((m) => ({ default: m.CareLayout })));
+const AnalyticsLayout = lazy(() => import('./pages/analytics/AnalyticsLayout').then((m) => ({ default: m.AnalyticsLayout })));
+const SettingsLayout = lazy(() => import('./pages/settings/SettingsLayout').then((m) => ({ default: m.SettingsLayout })));
+const FinanceTransfersPage = lazy(() => import('./pages/FinanceTransfersPage').then((m) => ({ default: m.FinanceTransfersPage })));
+const VisitorPaperPage = lazy(() => import('./pages/VisitorPaperPage').then((m) => ({ default: m.VisitorPaperPage })));
+const VisitorProfilePage = lazy(() => import('./pages/VisitorProfilePage').then((m) => ({ default: m.VisitorProfilePage })));
+const VisitorQrPage = lazy(() => import('./pages/VisitorQrPage').then((m) => ({ default: m.VisitorQrPage })));
+const VisitorRegisterPage = lazy(() => import('./pages/VisitorRegisterPage').then((m) => ({ default: m.VisitorRegisterPage })));
+const VisitorsPage = lazy(() => import('./pages/VisitorsPage').then((m) => ({ default: m.VisitorsPage })));
+const AkwaabaCapturePage = lazy(() => import('./pages/mobile/AkwaabaCapturePage').then((m) => ({ default: m.AkwaabaCapturePage })));
+const HomecellRollCallPage = lazy(() => import('./pages/mobile/HomecellRollCallPage').then((m) => ({ default: m.HomecellRollCallPage })));
+const MemberHomePage = lazy(() => import('./pages/mobile/MemberHomePage').then((m) => ({ default: m.MemberHomePage })));
+const WorkPage = lazy(() => import('./work/WorkPage').then((m) => ({ default: m.WorkPage })));
+const OutreachTaskPage = lazy(() => import('./pages/mobile/OutreachTaskPage').then((m) => ({ default: m.OutreachTaskPage })));
 
 export default function App() {
   return (
@@ -133,6 +141,7 @@ export default function App() {
                 <HashRouter>
                   <CareSettingsBridge />
                   <UpdateBanner />
+                  <Suspense fallback={<PageLoading />}>
                   <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     {/* Open without signing in: emergency contacts only. */}
@@ -251,6 +260,7 @@ export default function App() {
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Route>
                   </Routes>
+                  </Suspense>
                 </HashRouter>
               </EventRegProvider>
               </ServicesProvider>

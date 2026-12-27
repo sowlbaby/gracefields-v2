@@ -13,7 +13,7 @@ import { finishList, profileOf, useRecords } from '../../member/records';
 import { balanceOf } from '../../data/eventRegData';
 import { nextService } from '../../member/checkin';
 import { useMemberCheckIn } from '../../member/useCheckIn';
-import { useMemberAccount } from '../../member/useMemberApp';
+import { useMemberAccount, useTabOn } from '../../member/useMemberApp';
 import { scopeName } from '../../settings/branches';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { memberServices } from '../../member/services';
@@ -75,6 +75,7 @@ interface Coming { id: string; iso: string; title: string; detail: string; to: s
 export function HomeTab({ news }: { news: ReactNode }) {
   const navigate = useNavigate();
   const a = useMemberAccount();
+  const tabOn = useTabOn();
   const { groups: liveGroups } = useGroups();
   useRecords();
   const missing = a.kind === 'visitor' ? [] : finishList(profileOf(a.userId));
@@ -191,7 +192,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
         right={
           <div className="flex shrink-0 items-center gap-2">
             <PreviewRolePicker />
-            <NotificationBell />
+            <NotificationBell phone />
           </div>
         }
       >
@@ -234,7 +235,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
 
         <Section title="My church">
           <nav aria-label="My church" className="grid grid-cols-2 gap-3" data-shortcuts>
-            {tiles.map((s) => (
+            {tiles.filter((s) => tabOn(s.id)).map((s) => (
               <FeatureTile key={s.id} label={s.label} art={s.art} soft={s.soft} onClick={() => navigate(s.to)} data-shortcut={s.id} />
             ))}
           </nav>

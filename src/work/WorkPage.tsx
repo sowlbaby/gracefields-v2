@@ -71,7 +71,7 @@ export function WorkPage() {
             <h1 className="min-w-0 flex-1 truncate text-p-lead font-semibold text-p-on-navy" data-work-title>{role ? WORK[role].label : 'Work'}</h1>
           )}
           <PreviewRolePicker />
-          <NotificationBell />
+          <NotificationBell phone />
         </div>
       </header>
 

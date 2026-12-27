@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Home, LogOut, Megaphone, MessageCircle, ScanLine, User } from 'lucide-react';
 import { OfflineBar } from '../pwa';
 import { t, MemberKey } from '../../member/i18n';
 import { endSession, getMember, previewAsKofi, touch, useMember } from '../../member/session';
 import { needsPin, sessionExpired } from '../../member/signin';
-import { useChatOn } from '../../member/useMemberApp';
+import { useChatOn, useTabOn } from '../../member/useMemberApp';
 import { MemberGate } from '../layout/MemberGate';
 import { useSettings } from '../../context/SettingsContext';
 import { useComms } from '../../comms/store';
@@ -61,6 +61,7 @@ export function MemberShell() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const chatOn = useChatOn();
+  const tabOn = useTabOn();
   const { online, last } = useOnline();
   const { state, user } = useSettings();
   const { store } = useComms();
@@ -127,7 +128,7 @@ export function MemberShell() {
       ? { id: 'chat', label: t('nav.chat'), to: '/mobile/member?tab=chat', icon: MessageCircle, active: onPortal && tab === 'chat' }
       : { id: 'updates', label: t('nav.updates'), to: '/mobile/member?tab=news', icon: Megaphone, active: onPortal && tab === 'news' },
     { id: 'me', label: t('nav.me'), to: '/mobile/member?tab=me', icon: User, active: (onPortal && (tab === 'me' || UNDER_ME.includes(tab))) || pathname.startsWith('/groups') },
-  ];
+  ].filter((i) => tabOn(i.id));
 
   // Main tabs show their title; inner pages show Back and their own title.
   const main = items.find((i) => i.to === pathname + search || (i.id === 'home' && onPortal && tab === 'home') || (i.id === 'services' && onPortal && tab === 'duties'));
@@ -182,7 +183,7 @@ export function MemberShell() {
             )}
             <h1 className="min-w-0 flex-1 truncate text-p-lead font-semibold text-p-on-navy" data-member-title>{title}</h1>
             <PreviewRolePicker />
-            <NotificationBell />
+            <NotificationBell phone />
           </div>
         </header>
       )}
@@ -195,14 +196,17 @@ export function MemberShell() {
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain" id="member-main">
         <div key={pathname + search} className={home ? 'mx-auto w-full lg:max-w-[960px] lg:px-4' : 'mx-auto w-full max-w-[960px] px-4 py-4'}>
           <MemberGate>
-            <Outlet />
+            {/* A section opened for the first time downloads first; the bar and header stay. */}
+            <Suspense fallback={<div className="flex min-h-[50dvh] items-center justify-center" role="status" aria-live="polite" data-member-loading><span className="h-10 w-10 animate-spin rounded-full border-4 border-p-line border-t-p-navy motion-reduce:animate-none" /><span className="sr-only">Loading</span></div>}>
+              <Outlet />
+            </Suspense>
           </MemberGate>
         </div>
       </main>
 
       {/* Phone: the solid navy bar, Check in as a lemon circle inside it. Leaves room for the phone's safe area. */}
       <nav className="shrink-0 rounded-t-p-sheet bg-p-navy lg:hidden" style={{ paddingBottom: 'var(--p-safe-bottom)' }} aria-label={t('nav.main')} data-member-bar>
-        <ul className="mx-auto grid min-h-18 max-w-[560px] grid-cols-5">
+        <ul className="mx-auto grid min-h-18 max-w-[560px]" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
           {items.map((i) => (
             <li key={i.id} className="flex">
               <Link to={i.to} aria-current={i.active ? 'page' : undefined} data-member-tab={i.id}

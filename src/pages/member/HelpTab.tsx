@@ -48,9 +48,10 @@ export function HelpTab() {
         <input id="help-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search help" className={`${field} pl-12`} />
       </div>
 
-      <ul className="space-y-2" aria-label="Guides">
+      {/* One grouped card, not a stack of matching boxes (Part 10). */}
+      {shown.length > 0 && <ul className={`${card} divide-y divide-p-line`} aria-label="Guides">
         {shown.map((g) => (
-          <li key={g.id} className={card}>
+          <li key={g.id}>
             <button type="button" onClick={() => setOpen(open === g.id ? null : g.id)} aria-expanded={open === g.id} className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left text-p-lead font-bold text-p-navy" data-help-guide={g.id}>
               {g.title}
               <ChevronDown className={`h-5 w-5 shrink-0 text-p-quiet transition-transform ${open === g.id ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -67,8 +68,8 @@ export function HelpTab() {
             )}
           </li>
         ))}
-        {!shown.length && <li data-empty><EmptyState art="chat" title="Nothing found" detail="Try other words, or contact your branch below." /></li>}
-      </ul>
+      </ul>}
+      {!shown.length && <div data-empty><EmptyState art="chat" title="Nothing found" detail="Try other words, or contact your branch below." /></div>}
 
       <section className={`${card} space-y-2 p-4`} aria-label="Contact my branch" data-help-contact>
         <h2 className="text-p-lead font-bold text-p-navy">Contact {branch.name}</h2>

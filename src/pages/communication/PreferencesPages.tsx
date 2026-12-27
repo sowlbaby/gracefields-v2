@@ -85,14 +85,14 @@ export function PreferencesPage() {
                   const lock = lockReason(t, c);
                   const on = cellOn(prefs, base, t, c);
                   return lock ? (
-                    <span key={c} className={compact ? 'mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-p-page px-3 text-p-label font-medium text-p-quiet' : 'inline-flex h-11 items-center gap-1.5 text-[12.5px] text-[#8A919A]'} title={lock}>
+                    <span key={c} className={compact ? 'mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-p-page px-3 text-p-label font-medium text-p-quiet' : 'inline-flex h-11 items-center gap-1.5 text-[12.5px] text-[#8A919A]'} title={lock} data-locked={compact ? `${t}-${c}` : undefined}>
                       {on ? <Check className="h-4 w-4 text-[#2F7D4F]" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
                       {SHORT[c]}
                       <span className="sr-only">{`${on ? 'on' : 'off'}, locked. ${lock}`}</span>
                     </span>
                   ) : (
                     <label key={c} className={compact ? `p-press mb-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-2 px-4 text-p-label font-bold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-p-navy ${on ? 'border-p-navy bg-p-navy text-p-on-navy' : 'border-p-line bg-p-card text-p-navy'}` : 'inline-flex h-11 cursor-pointer items-center gap-1.5 text-[12.5px] font-semibold text-[#363F48]'}>
-                      <input type="checkbox" checked={on} onChange={(e) => save(setCell(prefs, base, t, c, e.target.checked), 'Saved.')} className={compact ? 'sr-only' : 'h-5 w-5 accent-[#2B4373]'} aria-label={`${TOPIC_LABEL[t]} by ${CHANNEL_LABEL[c]}`} />
+                      <input type="checkbox" checked={on} onChange={(e) => save(setCell(prefs, base, t, c, e.target.checked), 'Saved.')} className={compact ? 'sr-only' : 'h-5 w-5 accent-[#2B4373]'} aria-label={`${TOPIC_LABEL[t]} by ${CHANNEL_LABEL[c]}`} data-cell={compact ? `${t}-${c}` : undefined} />
                       {compact && on && <Check className="h-4 w-4 text-p-lemon" aria-hidden="true" />}
                       {SHORT[c]}
                     </label>
@@ -102,7 +102,8 @@ export function PreferencesPage() {
             </li>
           ))}
         </ul>
-        <div className={compact ? 'hidden' : 'hidden sm:block'}>
+        {/* The member app uses the chips only; the grid is for the staff page. */}
+        {!compact && <div className="hidden sm:block">
           <table className="w-full min-w-0 text-[13px]" data-pref-grid>
             <thead>
               <tr className="text-left text-[11.5px] font-bold uppercase tracking-wide text-[#8A919A]">
@@ -142,7 +143,7 @@ export function PreferencesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
         <ul className="mt-4 space-y-1 text-[12.5px] text-[#5C636B]" data-lock-reasons>
           {reasons.map((r) => (
             <li key={r} className="flex items-start gap-1.5">

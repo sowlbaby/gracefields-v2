@@ -1,4 +1,4 @@
-import { Button as PwaButton, EmptyState } from '../../components/pwa';
+import { ArtName, Button as PwaButton, EmptyState, Illustration } from '../../components/pwa';
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, Clock, LogOut, MapPin, MessageCircle, Search, User, UserPlus, Users } from 'lucide-react';
@@ -16,6 +16,16 @@ import { time12 } from './ServicesTab';
 export function myGroupsOf(groups: Group[], a: MemberAccount): Group[] {
   return groups.filter((g) => g.status !== 'Closed' && ((a.groupIds ?? []).includes(g.id) || g.members.some((m) => m.name === a.fullName) || g.leaders.some((l) => l.name === a.fullName && !l.end)));
 }
+
+/** T4 top: a soft colour and a drawing that match the kind of group. */
+const LOOK: Record<string, { bg: string; art: ArtName }> = {
+  Homecell: { bg: 'bg-p-soft-lemon', art: 'homecell' },
+  Ministry: { bg: 'bg-p-soft-purple', art: 'choir' },
+  Department: { bg: 'bg-p-soft-teal', art: 'usher' },
+  Prayer: { bg: 'bg-p-soft-rose', art: 'praying' },
+  Class: { bg: 'bg-p-soft-blue', art: 'bible' },
+};
+const lookOf = (type: string) => LOOK[type] ?? { bg: 'bg-p-soft-blue', art: 'church' as ArtName };
 
 const STATUS: Record<string, string> = { Pending: 'Pending', Approved: 'Approved', Declined: 'Not approved' };
 
@@ -71,34 +81,35 @@ export function GroupsTab() {
     const leader = leaderOf(g);
     const pending = pendingFor(g);
     return (
-      <li key={g.id} className={`${card} p-4`} data-group={g.id}>
-        <div className="flex items-start gap-3">
-          <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-p-ctl ${g.type === 'Homecell' ? 'bg-p-soft-lemon' : g.type === 'Ministry' ? 'bg-p-soft-purple' : 'bg-p-soft-teal'} text-p-navy`}><Users className="h-6 w-6" aria-hidden="true" /></span>
-          <div className="min-w-0 flex-1">
-            <p className="text-p-label font-bold text-p-quiet">{g.type}</p>
-            <h3 className="text-p-lead font-semibold text-p-navy">{g.name}</h3>
+      <li key={g.id} className={`${card} overflow-hidden`} data-group={g.id}>
+        <div className={`relative flex h-28 items-end overflow-hidden px-4 pb-3 ${lookOf(g.type).bg}`}>
+          <div className="relative z-10 min-w-0 max-w-[55%] flex-1">
+            <p className="text-p-label font-bold text-p-navy">{g.type}</p>
+            <h3 className="text-p-title font-bold leading-tight text-p-navy">{g.name}</h3>
           </div>
+          <Illustration name={lookOf(g.type).art} className="absolute right-0 bottom-0 h-full w-[45%] object-contain object-right-bottom" />
         </div>
-        <div className="mt-3 space-y-1">
-          {leader && <p className="flex items-center gap-2 text-p-body text-p-text"><User className="h-5 w-5 text-p-navy" aria-hidden="true" />Led by {leader.name}</p>}
-          <p className="flex items-center gap-2 text-p-body text-p-text"><Clock className="h-5 w-5 text-p-navy" aria-hidden="true" />{isMine ? `Next: ${nextMeeting(g.day)} · ` : `${g.day} · `}{time12(g.time)}</p>
-          <p className="flex items-center gap-2 text-p-body text-p-text"><MapPin className="h-5 w-5 text-p-navy" aria-hidden="true" />{g.locality}</p>
+        <div className="space-y-2 px-4 pt-4">
+          {leader && <p className="flex items-center gap-3 text-p-body text-p-text"><User className="h-5 w-5 shrink-0 text-p-navy" aria-hidden="true" /><span><span className="text-p-quiet">Leader </span><strong className="font-semibold text-p-navy">{leader.name}</strong></span></p>}
+          <p className="flex items-center gap-3 text-p-body text-p-text"><Clock className="h-5 w-5 shrink-0 text-p-navy" aria-hidden="true" /><span><span className="text-p-quiet">{isMine ? 'Next ' : 'Meets '}</span><strong className="font-semibold text-p-navy">{isMine ? nextMeeting(g.day) : g.day}, {time12(g.time)}</strong></span></p>
+          <p className="flex items-center gap-3 text-p-body text-p-text"><MapPin className="h-5 w-5 shrink-0 text-p-navy" aria-hidden="true" /><span><span className="text-p-quiet">Where </span><strong className="font-semibold text-p-navy">{g.locality}</strong></span></p>
         </div>
+        <div className="p-4">
         {pending ? (
-          <p className="mt-2 rounded-p-ctl bg-p-wait-soft px-3 py-2 text-p-body font-semibold text-p-wait" data-group-pending>{pending.kind === 'Leave' ? 'Request to leave sent' : 'Request sent'}. Pending.</p>
+          <p className="rounded-p-ctl bg-p-wait-soft px-3 py-2 text-p-body font-semibold text-p-wait" data-group-pending>{pending.kind === 'Leave' ? 'Request to leave sent' : 'Request sent'}. Pending.</p>
         ) : isMine ? (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {chatOn && <Secondary onClick={() => navigate('/mobile/member?tab=chat')} data-group-chat><MessageCircle className="h-5 w-5" aria-hidden="true" />Open chat</Secondary>}
-            {!g.leaders.some((l) => l.name === a.fullName && !l.end) && <Secondary onClick={() => setAsking({ g, kind: 'leave' })} data-group-leave><LogOut className="h-5 w-5" aria-hidden="true" />Ask to leave</Secondary>}
+          <div className="space-y-1">
+            {chatOn && <PwaButton tone="navy" icon={MessageCircle} onClick={() => navigate('/mobile/member?tab=chat')} data-group-chat>Open chat</PwaButton>}
+            {!g.leaders.some((l) => l.name === a.fullName && !l.end) && <button type="button" onClick={() => setAsking({ g, kind: 'leave' })} className="flex min-h-12 w-full items-center justify-center gap-2 text-p-body font-semibold text-p-quiet underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-p-navy" data-group-leave><LogOut className="h-5 w-5" aria-hidden="true" />Ask to leave</button>}
           </div>
         ) : (
-          <Primary className="mt-3" onClick={() => setAsking({ g, kind: 'join' })} data-group-join>
+          <Primary onClick={() => setAsking({ g, kind: 'join' })} data-group-join>
             {moving(g) ? <ArrowLeftRight className="h-5 w-5" aria-hidden="true" /> : <UserPlus className="h-5 w-5" aria-hidden="true" />}
             {moving(g) ? 'Ask to move here' : 'Request to join'}
           </Primary>
         )}
         {asking?.g.id === g.id && (
-          <form onSubmit={send} className="mt-3 space-y-3" noValidate data-group-form>
+          <form onSubmit={send} className="mt-4 space-y-3" noValidate data-group-form>
             {asking.kind === 'join' && moving(g) && <p className="rounded-p-ctl bg-p-soft-blue px-3 py-2 text-p-body text-p-navy" data-one-homecell>You can be in one Homecell. If approved, {g.name} replaces {myHomecell!.name}.</p>}
             <div>
               <label htmlFor="grp-why" className={label}>{asking.kind === 'leave' ? 'Why are you leaving?' : 'A note for the leader (optional)'}</label>
@@ -109,6 +120,7 @@ export function GroupsTab() {
             <Secondary onClick={() => setAsking(null)}>Cancel</Secondary>
           </form>
         )}
+        </div>
       </li>
     );
   };
