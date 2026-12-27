@@ -306,6 +306,10 @@ export interface AkRecord {
   seePastor?: boolean;
   /** Came in from the visitor's own form or the tablet desk. */
   via?: 'qr' | 'desk';
+  /** Same day corrections: when, by whom, which fields. */
+  edits?: { at: string; by: string; fields: string[] }[];
+  /** "Added by mistake": hidden from lists and counts, never deleted. */
+  hidden?: { reason: string; by: string; at: string };
 }
 
 export const newKey = (now = new Date()) => `ak-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

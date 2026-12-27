@@ -9,14 +9,15 @@ import {
   AppHeader, BarItem, BottomBar, BottomSheet, Button, ChoiceCard, EmptyState, FeatureTile, HeroCard, InnerHeader, OfflineBar, PersonRow, Section, Sheet, StatusPill, focusDark, focusLight,
 } from '../components/pwa';
 import { WORK, WorkRole } from '../work/roles';
-import { VisitorsList } from '../work/AkwaabaScreens';
 import { ShowQr } from './ShowQr';
 import { DESK_KEY, TabletDesk } from './TabletDesk';
-import { UsherDesk } from '../work/UsherDesk';
 import { AkRecord, attention, clock, greeting, time12, todayLine } from './core';
 import { t } from './i18n';
 import { AK_BRANCH, AK_NEXT, USHERS } from './sample';
 import { Register } from './Register';
+import { RecordSheet, TodayList } from './TodayList';
+import { Desk } from './Desk';
+import { Headcount } from './Headcount';
 import { AkwaabaProvider, useAkwaaba } from './store';
 
 export const AK_TABS: BarItem[] = [
@@ -81,6 +82,8 @@ function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => vo
   // AK9: once started, the desk holds the screen whatever tab the address asks for.
   if (desk && ak.session) return <TabletDesk sessionId={ak.session.id} onLeave={() => setDesk(false)} />;
   if (tab === 'qr') return <ShowQr onClose={() => go('home')} />;
+  // Counting hides the bar and keeps one button at the bottom.
+  if (tab === 'count') return <Headcount onBack={() => go('home')} />;
 
   if (tab === 'register' && ak.session)
     return (
@@ -103,8 +106,8 @@ function Shell({ tab, go, mine, onRole }: { tab: string; go: (tab: string) => vo
     );
 
   const inner: Record<string, { title: string; body: ReactNode }> = {
-    visitors: { title: t('nav.visitors'), body: <VisitorsList /> },
-    desk: { title: t('nav.desk'), body: <UsherDesk /> },
+    visitors: { title: t('home.tileToday'), body: <TodayList /> },
+    desk: { title: t('nav.desk'), body: <Desk onRegister={() => go('register')} /> },
     me: { title: t('me.title'), body: <MeScreen mine={mine} onRole={onRole} onDesk={ak.session ? startDesk : undefined} /> },
   };
   const screen = inner[tab] ?? inner.visitors;
@@ -147,7 +150,6 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
   const [duty, setDuty] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [list, setList] = useState<{ title: string; id: string } | null>(null);
-  const opened = ak.records.find((r) => r.key === openKey) ?? null;
   const LIST_OF: Record<string, (r: AkRecord) => boolean> = {
     waiting: (r) => r.status === 'waiting',
     check: (r) => !!r.toCheck,
@@ -156,8 +158,8 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
     pastor: (r) => !!r.seePastor,
     sms: (r) => r.sms === 'failed',
   };
-  const rows = ak.records;
-  const need = attention(ak.records);
+  const rows = ak.today;
+  const need = attention(ak.today);
   const mine = USHERS.find((u) => u.name === user.name) ?? USHERS[0];
   const first = user.name.replace(/^(Rev\.|Mr\.|Mrs\.|Ms\.|Sis\.|Bro\.|Dr\.)\s+/, '').split(' ')[0];
   const lines = [
@@ -213,7 +215,7 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
           <FeatureTile label={t('home.tileQr')} art="checkin" soft="lemon" onClick={() => go('qr')} data-ak-tile="qr" />
           <FeatureTile label={t('home.tileDesk')} art="usher" soft="lemon" onClick={() => go('desk')} data-ak-tile="desk" />
           <FeatureTile label={t('home.tileToday')} art="family" soft="blue" count={rows.length} onClick={() => go('visitors')} data-ak-tile="today" />
-          <FeatureTile label={t('home.tileHeadcount')} art="church" soft="amber" onClick={() => navigate('/attendance/headcount')} data-ak-tile="headcount" />
+          <FeatureTile label={t('home.tileHeadcount')} art="church" soft="amber" onClick={() => go('count')} data-ak-tile="headcount" />
           <FeatureTile label={t('home.tileDuty')} art="calendar" soft="amber" onClick={() => setDuty(true)} data-ak-tile="duty" />
         </div>
 
@@ -231,13 +233,11 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
 
       <BottomSheet open={!!list} title={list?.title ?? ''} onClose={() => setList(null)}>
         <div className="divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4 mb-2" data-ak-list={list?.id}>
-          {list && ak.records.filter(LIST_OF[list.id]).map((r) => <VisitorButton key={r.key} r={r} onOpen={() => { setList(null); setOpenKey(r.key); }} />)}
+          {list && ak.today.filter(LIST_OF[list.id]).map((r) => <VisitorButton key={r.key} r={r} onOpen={() => { setList(null); setOpenKey(r.key); }} />)}
         </div>
       </BottomSheet>
 
-      <BottomSheet open={!!opened} title={opened ? `${opened.first} ${opened.last}`.trim() : ''} onClose={() => setOpenKey(null)}>
-        {opened && <StepsCard r={opened} />}
-      </BottomSheet>
+      <RecordSheet recordKey={openKey} onClose={() => setOpenKey(null)} />
 
       <BottomSheet open={duty} title={t('home.duty')} onClose={() => setDuty(false)}>
         <div className="pb-2"><DutyCard post={mine.post} from={mine.from} to={mine.to} /></div>
@@ -255,53 +255,6 @@ function VisitorButton({ r, onOpen }: { r: AkRecord; onOpen: () => void }) {
   );
 }
 
-/**
- * What happens after a save (Part 4): the owner, the follow up task and its escalation, the welcome
- * message (delivery shown to leads only), and what a new regular visitor is offered. No follow up notes.
- */
-function StepsCard({ r }: { r: AkRecord }) {
-  const ak = useAkwaaba();
-  const s = ak.stepsFor(r);
-  // Within the week, so a weekday reads best: "Tuesday 9:12 AM".
-  const date = (iso: string) => `${new Date(iso).toLocaleDateString('en-GB', { weekday: 'long' })} ${clock(iso)}`;
-  const msg = s.message.state;
-  const msgText = msg === 'none' ? (r.visit > 1 ? t('msg.noneFirst') : r.contact === 'no' ? t('msg.noneNo') : t('msg.none')) : msg === 'held' ? t('msg.held', { time: s.message.at ? clock(s.message.at) : '7:00 AM' }) : t(`msg.${msg}`);
-  const tone = msg === 'failed' ? 'stop' : msg === 'sent' ? 'ok' : msg === 'none' ? 'info' : 'wait';
-  const row = 'py-3';
-  return (
-    <div className="mb-2 divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4" data-ak-steps={r.key}>
-      <div className={row}>
-        <p className="text-p-label font-bold text-p-quiet">{t('next.owner')}</p>
-        <p className="text-p-body font-semibold text-p-navy" data-ak-step="owner">{s.owner || t('next.ownerPending')}</p>
-      </div>
-      <div className={row}>
-        <p className="text-p-label font-bold text-p-quiet">{t('next.followUp')}</p>
-        {s.task ? (
-          <div data-ak-step="task">
-            <p className="text-p-body text-p-navy">{t('next.followUpLine', { n: s.task.attempts, call: date(s.task.callBy), due: date(s.task.dueAt) })}</p>
-            {s.task.to === 'parent' && <p className="text-p-label font-medium text-p-quiet">{t('next.toParent')}</p>}
-            {s.task.to === 'inviter' && <p className="text-p-label font-medium text-p-quiet">{t('next.toInviter', { name: r.invitedBy })}</p>}
-            <p className="text-p-label font-medium text-p-quiet">{t('next.chain', { a: s.task.chain[1], b: s.task.chain[2] })}</p>
-          </div>
-        ) : (
-          <p className="text-p-body text-p-navy" data-ak-step="no-task">{r.ageGroup === 'child' ? t('next.childTask') : t('next.noTask')}</p>
-        )}
-      </div>
-      {ak.isLead && (
-        <div className={row} data-ak-step="message">
-          <p className="mb-1 text-p-label font-bold text-p-quiet">{t('next.message')}</p>
-          <StatusPill tone={tone}>{msgText}</StatusPill>
-        </div>
-      )}
-      {s.pathway && (
-        <div className={row} data-ak-step="pathway">
-          <p className="mb-1 text-p-label font-bold text-p-quiet">{t('next.pathway')}</p>
-          <ul className="space-y-1">{s.pathway.map((p) => <li key={p} className="text-p-body text-p-navy">{p}</li>)}</ul>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function DutyCard({ post, from, to }: { post: string; from: string; to: string }) {
   return (

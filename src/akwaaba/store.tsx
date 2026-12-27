@@ -18,6 +18,10 @@ import { Handover, pastorAlert, prayerInput } from './prayer';
 import { HelloSubmission, INBOX_EVENT, INBOX_KEY } from './hello';
 import { createRequest } from '../care/requests';
 import { readCare, writeCare } from '../care/store';
+import { CheckInPerson, CheckInResult, useServiceSession } from '../context/AttendanceContext';
+import { useAttendanceOps } from '../context/AttendanceOpsContext';
+import { SERVICE_INSTANCES } from '../data/attendanceData';
+import { Count, Editable, averageCounts, editRecord, hideRecord, visibleToday } from './today';
 
 export type { Outcome };
 interface SaveOpts { addedBy?: string; sessionId?: string; via?: 'qr' | 'desk' }
@@ -48,9 +52,33 @@ interface AkwaabaValue {
   code: (phone: string) => string;
   /** AK6: send what the visitor wrote straight to Prayer and care. Nothing is kept here. */
   sendPrayer: (h: Handover, who: { first: string; last: string }) => boolean;
+  /** Today's records this person may see: own branch, since midnight, not hidden. */
+  today: AkRecord[];
+  /** Hidden as "Added by mistake" today. The lead checks them; nothing is deleted. */
+  hiddenToday: AkRecord[];
+  edit: (key: string, patch: Partial<Pick<AkRecord, Editable>>) => boolean;
+  hide: (key: string, reason: string) => boolean;
+  /** Every full record opened is logged. SERVER: an audit row per view. */
+  logView: (key: string) => void;
+  /** AK11: one check in per person per session, by the Attendance rules. */
+  deskCheckIn: (p: CheckInPerson) => CheckInResult;
+  present: number;
+  /** AK12: this phone's count, the other counter's, and the lead's choice. */
+  counts: CountState;
+  saveCount: (c: Count) => void;
+  finishCount: (pick: 'mine' | 'other' | 'average', note: string) => boolean;
+}
+
+export interface CountState {
+  sessionId: string;
+  mine?: { by: string; at: string; count: Count };
+  other?: { by: string; at: string; count: Count };
+  done?: { at: string; by: string; count: Count; how: string; note: string };
 }
 
 const ALERTS_KEY = 'gf_akwaaba_alerts_v1';
+const VIEWS_KEY = 'gf_akwaaba_views_v1';
+const COUNT_KEY = 'gf_akwaaba_count_v1';
 const DONE_KEY = 'gf_akwaaba_inbox_done_v1';
 
 const Ctx = createContext<AkwaabaValue | null>(null);
@@ -356,8 +384,9 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
   };
 
   const checkInMember = (k: Known): Outcome => {
-    // SERVER: an attendance record for the member in this session; no visitor record.
+    // An attendance record for the member in this session, by the Attendance rules; no visitor record.
     setCheckedIn((ids) => (ids.includes(k.id) ? ids : [...ids, k.id]));
+    att.checkIn({ name: k.name, initials: makeInitials(k.name), group: 'Member', phone: k.phone }, 'Usher desk', user.name);
     const [first, ...rest] = k.name.split(' ');
     const record: AkRecord = {
       key: k.id, at: new Date().toISOString(), sessionId: session?.id ?? '', first, last: rest.join(' '), phone: k.phone, noPhone: false, whatsapp: '', area: '', ageGroup: 'adult',
@@ -435,7 +464,48 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead, packAt: packOk ? pack?.at : undefined, code: phoneCode, sendPrayer: (h, who) => sendPrayer(h, who) }}>{children}</Ctx.Provider>;
+  /* ---------------- AK10 to AK12 ---------------- */
+  const visible = visibleToday(records, sessions, { branch: AK_BRANCH, lead: true });
+  const today = visible.filter((r) => !r.hidden);
+  const hiddenToday = isLead ? visible.filter((r) => r.hidden) : [];
+  const change = (key: string, fn: (r: AkRecord) => AkRecord | null) => {
+    const r = records.find((x) => x.key === key);
+    const next = r && fn(r);
+    if (!next) return false;
+    setRecords((rows) => rows.map((x) => (x.key === key ? next : x)));
+    return true;
+  };
+  // SERVER: an edit to a sent record is sent again as a correction; a hidden record leaves counts everywhere.
+  const edit = (key: string, patch: Partial<Pick<AkRecord, Editable>>) => change(key, (r) => editRecord(r, patch, user.name));
+  const hide = (key: string, reason: string) => change(key, (r) => hideRecord(r, reason, user.name));
+  const logView = (key: string) => writeJson(VIEWS_KEY, [...readJson<unknown[]>(VIEWS_KEY, []).slice(-499), { key, by: user.name, at: new Date().toISOString() }]);
+
+  const attSvc = SERVICE_INSTANCES.find((x) => x.status === 'Open');
+  const att = useServiceSession(attSvc);
+  const deskCheckIn = (p: CheckInPerson) => att.checkIn(p, 'Usher desk', user.name);
+
+  const { addHeadcount } = useAttendanceOps();
+  const [counts, setCounts] = useState<CountState>(() => {
+    const saved = readJson<CountState | null>(COUNT_KEY, null);
+    const sid = session?.id ?? '';
+    if (saved && saved.sessionId === sid && saved.mine?.at.slice(0, 10) === day) return saved;
+    // Sample: the second counter at the side door has already sent theirs.
+    return { sessionId: sid, other: { by: 'Kojo Antwi', at: `${day}T10:20:00`, count: { men: 48, women: 71, youth: 26, children: 18 } } };
+  });
+  useEffect(() => writeJson(COUNT_KEY, counts), [counts]);
+  const saveCount = (c: Count) => setCounts((x) => ({ ...x, sessionId: session?.id ?? '', mine: { by: user.name, at: new Date().toISOString(), count: c } }));
+  const finishCount = (pick: 'mine' | 'other' | 'average', note: string) => {
+    const { mine, other } = counts;
+    const count = pick === 'average' && mine && other ? averageCounts(mine.count, other.count) : pick === 'other' ? other?.count : mine?.count;
+    if (!count || (pick === 'average' && !note.trim())) return false;
+    const how = pick === 'average' ? `Average of ${mine!.by} and ${other!.by}` : `Count by ${(pick === 'other' ? other : mine)!.by}`;
+    // Headcount only. It is never added to named check ins.
+    addHeadcount({ serviceName: session?.name ?? 'Service', date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), branch: AK_BRANCH, ...count, visitors: 0, note: [how, note.trim()].filter(Boolean).join('. '), recordedBy: user.name });
+    setCounts((x) => ({ ...x, done: { at: new Date().toISOString(), by: user.name, count, how, note: note.trim() } }));
+    return true;
+  };
+
+  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead, packAt: packOk ? pack?.at : undefined, code: phoneCode, sendPrayer: (h, who) => sendPrayer(h, who), today, hiddenToday, edit, hide, logView, deskCheckIn, present: att.present, counts, saveCount, finishCount }}>{children}</Ctx.Provider>;
 }
 
 export function useAkwaaba(): AkwaabaValue {
