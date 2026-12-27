@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { UserPlan } from './plans';
+import { JournalEntry, REMINDERS_OFF, ReminderPrefs, VerseReview } from './practice';
 
 /**
  * A member's own Daily Word: steps finished, Amen, saved devotionals.
@@ -20,9 +21,21 @@ export interface WordMe {
   saved: string[];
   /** Reading plans this person started, up to 2 active. */
   plans: UserPlan[];
+  /** Verse ref -> highlight colour, and verse ref -> private note. */
+  highlights: Record<string, Highlight>;
+  notes: Record<string, string>;
+  /** Verses saved from the reader. */
+  savedVerses: string[];
+  /** "I know it" verses and when each comes back. */
+  myVerses: VerseReview[];
+  reminder: ReminderPrefs;
+  /** Private entries. Never scanned, never shown to anyone, never sent to analytics. SERVER: encrypted, owner only. */
+  journal: JournalEntry[];
 }
 
-const EMPTY: WordMe = { days: {}, amen: [], saved: [], plans: [] };
+export type Highlight = 'lemon' | 'teal' | 'rose';
+
+const EMPTY: WordMe = { days: {}, amen: [], saved: [], plans: [], highlights: {}, notes: {}, savedVerses: [], myVerses: [], reminder: REMINDERS_OFF, journal: [] };
 
 function readAll(): Record<string, WordMe> {
   try {
@@ -60,9 +73,9 @@ export function toggleIn(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
-/** The member deletes their own reading history. */
-export function clearWordMe(userId: string): void {
-  updateWordMe(userId, () => EMPTY);
+/** The member deletes their reading history, or their journal, or both. Nothing is kept anywhere else. */
+export function clearWordMe(userId: string, what: 'reading' | 'journal' | 'all' = 'all'): void {
+  updateWordMe(userId, (m) => (what === 'journal' ? { ...m, journal: [] } : what === 'reading' ? { ...EMPTY, journal: m.journal, reminder: m.reminder } : EMPTY));
 }
 
 export function useWordMe(userId: string) {

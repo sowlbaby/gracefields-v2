@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, CloudOff, Pause, Play, RotateCcw, Square, Sun, Users } from 'lucide-react';
+import { BookOpen, BookOpenText, CalendarCheck, CalendarDays, Check, CheckCircle2, Clock, CloudOff, Flag, HandHeart, Library, LucideIcon, Music, Pause, Play, Plus, RotateCcw, ScrollText, Square, Sun, Users } from 'lucide-react';
 import { BottomSheet, Button, ChoiceCard, Section, StatusPill } from '../../components/pwa';
 import { card } from '../../components/member/memberUi';
 import { useMemberAccount } from '../../member/useMemberApp';
@@ -32,6 +32,10 @@ import {
 } from '../../word/plans';
 import { getChapter, getReaderPrefs, recordChapterVisit } from '../../word/store';
 import { wordToday } from '../../word/today';
+import { CardTitle, IconSquare, Meta, StepSwitch, WORD_SOFT, WordHero } from './wordUi';
+
+const PLAN_ICON: Record<string, LucideIcon> = { year: Library, 'two-years': Library, nt: BookOpen, gospels: ScrollText, 'psalms-proverbs': Music };
+const planIcon = (builtin?: string) => (builtin && PLAN_ICON[builtin]) || Flag;
 
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
@@ -44,7 +48,8 @@ export function WordPlans() {
   const [choosing, setChoosing] = useState<ReadingPlan | null>(null);
   // The reading open on each plan card, when the member moved away from today's.
   const [viewing, setViewing] = useState<Record<string, number>>({});
-  const live = plansOf(state).filter(isPlanLive);
+  const all = plansOf(state);
+  const live = all.filter(isPlanLive);
   const mine = activePlans(me.plans);
   const now = () => new Date().toISOString();
   const save = (p: UserPlan) => update((m) => ({ ...m, plans: m.plans.map((x) => (x.id === p.id ? p : x)) }));
@@ -53,13 +58,23 @@ export function WordPlans() {
 
   return (
     <div className="mx-auto max-w-xl space-y-6" data-word-plans>
+      <WordHero
+        title="Read the Bible your way"
+        detail={mine.length ? `You are following ${mine.length} plan${mine.length > 1 ? 's' : ''}.` : 'Read through the Bible at your own pace.'}
+        soft={WORD_SOFT.plans}
+        art="calendar"
+      />
+
       {welcome && (
         <section className="rounded-p-card bg-p-soft-teal p-4" data-word-welcome={welcome.id}>
-          <h2 className="text-p-title font-bold text-p-navy">Welcome back.</h2>
-          <p className="mt-1 text-p-body text-p-navy">Where would you like to continue in {welcome.name}?</p>
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-card text-p-navy" aria-hidden="true"><HandHeart className="h-5 w-5" /></span>
+            <h2 className="text-p-title font-bold text-p-navy">Welcome back.</h2>
+          </div>
+          <p className="mt-2 text-p-body text-p-navy">Where would you like to continue in {welcome.name}?</p>
           <div className="mt-4 space-y-2">
             {WELCOME_CHOICES.map((c) => (
-              <Button key={c.id} tone={c.id === 'today' ? 'lemon' : 'white'} onClick={() => {
+              <Button key={c.id} tone={c.id === 'today' ? 'lemon' : 'white'} icon={c.id === 'today' ? Sun : c.id === 'stopped' ? BookOpenText : CalendarCheck} onClick={() => {
                 const r = chooseWelcome(welcome, c.id, today, now());
                 save(r.plan);
                 setViewing((v) => ({ ...v, [welcome.id]: r.open }));
@@ -73,7 +88,7 @@ export function WordPlans() {
         <Section title="My plans">
           <div className="space-y-4">
             {mine.map((p) => (
-              <PlanCard key={p.id} plan={p} today={today} open={viewing[p.id]} onOpen={(i) => setViewing((v) => ({ ...v, [p.id]: i }))} onChange={save} />
+              <PlanCard key={p.id} plan={p} icon={planIcon(all.find((x) => x.id === p.planId)?.builtin)} today={today} open={viewing[p.id]} onOpen={(i) => setViewing((v) => ({ ...v, [p.id]: i }))} onChange={save} />
             ))}
           </div>
         </Section>
@@ -84,10 +99,18 @@ export function WordPlans() {
         <ul className="space-y-3">
           {live.filter((pl) => !mine.some((m) => m.planId === pl.id)).map((pl) => (
             <li key={pl.id} className={`${card} p-4`} data-plan={pl.id}>
-              <h3 className="text-p-lead font-semibold text-p-navy">{pl.name}</h3>
-              <p className="mt-0.5 text-p-label font-medium text-p-quiet">{pl.readingTime}</p>
-              <p className="mt-2 text-p-body text-p-text">{pl.intro}</p>
-              <Button tone="white" className="mt-3" disabled={!canStart} onClick={() => setChoosing(pl)} data-plan-start={pl.id}>Start this plan</Button>
+              <div className="flex items-start gap-3">
+                <IconSquare icon={planIcon(pl.builtin)} soft={WORD_SOFT.plans} />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-p-lead font-semibold text-p-navy">{pl.name}</h3>
+                  <div className="mt-1 flex flex-col gap-1">
+                    <Meta icon={Clock}>{pl.readingTime}</Meta>
+                    <Meta icon={CalendarDays}>{pl.forms.map((f) => FORM_LABEL[f]).join(' or ')}</Meta>
+                  </div>
+                </div>
+              </div>
+              <p className="mt-3 text-p-body text-p-text">{pl.intro}</p>
+              <Button tone="white" icon={Plus} className="mt-3" disabled={!canStart} onClick={() => setChoosing(pl)} data-plan-start={pl.id}>Start this plan</Button>
             </li>
           ))}
         </ul>
@@ -125,13 +148,13 @@ function StartSheet({ plan, today, onClose, onStart }: { plan: ReadingPlan | nul
             ))}
           </fieldset>
         )}
-        <Button onClick={() => onStart(f, mode)} data-plan-confirm>Start</Button>
+        <Button icon={Play} onClick={() => onStart(f, mode)} data-plan-confirm>Start</Button>
       </div>
     </BottomSheet>
   );
 }
 
-function PlanCard({ plan: p, today, open, onOpen, onChange }: { plan: UserPlan; today: string; open?: number; onOpen: (i: number) => void; onChange: (p: UserPlan) => void }) {
+function PlanCard({ plan: p, icon, today, open, onOpen, onChange }: { plan: UserPlan; icon: LucideIcon; today: string; open?: number; onOpen: (i: number) => void; onChange: (p: UserPlan) => void }) {
   const navigate = useNavigate();
   const now = () => new Date().toISOString();
   const idx = todayIndex(p, today);
@@ -150,21 +173,28 @@ function PlanCard({ plan: p, today, open, onOpen, onChange }: { plan: UserPlan; 
 
   return (
     <article className={`${card} p-4`} data-user-plan={p.planId}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-p-lead font-semibold text-p-navy">{p.name}</h3>
-          <p className="text-p-label font-medium text-p-quiet" data-plan-progress>{done} of {total} readings</p>
-        </div>
-        {p.pausedAt ? <StatusPill tone="info">Paused</StatusPill> : notYet ? <StatusPill tone="info">Starts {shortDate(p.start)}</StatusPill> : finished ? <StatusPill tone="ok">Finished</StatusPill> : null}
-      </div>
+      <CardTitle
+        icon={icon}
+        soft={WORD_SOFT.plans}
+        title={p.name}
+        detail={<span data-plan-progress>{done} of {total} readings</span>}
+      />
+      {(p.pausedAt || notYet || finished) && (
+        <div className="mt-2">{p.pausedAt ? <StatusPill tone="info">Paused</StatusPill> : notYet ? <StatusPill tone="info">Starts {shortDate(p.start)}</StatusPill> : <StatusPill tone="ok">Finished</StatusPill>}</div>
+      )}
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-p-page" aria-hidden="true">
         <div className="h-full rounded-full bg-p-navy" style={{ width: `${(done / Math.max(1, total)) * 100}%` }} />
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2">
-        <button type="button" onClick={() => onOpen(day - 1)} disabled={day === 0} className="p-press flex h-11 w-11 items-center justify-center rounded-full border border-p-line text-p-navy disabled:opacity-40" aria-label="Earlier reading"><ChevronLeft className="h-5 w-5" aria-hidden="true" /></button>
-        <p className="text-p-body font-bold text-p-navy" data-plan-day={day}>Reading {day + 1}{day === idx ? ' · today' : ''}</p>
-        <button type="button" onClick={() => onOpen(day + 1)} disabled={day >= Math.max(idx, firstUnfinished(p))} className="p-press flex h-11 w-11 items-center justify-center rounded-full border border-p-line text-p-navy disabled:opacity-40" aria-label="Later reading"><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
+      <div className="mt-4">
+        <StepSwitch
+          label={<span className="inline-flex items-center gap-2"><BookOpenText className="h-4 w-4" aria-hidden="true" />Reading {day + 1}{day === idx ? ' · today' : ''}</span>}
+          onPrev={day === 0 ? undefined : () => onOpen(day - 1)}
+          onNext={day >= Math.max(idx, firstUnfinished(p)) ? undefined : () => onOpen(day + 1)}
+          prevLabel="Earlier reading"
+          nextLabel="Later reading"
+          data-plan-day={String(day)}
+        />
       </div>
       <ul className="mt-3 divide-y divide-p-line rounded-p-card border border-p-line">
         {passages.map((c) => {
@@ -175,12 +205,12 @@ function PlanCard({ plan: p, today, open, onOpen, onChange }: { plan: UserPlan; 
                 <Check className="h-5 w-5" aria-hidden="true" />
               </button>
               <span className="min-w-0 flex-1 text-p-body font-semibold text-p-navy">{formatRef(c)}</span>
-              <Button tone="ghost" block={false} className="min-h-11 px-2" onClick={() => read(c)}>Read</Button>
+              <Button tone="ghost" icon={BookOpenText} block={false} className="min-h-11 px-2" onClick={() => read(c)}>Read</Button>
             </li>
           );
         })}
       </ul>
-      {isDayDone(p, day) && <p className="mt-2 text-p-label font-semibold text-p-navy">Reading {day + 1} done.</p>}
+      {isDayDone(p, day) && <p className="mt-2 flex items-center gap-1.5 text-p-label font-semibold text-p-navy"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />Reading {day + 1} done.</p>}
 
       <p className="mt-3 flex items-center gap-2 text-p-label font-medium text-p-quiet" data-plan-offline>
         <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />

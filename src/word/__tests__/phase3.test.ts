@@ -4,7 +4,7 @@ import { FEATURE_MAP } from '../../settings/features';
 import { isFeatureOn } from '../../settings/resolver';
 import { SEED_STATE } from '../../settings/seed';
 import { addDaysIso, DevotionalItem, getWordMgmtState, todayIso, WordMgmtState } from '../management';
-import { finishStep, toggleIn, WordMe } from '../me';
+import { finishStep, getWordMe, toggleIn } from '../me';
 import { wrapLines } from '../share';
 import {
   amenShown,
@@ -112,7 +112,7 @@ describe('Daily Word Phase 3: Today page, devotional, memory verse, Home card, s
   });
 
   it('keeps progress moving forward and per person', () => {
-    let me: WordMe = { days: {}, amen: [], saved: [], plans: [] };
+    let me = { ...getWordMe('test') };
     me = finishStep(me, today, 'read');
     me = finishStep(me, today, 'bible');
     me = finishStep(me, today, 'read');

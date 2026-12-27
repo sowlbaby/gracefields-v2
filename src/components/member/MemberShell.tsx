@@ -26,7 +26,7 @@ export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey',
 const UNDER_HOME = ['prayer', 'news', 'card', 'give', 'events', 'bible', 'word'];
 const TITLES: Record<string, MemberKey> = {
   profile: 'title.profile', family: 'title.family', groups: 'title.groups', privacy: 'title.privacy', security: 'title.security',
-  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible', word: 'title.word', devotional: 'title.devotional', verse: 'title.verse', plans: 'title.plans',
+  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible', word: 'title.word', devotional: 'title.devotional', verse: 'title.verse', plans: 'title.plans', journal: 'title.journal', myverses: 'title.myverses', reminder: 'title.reminder',
 };
 
 function pathTitle(pathname: string): MemberKey | null {
@@ -114,7 +114,7 @@ export function MemberShell() {
   const tab = new URLSearchParams(search).get('tab') ?? 'home';
   const onPortal = pathname === '/mobile/member';
   const items: { id: string; label: string; to: string; icon: typeof Home; active: boolean; centre?: boolean }[] = [
-    { id: 'home', label: t('nav.home'), to: '/mobile/member', icon: Home, active: onPortal && (tab === 'home' || tab === 'prayer' || tab === 'card' || tab === 'bible' || tab === 'word' || tab === 'devotional' || tab === 'verse' || tab === 'plans' || (tab === 'news' && chatOn)) },
+    { id: 'home', label: t('nav.home'), to: '/mobile/member', icon: Home, active: onPortal && (tab === 'home' || tab === 'prayer' || tab === 'card' || tab === 'bible' || tab === 'word' || tab === 'devotional' || tab === 'verse' || tab === 'plans' || tab === 'journal' || tab === 'myverses' || tab === 'reminder' || (tab === 'news' && chatOn)) },
     { id: 'services', label: t('nav.services'), to: '/mobile/member?tab=services', icon: CalendarDays, active: pathname.startsWith('/services') || (onPortal && ['services', 'service', 'duties'].includes(tab)) },
     { id: 'checkin', label: t('nav.checkin'), to: '/mobile/member?tab=checkin', icon: ScanLine, active: onPortal && tab === 'checkin', centre: true },
     chatOn
@@ -132,7 +132,7 @@ export function MemberShell() {
     if (onPortal && UNDER_ME.includes(tab)) return navigate('/mobile/member?tab=me');
     if (onPortal && UNDER_HOME.includes(tab)) return navigate('/mobile/member');
     if (onPortal && tab === 'service') return navigate('/mobile/member?tab=services');
-    if (onPortal && (tab === 'devotional' || tab === 'verse' || tab === 'plans')) {
+    if (onPortal && ['devotional', 'verse', 'plans', 'journal', 'myverses', 'reminder'].includes(tab)) {
       const date = new URLSearchParams(search).get('date');
       return navigate(`/mobile/member?tab=word${date ? `&date=${date}` : ''}`);
     }

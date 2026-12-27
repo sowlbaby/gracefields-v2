@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { Bookmark, Copy, Highlighter, NotebookPen, Share2 } from 'lucide-react';
+import { Highlight, toggleIn, useWordMe } from '../../word/me';
 import {
   BookOpen,
   ChevronLeft,
@@ -45,6 +47,13 @@ const TEXT_SIZE_CLASS = {
   xl: 'text-[23px]',
 };
 
+/** Solid colours with dark text, so highlighted verses stay readable in light and dark reading. */
+const HIGHLIGHT_CLASS: Record<Highlight, string> = {
+  lemon: 'bg-[#EEF5D6] text-[#1B2A4E]',
+  teal: 'bg-[#E1F3F1] text-[#1B2A4E]',
+  rose: 'bg-[#FBE7EA] text-[#1B2A4E]',
+};
+
 const LINE_HEIGHT_CLASS = {
   normal: 'leading-normal',
   relaxed: 'leading-relaxed',
@@ -67,6 +76,11 @@ export function BibleTab() {
   const [showDisplay, setShowDisplay] = useState(false);
   const [selectedBookCode, setSelectedBookCode] = useState<string | null>(null);
   const [testament, setTestament] = useState<'OT' | 'NT'>('OT');
+  // Tap a verse: highlight, note, save, copy, share. All private to this person.
+  const { me, update: updateMe } = useWordMe(account.userId);
+  const [picked, setPicked] = useState<{ ref: string; text: string } | null>(null);
+  const [noteText, setNoteText] = useState('');
+  const [verseNote, setVerseNote] = useState('');
 
   const activeVersion: BibleVersionId =
     prefs.version === 'TWI_OPEN' && !twiEnabled ? 'KJV' : prefs.version;
@@ -264,11 +278,20 @@ export function BibleTab() {
                           {v.heading}
                         </h3>
                       )}
-                      <p className={v.poetry ? 'pl-4' : ''}>
-                        <sup className={`mr-1.5 font-sans text-[11px] font-bold ${mutedClass}`}>
+                      <p
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => { setPicked({ ref: v.ref, text: v.text }); setNoteText(me.notes[v.ref] ?? ''); setVerseNote(''); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked({ ref: v.ref, text: v.text }); setNoteText(me.notes[v.ref] ?? ''); setVerseNote(''); } }}
+                        className={`cursor-pointer rounded-md px-1 -mx-1 focus-visible:outline-2 focus-visible:outline-p-navy ${v.poetry ? 'pl-4' : ''} ${me.highlights[v.ref] ? HIGHLIGHT_CLASS[me.highlights[v.ref]] : ''}`}
+                        data-verse-tap={v.ref}
+                        data-highlight={me.highlights[v.ref]}
+                      >
+                        <sup className={`mr-1.5 font-sans text-[11px] font-bold ${me.highlights[v.ref] ? 'text-[#1B2A4E]' : mutedClass}`}>
                           {v.verse}
                         </sup>
                         <span>{v.text}</span>
+                        {me.notes[v.ref] && <NotebookPen className="ml-1 inline h-4 w-4 align-[-2px]" aria-label="Has a note" />}
                       </p>
                       {prefs.bilingualTwi && twiEnabled && activeVersion !== 'TWI_OPEN' && (
                         <div className={`mt-1 rounded-p-ctl px-3 py-2 text-[14px] ${dark ? 'bg-white/10 text-[#DCE6F7]' : 'bg-[#E1F3F1] text-[#1B2A4E]'}`}>
@@ -458,6 +481,41 @@ export function BibleTab() {
           )}
         </BottomSheet>
       )}
+
+      <BottomSheet open={!!picked} title={picked ? `${formatRef(picked.ref)} · ${licence.shortName}` : ''} onClose={() => setPicked(null)}>
+        {picked && (
+          <div className="space-y-4" data-verse-sheet={picked.ref}>
+            <p className="text-p-body text-p-text">{picked.text}</p>
+            <div>
+              <p className="mb-2 flex items-center gap-2 text-p-body font-bold text-p-navy"><Highlighter className="h-5 w-5" aria-hidden="true" />Highlight</p>
+              <div className="flex flex-wrap gap-2">
+                {(['lemon', 'teal', 'rose'] as Highlight[]).map((h) => (
+                  <button key={h} type="button" onClick={() => updateMe((m) => ({ ...m, highlights: { ...m.highlights, [picked.ref]: h } }))} aria-pressed={me.highlights[picked.ref] === h} aria-label={`${h} highlight`} className={`h-11 w-11 rounded-full border-2 ${HIGHLIGHT_CLASS[h]} ${me.highlights[picked.ref] === h ? 'border-p-navy' : 'border-p-line'}`} data-highlight-pick={h} />
+                ))}
+                {me.highlights[picked.ref] && (
+                  <Button tone="ghost" block={false} className="min-h-11 px-2" onClick={() => updateMe((m) => { const { [picked.ref]: _gone, ...rest } = m.highlights; return { ...m, highlights: rest }; })}>Remove</Button>
+                )}
+              </div>
+            </div>
+            <label className="block">
+              <span className="mb-1.5 flex items-center gap-2 text-p-body font-bold text-p-navy"><NotebookPen className="h-5 w-5" aria-hidden="true" />My note</span>
+              <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={3} className="w-full rounded-p-ctl border border-p-field bg-p-card px-3 py-2 text-p-body text-p-text" data-verse-note />
+              <span className="mt-1 block text-p-label font-medium text-p-quiet">Only you can see this.</span>
+            </label>
+            <Button tone="white" onClick={() => updateMe((m) => {
+              const t = noteText.trim();
+              const { [picked.ref]: _old, ...rest } = m.notes;
+              return { ...m, notes: t ? { ...rest, [picked.ref]: t } : rest };
+            })} data-verse-note-save>Save note</Button>
+            <div className="grid grid-cols-3 gap-2">
+              <Button tone="white" icon={Bookmark} onClick={() => updateMe((m) => ({ ...m, savedVerses: toggleIn(m.savedVerses, picked.ref) }))} aria-pressed={me.savedVerses.includes(picked.ref)} data-verse-save>{me.savedVerses.includes(picked.ref) ? 'Saved' : 'Save'}</Button>
+              <Button tone="white" icon={Copy} onClick={async () => { try { await navigator.clipboard.writeText(`"${picked.text}" ${formatRef(picked.ref)} (${licence.shortName})`); setVerseNote('Copied.'); } catch { setVerseNote('Copy is not available here.'); } }} data-verse-copy>Copy</Button>
+              <Button tone="white" icon={Share2} onClick={async () => { try { if (navigator.share) await navigator.share({ text: `"${picked.text}" ${formatRef(picked.ref)} (${licence.shortName})` }); } catch { /* Cancelled. */ } }} data-verse-share>Share</Button>
+            </div>
+            {verseNote && <p className="text-p-label font-medium text-p-quiet" role="status">{verseNote}</p>}
+          </div>
+        )}
+      </BottomSheet>
 
       {/* Display & Version Settings Sheet */}
       {showDisplay && (

@@ -48,7 +48,6 @@ export function allChapters(filter: (code: string) => boolean = () => true): str
 const GOSPELS = ['MAT', 'MRK', 'LUK', 'JHN'];
 const WISDOM = ['PSA', 'PRO'];
 const NT_CODES = new Set(CANON.filter((b) => b.testament === 'NT').map((b) => b.code));
-const bookOf = (chapterId: string) => chapterId.split('.')[0];
 
 /** Words per chapter. Uses the imported Bible text when it is there; until then every chapter counts the same. */
 export type Weigh = (chapterId: string) => number;

@@ -131,6 +131,9 @@ export const en = {
   'title.devotional': 'Devotional',
   'title.verse': 'Memory verse',
   'title.plans': 'Reading plans',
+  'title.journal': 'My journal',
+  'title.myverses': 'My verses',
+  'title.reminder': 'Daily reminder',
   'me.record': 'My record',
   'me.app': 'App',
 

@@ -1,7 +1,7 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, HandHeart, Heart, Image as ImageIcon, Link2, Volume2 } from 'lucide-react';
-import { BottomSheet, Button, FieldPattern, StatusPill } from '../../components/pwa';
+import { Bell, BellOff, BookMarked, BookOpen, BookOpenText, Bookmark, BookmarkCheck, CalendarCheck, CalendarDays, Check, CheckCircle2, Clock, Eye, Footprints, GraduationCap, HandHeart, Headphones, Image as ImageIcon, Layers, Link2, LucideIcon, MessageCircleQuestion, Mic, NotebookPen, PenLine, Quote, RotateCcw, Share2, Shuffle, Sparkles, Type, Volume2 } from 'lucide-react';
+import { BottomSheet, Button, EmptyState, Section, StatusPill } from '../../components/pwa';
 import { card } from '../../components/member/memberUi';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { scopeName } from '../../settings/branches';
@@ -11,7 +11,9 @@ import { getLicence } from '../../word/licences';
 import { addDaysIso, useWordMgmt } from '../../word/management';
 import { finishStep, toggleIn, useWordMe, WordStep } from '../../word/me';
 import { isDayDone, planReadingToday, tickDay } from '../../word/plans';
+import { answerTimeQuestion, dueReviews, knowIt, needsTimeQuestion, recordOpened, SUGGESTED_TIMES } from '../../word/practice';
 import { recordChapterVisit } from '../../word/store';
+import { CardTitle, LinkList, LinkRow, Meta, StepSwitch, WORD_SOFT, WordHero } from './wordUi';
 import { publicDayUrl, SHARE_SIZES, ShareSize, shareOrSave, verseImage } from '../../word/share';
 import {
   amenShown,
@@ -22,6 +24,7 @@ import {
   memoryVerseFor,
   phrasesOf,
   PRACTICE_LABEL,
+  PracticeWay,
   practiceWayFor,
   readingFor,
   readMinutes,
@@ -43,10 +46,18 @@ const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 };
+const time12 = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
 const go = (tab: string, date: string, today: string) => `/mobile/member?tab=${tab}${date === today ? '' : `&date=${date}`}`;
 
-function TealIcon({ children }: { children: ReactNode }) {
-  return <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-teal text-p-navy">{children}</span>;
+const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+const PRACTICE_ICON: Record<PracticeWay, LucideIcon> = { review: Eye, read: BookOpen, listen: Headphones, fill: PenLine, letters: Type, arrange: Shuffle, say: Mic };
+function PracticeIcon({ way }: { way: PracticeWay }) {
+  const Icon = PRACTICE_ICON[way];
+  return <Icon className="h-4 w-4 shrink-0 text-p-quiet" aria-hidden="true" />;
 }
 
 function DoneTick({ done, label }: { done: boolean; label: string }) {
@@ -74,88 +85,106 @@ export function WordToday() {
   const total = devMin + (verse ? 1 : 0) + (reading ? 4 : 0);
   const steps: WordStep[] = [...(dev ? ['read' as const] : []), ...(verse ? ['remember' as const] : []), ...(reading ? ['bible' as const] : [])];
   const allDone = steps.length > 0 && steps.every((s) => done[s]);
+  // Opening Today's Word counts for the reminder: an opened day is never an ignored one.
+  useEffect(() => {
+    if (date === today) update((m) => ({ ...m, reminder: recordOpened(m.reminder, today) }));
+  }, [date, today]);
+  const askTime = needsTimeQuestion(me.reminder, today);
+  const reviews = dueReviews(me.myVerses, today).length;
   const openReading = () => {
     if (reading?.chapterId) recordChapterVisit(reading.chapterId);
     navigate('/mobile/member?tab=bible');
   };
 
+  const reminderOn = !!me.reminder.time && !me.reminder.stopped;
+  const doneCount = steps.filter((s) => done[s]).length;
+
   return (
     <div className="mx-auto max-w-xl space-y-5" data-word-today={date}>
-      <div className="relative isolate overflow-hidden rounded-p-hero bg-p-navy p-5 text-p-on-navy">
-        <FieldPattern crop="hero" className="-z-10" />
-        <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => navigate(go('word', addDaysIso(date, -1), today))} className="p-press flex h-11 w-11 items-center justify-center rounded-full bg-p-blue text-p-on-navy focus-visible:outline-2 focus-visible:outline-p-lemon" aria-label="Earlier day" data-word-prev>
-            <ChevronLeft className="h-6 w-6" aria-hidden="true" />
-          </button>
-          <p className="min-w-0 text-center text-p-label font-bold text-p-on-navy-quiet">{date === today ? 'Today' : longDate(date)}</p>
-          {date < today ? (
-            <button type="button" onClick={() => navigate(go('word', addDaysIso(date, 1), today))} className="p-press flex h-11 w-11 items-center justify-center rounded-full bg-p-blue text-p-on-navy focus-visible:outline-2 focus-visible:outline-p-lemon" aria-label="Later day" data-word-next>
-              <ChevronRight className="h-6 w-6" aria-hidden="true" />
-            </button>
-          ) : (
-            <span className="h-11 w-11" aria-hidden="true" />
-          )}
-        </div>
-        <h2 className="mt-3 text-p-hero font-bold text-p-on-navy">{greeting()}, {a.firstName}</h2>
-        <p className="mt-1 text-p-body text-p-on-navy-quiet">{longDate(date)}{total ? ` · ${total} min read` : ''}</p>
-      </div>
+      <WordHero
+        eyebrow={`${greeting()}, ${a.firstName}`}
+        title={date === today ? 'Time with God today' : 'Time with God'}
+        detail={
+          <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <Meta icon={CalendarDays}>{longDate(date)}</Meta>
+            {total > 0 && <Meta icon={Clock}>{total} min</Meta>}
+          </span>
+        }
+      />
 
-      {dev && (
-        <section className={`${card} p-4`} data-word-card="devotional">
-          <div className="flex items-start gap-3">
-            <TealIcon><BookOpen className="h-6 w-6" aria-hidden="true" /></TealIcon>
-            <div className="min-w-0 flex-1">
-              <p className="text-p-label font-bold text-p-quiet">Devotional · {devMin} min</p>
-              <h3 className="text-p-lead font-semibold text-p-navy [overflow-wrap:anywhere]">{dev.item.title}</h3>
-              <p className="text-p-label font-medium text-p-quiet">{formatRef(dev.item.scriptureRef)}</p>
-            </div>
-            <DoneTick done={!!done.read} label="Read" />
+      <StepSwitch
+        label={<span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4" aria-hidden="true" />{date === today ? 'Today' : shortDay(date)}</span>}
+        onPrev={() => navigate(go('word', addDaysIso(date, -1), today))}
+        onNext={date < today ? () => navigate(go('word', addDaysIso(date, 1), today)) : undefined}
+        prevLabel="Earlier day"
+        nextLabel="Later day"
+        data-word-day={date}
+      />
+
+      {steps.length > 0 && (
+        <Section title="For today" action={<span className="text-p-label font-semibold text-p-quiet" data-word-count>{doneCount} of {steps.length}</span>}>
+          <div className="space-y-3">
+            {dev && (
+              <section className={`${card} p-4`} data-word-card="devotional">
+                <CardTitle icon={BookOpen} soft={WORD_SOFT.devotional} title={dev.item.title} detail={<span className="flex flex-wrap gap-x-3"><span>Devotional</span><Meta icon={Clock}>{devMin} min</Meta></span>} right={<DoneTick done={!!done.read} label="Read" />} />
+                <p className="mt-3 flex items-center gap-2 text-p-body font-medium text-p-text"><BookMarked className="h-4 w-4 shrink-0 text-p-quiet" aria-hidden="true" />{formatRef(dev.item.scriptureRef)}</p>
+                <Button className="mt-4" icon={done.read ? RotateCcw : BookOpen} tone={done.read ? 'white' : 'lemon'} onClick={() => navigate(go('devotional', date, today))} data-word-open="devotional">{done.read ? 'Read again' : 'Read'}</Button>
+              </section>
+            )}
+
+            {verse && (
+              <section className={`${card} p-4`} data-word-card="verse">
+                <CardTitle icon={Sparkles} soft={WORD_SOFT.verse} title={formatRef(verse.ref)} detail={<span className="flex flex-wrap gap-x-3"><span>Memory verse</span><Meta icon={Clock}>1 min</Meta></span>} right={<DoneTick done={!!done.remember} label="Done" />} />
+                <p className="mt-3 flex items-center gap-2 text-p-body font-medium text-p-text"><PracticeIcon way={practiceWayFor(date)} />Today: {PRACTICE_LABEL[practiceWayFor(date)].toLowerCase()}</p>
+                <Button className="mt-4" icon={Sparkles} tone="white" onClick={() => navigate(go('verse', date, today))} data-word-open="verse">Remember</Button>
+              </section>
+            )}
+
+            {reading && (
+              <section className={`${card} p-4`} data-word-card="bible">
+                <CardTitle icon={BookOpenText} soft={WORD_SOFT.bible} title={reading.label} detail={<span className="flex flex-wrap gap-x-3"><span>{fromPlan ? `${fromPlan.plan.name} · reading ${fromPlan.index + 1}` : 'Bible reading'}</span>{!fromPlan && <Meta icon={Clock}>4 min</Meta>}</span>} right={<DoneTick done={!!done.bible} label="Read" />} />
+                <Button className="mt-4" icon={BookOpenText} tone="white" onClick={openReading} data-word-open="bible">Open the Bible</Button>
+                {!done.bible && (
+                  <Button tone="ghost" icon={Check} className="mt-1" onClick={() => update((m) => {
+                    const marked = finishStep(m, date, 'bible');
+                    return fromPlan ? { ...marked, plans: marked.plans.map((p) => (p.id === fromPlan.plan.id ? tickDay(p, fromPlan.index, new Date().toISOString()) : p)) } : marked;
+                  })} data-word-mark="bible">I have read it</Button>
+                )}
+              </section>
+            )}
           </div>
-          <Button className="mt-4" tone={done.read ? 'white' : 'lemon'} onClick={() => navigate(go('devotional', date, today))} data-word-open="devotional">{done.read ? 'Read again' : 'Read'}</Button>
-        </section>
+        </Section>
       )}
 
-      {verse && (
-        <section className={`${card} p-4`} data-word-card="verse">
-          <div className="flex items-start gap-3">
-            <TealIcon><Heart className="h-6 w-6" aria-hidden="true" /></TealIcon>
-            <div className="min-w-0 flex-1">
-              <p className="text-p-label font-bold text-p-quiet">Memory verse · 1 min</p>
-              <h3 className="text-p-lead font-semibold text-p-navy">{formatRef(verse.ref)}</h3>
-              <p className="text-p-label font-medium text-p-quiet">Today: {PRACTICE_LABEL[practiceWayFor(date)].toLowerCase()}</p>
-            </div>
-            <DoneTick done={!!done.remember} label="Done" />
-          </div>
-          <Button className="mt-4" tone="white" onClick={() => navigate(go('verse', date, today))} data-word-open="verse">Remember</Button>
-        </section>
-      )}
-
-      {reading && (
-        <section className={`${card} p-4`} data-word-card="bible">
-          <div className="flex items-start gap-3">
-            <TealIcon><BookOpen className="h-6 w-6" aria-hidden="true" /></TealIcon>
-            <div className="min-w-0 flex-1">
-              <p className="text-p-label font-bold text-p-quiet">{fromPlan ? `${fromPlan.plan.name} · reading ${fromPlan.index + 1}` : 'Bible reading · 4 min'}</p>
-              <h3 className="text-p-lead font-semibold text-p-navy">{reading.label}</h3>
-            </div>
-            <DoneTick done={!!done.bible} label="Read" />
-          </div>
-          <Button className="mt-4" tone="white" onClick={openReading} data-word-open="bible">Open the Bible</Button>
-          {!done.bible && (
-            <Button tone="ghost" className="mt-1" onClick={() => update((m) => {
-              const marked = finishStep(m, date, 'bible');
-              return fromPlan ? { ...marked, plans: marked.plans.map((p) => (p.id === fromPlan.plan.id ? tickDay(p, fromPlan.index, new Date().toISOString()) : p)) } : marked;
-            })} data-word-mark="bible">I have read it</Button>
-          )}
-          <Button tone="ghost" className="mt-1" onClick={() => navigate('/mobile/member?tab=plans')} data-word-plans-link>{fromPlan ? 'My reading plans' : 'Choose a reading plan'}</Button>
-        </section>
-      )}
-
-      {!dev && !verse && !reading && <p className={`${card} p-4 text-p-body text-p-quiet`}>There is nothing for this day.</p>}
+      {steps.length === 0 && <EmptyState art="bible" title="Nothing for this day" detail="Go back a day, or come back tomorrow." />}
 
       {allDone && (
-        <p className="rounded-p-card bg-p-soft-teal p-4 text-center text-p-lead font-semibold text-p-navy" data-word-finished>That is today's Word. Have a blessed day.</p>
+        <p className="flex items-center justify-center gap-2 rounded-p-card bg-p-soft-teal p-4 text-center text-p-lead font-semibold text-p-navy" data-word-finished>
+          <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+          That is today's Word. Have a blessed day.
+        </p>
       )}
+
+      {askTime && (
+        <section className={`${card} p-4`} data-word-time-question>
+          <CardTitle icon={Bell} soft={WORD_SOFT.reminder} title="Would you like a different time?" detail="We will only ask this once." />
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {SUGGESTED_TIMES.map((t) => (
+              <Button key={t} tone="white" onClick={() => update((m) => ({ ...m, reminder: answerTimeQuestion(m.reminder, t, today) }))} data-time-answer={t}>{time12(t)}</Button>
+            ))}
+          </div>
+          <Button tone="ghost" icon={BellOff} className="mt-1" onClick={() => update((m) => ({ ...m, reminder: answerTimeQuestion(m.reminder, null, today) }))} data-time-answer="stop">No, stop the reminders</Button>
+        </section>
+      )}
+
+      <Section title="My Daily Word">
+        <LinkList label="My Daily Word">
+          <LinkRow icon={CalendarCheck} soft={WORD_SOFT.plans} label="Reading plans" detail={fromPlan ? fromPlan.plan.name : 'Choose a plan'} onClick={() => navigate('/mobile/member?tab=plans')} data-word-link="plans" data-word-plans-link="" />
+          <LinkRow icon={NotebookPen} soft={WORD_SOFT.journal} label="My journal" detail="Only you can see it" onClick={() => navigate('/mobile/member?tab=journal')} data-word-link="journal" />
+          <LinkRow icon={Sparkles} soft={WORD_SOFT.myverses} label="My verses" detail={reviews ? `${reviews} to review today` : 'Verses you know'} onClick={() => navigate('/mobile/member?tab=myverses')} data-word-link="myverses" />
+          <LinkRow icon={Bell} soft={WORD_SOFT.reminder} label="Daily reminder" detail={reminderOn ? time12(me.reminder.time!) : 'Off'} onClick={() => navigate('/mobile/member?tab=reminder')} data-word-link="reminder" />
+        </LinkList>
+      </Section>
     </div>
   );
 }
@@ -172,7 +201,7 @@ export function WordDevotional() {
   const allowPrayer = useSettingValue<boolean>('portal.prayer', scopeName(a.branchId));
   const [shared, setShared] = useState('');
   const dev = devotionalFor(state, date, a.branchId);
-  if (!dev) return <p className={`${card} mx-auto max-w-xl p-4 text-p-body text-p-quiet`}>There is no devotional for this day.</p>;
+  if (!dev) return <div className="mx-auto max-w-xl"><EmptyState art="bible" title="No devotional for this day" detail="Go back to Today's Word for the reading and memory verse." /></div>;
   const d = dev.item;
   const said = me.amen.includes(d.id);
   const amen = amenShown(sampleAmenTotal(d.id) + (said ? 1 : 0));
@@ -198,18 +227,26 @@ export function WordDevotional() {
     <article className="mx-auto max-w-xl space-y-5 pb-4" data-word-devotional={d.id}>
       <header className="space-y-3">
         {d.sample && <StatusPill tone="info">Sample, not church teaching</StatusPill>}
-        <p className="text-p-label font-bold text-p-quiet">{longDate(date)} · {d.series}</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <Meta icon={CalendarDays}>{longDate(date)}</Meta>
+          {d.series && <Meta icon={Layers}>{d.series}</Meta>}
+          <Meta icon={Clock}>{readMinutes(d.message)} min</Meta>
+        </div>
         <h2 className="text-p-hero font-bold text-p-navy [overflow-wrap:anywhere]">{d.title}</h2>
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-p-soft-teal text-p-body font-bold text-p-navy" aria-hidden="true">{initials}</span>
-          <span className="text-p-body font-semibold text-p-navy">{d.writer}</span>
+          <span className="min-w-0">
+            <span className="block text-p-body font-semibold text-p-navy">{d.writer}</span>
+            <span className="block text-p-label font-medium text-p-quiet">Devotional</span>
+          </span>
         </div>
       </header>
 
       <section className="rounded-p-card bg-p-soft-teal p-4" data-word-scripture>
-        <p className="text-p-lead text-p-navy">{d.scriptureText}</p>
-        <p className="mt-2 text-p-label font-bold text-p-navy">{ref} · {getLicence(d.scriptureVersion).shortName}</p>
-        <Button tone="ghost" block={false} className="-ml-2 mt-1 min-h-11 px-2" onClick={() => { recordChapterVisit(chapterId); navigate('/mobile/member?tab=bible'); }} data-word-chapter>Read the chapter</Button>
+        <p className="flex items-center gap-2 text-p-label font-bold text-p-navy"><Quote className="h-4 w-4" aria-hidden="true" />Today's scripture</p>
+        <p className="mt-2 text-p-lead text-p-navy">{d.scriptureText}</p>
+        <p className="mt-2 flex items-center gap-1.5 text-p-label font-bold text-p-navy"><BookMarked className="h-4 w-4" aria-hidden="true" />{ref} · {getLicence(d.scriptureVersion).shortName}</p>
+        <Button tone="white" icon={BookOpenText} className="mt-3" onClick={() => { recordChapterVisit(chapterId); navigate('/mobile/member?tab=bible'); }} data-word-chapter>Read the chapter</Button>
       </section>
 
       <div className="space-y-4 text-p-body text-p-text" data-word-message>
@@ -218,20 +255,21 @@ export function WordDevotional() {
 
       {d.questions.length > 0 && (
         <section className={`${card} p-4`}>
-          <h3 className="text-p-lead font-semibold text-p-navy">Think about it</h3>
-          <ul className="mt-2 list-disc space-y-2 pl-5 text-p-body text-p-text">{d.questions.map((q) => <li key={q}>{q}</li>)}</ul>
+          <CardTitle icon={MessageCircleQuestion} soft="purple" title="Think about it" />
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-p-body text-p-text">{d.questions.map((q) => <li key={q}>{q}</li>)}</ul>
+          <Button tone="white" icon={NotebookPen} className="mt-3" onClick={() => navigate(`/mobile/member?tab=journal&kind=devotional&ref=${encodeURIComponent(d.id)}&label=${encodeURIComponent(d.title)}`)} data-word-write>Write privately</Button>
         </section>
       )}
       {d.action && (
         <section className={`${card} p-4`}>
-          <h3 className="text-p-lead font-semibold text-p-navy">Do it today</h3>
-          <p className="mt-2 text-p-body text-p-text">{d.action}</p>
+          <CardTitle icon={Footprints} soft="amber" title="Do it today" />
+          <p className="mt-3 text-p-body text-p-text">{d.action}</p>
         </section>
       )}
       {d.prayer && (
         <section className={`${card} p-4`}>
-          <h3 className="text-p-lead font-semibold text-p-navy">Prayer</h3>
-          <p className="mt-2 text-p-body italic text-p-text">{d.prayer}</p>
+          <CardTitle icon={HandHeart} soft="rose" title="Prayer" />
+          <p className="mt-3 text-p-body italic text-p-text">{d.prayer}</p>
         </section>
       )}
 
@@ -245,13 +283,13 @@ export function WordDevotional() {
       {shared && <p className="text-p-label font-medium text-p-quiet" role="status">{shared}</p>}
 
       {allowPrayer && (
-        <Button tone="ghost" onClick={() => navigate('/mobile/member?tab=prayer')} data-word-ask-prayer>Ask for prayer</Button>
+        <LinkList label="More"><LinkRow icon={HandHeart} soft="rose" label="Ask for prayer" detail="Your request goes to the prayer team" onClick={() => navigate('/mobile/member?tab=prayer')} data-word-ask-prayer="" /></LinkList>
       )}
 
       {read ? (
-        <p className="flex items-center justify-center gap-2 text-p-body font-semibold text-p-navy" data-word-read-done><Check className="h-5 w-5" aria-hidden="true" />Read</p>
+        <p className="flex items-center justify-center gap-2 rounded-p-card bg-p-soft-teal p-4 text-p-body font-semibold text-p-navy" data-word-read-done><CheckCircle2 className="h-5 w-5" aria-hidden="true" />Read</p>
       ) : (
-        <Button onClick={() => { update((m) => finishStep(m, date, 'read')); navigate(go('word', date, today)); }} data-word-mark="read">I have read it</Button>
+        <Button icon={Check} onClick={() => { update((m) => finishStep(m, date, 'read')); navigate(go('word', date, today)); }} data-word-mark="read">I have read it</Button>
       )}
     </article>
   );
@@ -313,13 +351,13 @@ function Practice({ text, date, onDone }: { text: string; date: string; onDone: 
 
   return (
     <div className="space-y-4">
-      <p className="text-p-label font-bold text-p-quiet">{PRACTICE_LABEL[way]}</p>
+      <CardTitle icon={PRACTICE_ICON[way]} soft={WORD_SOFT.verse} title={PRACTICE_LABEL[way]} detail="Today's way to practise" />
       {body}
       {way === 'listen' && <Button tone="white" icon={Volume2} onClick={speak} data-practice-listen>Listen</Button>}
-      {(way === 'letters' || way === 'say') && !reveal && <Button tone="white" onClick={() => setReveal(true)}>Show me</Button>}
+      {(way === 'letters' || way === 'say') && !reveal && <Button tone="white" icon={Eye} onClick={() => setReveal(true)}>Show me</Button>}
       <div className="grid grid-cols-2 gap-2">
-        <Button tone="white" onClick={again} data-practice-again>Show me again</Button>
-        <Button onClick={onDone} data-practice-done>Got it</Button>
+        <Button tone="white" icon={RotateCcw} onClick={again} data-practice-again>Show me again</Button>
+        <Button icon={Check} onClick={onDone} data-practice-done>Got it</Button>
       </div>
     </div>
   );
@@ -334,10 +372,12 @@ export function WordVerse() {
   const [sharing, setSharing] = useState(false);
   const [note, setNote] = useState('');
   const verse = memoryVerseFor(state, date);
-  if (!verse) return <p className={`${card} mx-auto max-w-xl p-4 text-p-body text-p-quiet`}>There is no memory verse for this day.</p>;
+  if (!verse) return <div className="mx-auto max-w-xl"><EmptyState art="bible" title="No memory verse for this day" detail="Your saved verses are in My verses." /></div>;
   const ref = formatRef(verse.ref);
   const version = getLicence(verse.version).shortName;
   const done = !!me.days[date]?.remember;
+  const known = me.myVerses.some((r) => r.ref === verse.ref);
+  const today = wordToday();
   const makeImage = async (size: ShareSize) => {
     const blob = await verseImage(verse.text, `${ref} · ${version}`, size);
     if (!blob) return setNote('This phone cannot make the picture.');
@@ -348,11 +388,13 @@ export function WordVerse() {
 
   return (
     <div className="mx-auto max-w-xl space-y-5" data-word-verse={verse.id}>
-      <section className="relative isolate overflow-hidden rounded-p-hero bg-p-navy p-6 text-p-on-navy" data-word-verse-card>
-        <FieldPattern crop="hero" className="-z-10" />
-        <p className="text-p-label font-bold text-p-on-navy-quiet">Memory verse{verse.cadence === 'weekly' ? ' for this week' : ''}</p>
-        <p className="mt-3 text-p-title font-bold text-p-on-navy">{verse.text}</p>
-        <p className="mt-3 text-p-body font-semibold text-p-lemon">{ref} · {version}</p>
+      <section className="overflow-hidden rounded-p-hero bg-p-soft-lemon p-5" data-word-verse-card>
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-card text-p-navy" aria-hidden="true"><Quote className="h-5 w-5" /></span>
+          <p className="text-p-label font-bold text-p-navy">Memory verse{verse.cadence === 'weekly' ? ' for this week' : ''}</p>
+        </div>
+        <p className="mt-4 text-p-title font-bold text-p-navy">{verse.text}</p>
+        <p className="mt-3 flex items-center gap-1.5 text-p-body font-semibold text-p-navy"><BookMarked className="h-4 w-4" aria-hidden="true" />{ref} · {version}</p>
       </section>
 
       {learning ? (
@@ -361,8 +403,9 @@ export function WordVerse() {
         </section>
       ) : (
         <div className="space-y-2">
-          {done && <p className="flex items-center justify-center gap-2 text-p-body font-semibold text-p-navy" data-word-verse-done><Check className="h-5 w-5" aria-hidden="true" />Done for today</p>}
-          <Button tone={done ? 'white' : 'lemon'} onClick={() => setLearning(true)} data-word-learn>Learn it</Button>
+          {done && <p className="flex items-center justify-center gap-2 rounded-p-card bg-p-soft-teal p-4 text-p-body font-semibold text-p-navy" data-word-verse-done><CheckCircle2 className="h-5 w-5" aria-hidden="true" />Done for today</p>}
+          <Button tone={done ? 'white' : 'lemon'} icon={GraduationCap} onClick={() => setLearning(true)} data-word-learn>Learn it</Button>
+          <Button tone="white" icon={Sparkles} disabled={known} onClick={() => update((m) => ({ ...m, myVerses: knowIt(m.myVerses, { ref: verse.ref, version, text: verse.text }, today) }))} data-word-know>{known ? 'In My verses' : 'I know it'}</Button>
           <Button tone="white" icon={ImageIcon} onClick={() => setSharing(true)} data-word-verse-share>Share</Button>
         </div>
       )}
@@ -371,7 +414,7 @@ export function WordVerse() {
       <BottomSheet open={sharing} title="Share this verse" onClose={() => setSharing(false)}>
         <div className="space-y-2" data-word-share-sizes>
           {(Object.keys(SHARE_SIZES) as ShareSize[]).map((s) => (
-            <Button key={s} tone="white" onClick={() => void makeImage(s)} data-share-size={s}>{SHARE_SIZES[s].label}</Button>
+            <Button key={s} tone="white" icon={s === 'link' ? Share2 : ImageIcon} onClick={() => void makeImage(s)} data-share-size={s}>{SHARE_SIZES[s].label}</Button>
           ))}
         </div>
       </BottomSheet>
