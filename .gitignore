@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# npm is the package manager (package-lock.json). A bun.lock makes Cloudflare install with Bun and fail.
+bun.lock
+bun.lockb
