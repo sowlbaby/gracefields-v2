@@ -5,11 +5,10 @@ import { HelloForm } from './HelloForm';
 import { t } from './i18n';
 import { DESK_PIN } from './sample';
 
+import { deskClock } from './desk';
+
+export { DESK_IDLE, DESK_THANKS } from './desk';
 export const DESK_KEY = 'gf_akwaaba_desk_v1';
-/** Seconds without a touch before the desk clears. */
-export const DESK_IDLE = 45;
-/** Seconds the thank you stays before the next person. */
-export const DESK_THANKS = 6;
 
 /**
  * AK9: a shared tablet at the welcome desk. The visitor's own form in a large layout. It starts again after
@@ -20,28 +19,20 @@ export function TabletDesk({ sessionId, onLeave }: { sessionId: string; onLeave:
   const [asking, setAsking] = useState(false);
   const [pin, setPin] = useState('');
   const [wrong, setWrong] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  const thanking = useRef(false);
-
-  const restart = () => setRound((r) => r + 1);
-  const arm = (seconds: number) => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(restart, seconds * 1000);
-  };
+  const clock = useRef<ReturnType<typeof deskClock> | null>(null);
 
   useEffect(() => {
-    thanking.current = false;
     window.scrollTo(0, 0);
-    arm(DESK_IDLE);
-    // While the thank you shows, a touch does not hold the screen: it clears on time.
-    const touch = () => !thanking.current && arm(DESK_IDLE);
+    const c = deskClock(() => setRound((r) => r + 1));
+    clock.current = c;
+    c.start();
     const events = ['pointerdown', 'keydown', 'input', 'scroll'] as const;
-    events.forEach((e) => window.addEventListener(e, touch, { passive: true, capture: true }));
+    events.forEach((e) => window.addEventListener(e, c.touch, { passive: true, capture: true }));
     return () => {
-      window.clearTimeout(timer.current);
-      events.forEach((e) => window.removeEventListener(e, touch, { capture: true }));
+      c.stop();
+      events.forEach((e) => window.removeEventListener(e, c.touch, { capture: true }));
     };
-  }, [round]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [round]);
 
   const leave = () => {
     // SERVER: the PIN is checked against the lead's own PIN; three wrong tries lock the desk for a minute.
@@ -63,7 +54,7 @@ export function TabletDesk({ sessionId, onLeave }: { sessionId: string; onLeave:
         </button>
       </header>
       {/* A new key throws the form away with everything typed in it. */}
-      <HelloForm key={round} sessionId={sessionId} via="desk" onSent={() => { thanking.current = true; arm(DESK_THANKS); }} />
+      <HelloForm key={round} sessionId={sessionId} via="desk" onSent={() => clock.current?.sent()} />
 
       <BottomSheet open={asking} title={t('desk.pinTitle')} onClose={() => setAsking(false)}>
         <div className="space-y-3 pb-2" data-ak-desk-pin>

@@ -9,7 +9,7 @@ import type { DemoUser } from '../../settings/types';
 import { emptyDraft } from '../core';
 import { HELLO_REPLY, emptyHello, helloErrors, looksHuman, qrSession, qrToken, qrWindow, toSubmission, underLimit } from '../hello';
 import { afterHandover, pastorAlert, prayerInput } from '../prayer';
-import { DESK_IDLE } from '../TabletDesk';
+import { DESK_IDLE, DESK_THANKS, deskClock } from '../desk';
 import { AK_SESSIONS } from '../sample';
 
 const store = sampleCare();
@@ -119,8 +119,31 @@ describe('Akwaaba visitor’s own form (check 8, AK8)', () => {
 });
 
 describe('Akwaaba tablet desk (check 12, AK9)', () => {
-  it('clears after 45 seconds without a touch', () => {
+  it('clears after 45 seconds without a touch, and a touch starts the 45 again', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let cleared = 0;
+    const c = deskClock(() => { cleared += 1; });
+    c.start();
+    t.mock.timers.tick(44_000);
+    assert.equal(cleared, 0);
+    c.touch();
+    t.mock.timers.tick(44_000);
+    assert.equal(cleared, 0, 'the touch held the screen');
+    t.mock.timers.tick(1_000);
+    assert.equal(cleared, 1);
     assert.equal(DESK_IDLE, 45);
+  });
+
+  it('clears after save, and a touch on the thank you does not hold it', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let cleared = 0;
+    const c = deskClock(() => { cleared += 1; });
+    c.start();
+    c.sent();
+    t.mock.timers.tick(5_000);
+    c.touch();
+    t.mock.timers.tick(DESK_THANKS * 1000 - 5_000);
+    assert.equal(cleared, 1);
   });
 
   it('keeps nothing typed: the desk form starts empty and never saves a draft', () => {
