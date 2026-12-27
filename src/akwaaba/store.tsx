@@ -5,7 +5,7 @@ import { useSettingValue } from '../settings/useProcessRules';
 import { currentConsent } from '../settings/system';
 import { makeInitials } from '../data/akwaabaData';
 import {
-  AkRecord, AkSession, Draft, Known, Outcome, chooseSession, formatPhone, localPhone, newKey, openSessions, pickOwner, sendOrder, smsFor,
+  AkRecord, AkSession, Draft, Known, Outcome, chooseSession, dedupeKnown, duplicates, formatPhone, localPhone, newKey, openSessions, pickOwner, recordable, returning, sendOrder, smsFor,
   storeSessionId, storedSessionId,
 } from './core';
 import { AK_BRANCH, KNOWN, OUTREACH, OUTREACH_LEAD, sampleRecords, sampleSessions } from './sample';
@@ -23,7 +23,11 @@ interface AkwaabaValue {
   /** People this number could belong to. */
   known: Known[];
   save: (d: Draft) => Outcome;
-  welcomeBack: (k: Known) => Outcome;
+  /** Record a visit for one or more people found by their number (AK4). */
+  welcomeBack: (ks: Known[], extra?: { area?: string; whatsapp?: string }) => Outcome;
+  /** A member found by number checks in; no visitor record is made. */
+  checkInMember: (k: Known) => Outcome;
+  checkedIn: string[];
 }
 
 const Ctx = createContext<AkwaabaValue | null>(null);
@@ -36,16 +40,22 @@ const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${Str
  * which is where an usher's access ends. SERVER: the server enforces the same cut off and the branch.
  * Records saved offline wait here, oldest first, and keep their registration time.
  */
-function loadDay(day: string): AkRecord[] {
+function loadDay(day: string): { records: AkRecord[]; checkedIn: string[] } {
   try {
     const raw = localStorage.getItem(DAY_KEY);
-    const v = raw ? (JSON.parse(raw) as { day: string; records: AkRecord[] }) : null;
-    if (v && v.day === day) return v.records;
+    const v = raw ? (JSON.parse(raw) as { day: string; records: AkRecord[]; checkedIn?: string[] }) : null;
+    if (v && v.day === day) return { records: v.records, checkedIn: v.checkedIn ?? [] };
   } catch {
     /* start the day fresh */
   }
-  return sampleRecords(day);
+  return { records: sampleRecords(day), checkedIn: [] };
 }
+
+/** "25 Oct 2026" style visit labels as yyyy-mm-dd. */
+const isoOf = (label: string) => {
+  const d = new Date(`${label} 12:00`);
+  return Number.isNaN(d.getTime()) ? '' : localDay(d);
+};
 
 function useOnline() {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
@@ -68,16 +78,18 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
   const quiet = { start: useSettingValue<string>('comm.quietStart') || '21:00', end: useSettingValue<string>('comm.quietEnd') || '07:00' };
   const online = useOnline();
   const day = localDay();
-  const [records, setRecords] = useState<AkRecord[]>(() => loadDay(day));
+  const [first] = useState(() => loadDay(day));
+  const [records, setRecords] = useState<AkRecord[]>(first.records);
+  const [checkedIn, setCheckedIn] = useState<string[]>(first.checkedIn);
   const [sessionId, setSessionId] = useState(() => storedSessionId());
 
   useEffect(() => {
     try {
-      localStorage.setItem(DAY_KEY, JSON.stringify({ day, records }));
+      localStorage.setItem(DAY_KEY, JSON.stringify({ day, records, checkedIn }));
     } catch {
       /* private window: today's list lives only in memory */
     }
-  }, [day, records]);
+  }, [day, records, checkedIn]);
 
   const sessions = sampleSessions();
   const open = openSessions(sessions, AK_BRANCH);
@@ -102,8 +114,10 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
       const input: VisitorRegistrationInput = {
         firstName: r.first,
         lastName: r.last,
-        // A family member is linked to the family, not matched by the shared number. SERVER: linked by parentKey.
-        phone: r.parentKey || r.noPhone ? '' : r.phone,
+        // A family member is linked to the family, not matched by the shared number, and a young person is
+        // reached through the guardian. SERVER: linked by parentKey and familyOf; never merged.
+        phone: r.parentKey || r.noPhone || r.familyOf?.length || r.ageGroup !== 'adult' ? (r.contact === 'kept' ? r.phone : '') : r.phone,
+        guardian: r.guardianPhone ? { name: r.guardianName || 'Parent or guardian', phone: r.guardianPhone } : undefined,
         whatsappSameAsPhone: !r.whatsapp,
         whatsapp: r.whatsapp || undefined,
         locality: r.area || 'Not given',
@@ -137,16 +151,27 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
   }, [online, records, send]);
 
   const known = useMemo<Known[]>(() => {
-    const today = records.filter((r) => !r.noPhone).map((r) => ({ id: r.key, first: r.first, name: `${r.first} ${r.last}`.trim(), phone: r.phone, kind: r.member ? 'member' : 'visitor', visits: r.visit, hereToday: true }) as Known);
-    const onFile = tasks
-      .filter((t) => !today.some((x) => localPhone(x.phone) === localPhone(t.phone) && x.name === t.name))
-      .map((t) => ({ id: t.id, first: t.name.split(' ')[0], name: t.name, phone: t.phone, kind: 'visitor', visits: metaByTaskId[t.id]?.visitCount ?? 1, hereToday: false }) as Known);
-    return [...today, ...KNOWN, ...onFile];
-  }, [records, tasks, metaByTaskId]);
+    const today = records.map((r): Known => ({
+      id: r.key, first: r.first, name: `${r.first} ${r.last}`.trim(), phone: r.phone, kind: r.member ? 'member' : 'visitor', visits: r.visit, hereToday: true,
+      area: r.area, whatsapp: r.whatsapp || r.phone, addedBy: r.addedBy, addedAt: r.at, branch: r.homeBranch,
+    }));
+    const onFile = tasks.map((t): Known => {
+      const m = metaByTaskId[t.id];
+      return {
+        id: t.id, first: t.name.split(' ')[0], name: t.name, phone: t.phone, kind: 'visitor', visits: m?.visitCount ?? 1, hereToday: false,
+        visitDays: (m?.visitDates ?? []).map((v) => isoOf(v.date)).filter((d) => d && d < day), area: t.locality, branch: t.branch === AK_BRANCH ? undefined : t.branch,
+      };
+    });
+    // Members are known by number, so a member is offered check in and never becomes a visitor.
+    const members = KNOWN.filter((k) => k.kind === 'member' && checkedIn.includes(k.id)).map((k) => ({ ...k, hereToday: true }));
+    return dedupeKnown([...today, ...members, ...KNOWN, ...onFile]);
+  }, [records, tasks, metaByTaskId, checkedIn, day]);
 
   const save = (d: Draft): Outcome => {
     const at = new Date();
-    const sms = smsFor({ contact: d.contact === 'yes' ? 'yes' : 'no', channels: d.channels, ageGroup: d.ageGroup, noPhone: d.noPhone }, hhmm(at), quiet);
+    const youth = d.ageGroup === 'youth' && !d.parentKey;
+    const sms = smsFor({ contact: d.contact === 'yes' ? 'yes' : 'no', channels: d.channels, ageGroup: d.ageGroup, noPhone: d.noPhone && !youth }, hhmm(at), quiet);
+    const dup = d.parentKey ? { family: [], review: [] } : duplicates(d, known);
     const record: AkRecord = {
       key: newKey(at),
       at: at.toISOString(),
@@ -171,29 +196,48 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
       status: online ? 'sent' : 'waiting',
       sms,
       parentKey: d.parentKey || undefined,
+      addedBy: user.name,
+      guardianName: youth ? d.guardianName.trim() || undefined : undefined,
+      guardianPhone: youth ? formatPhone(d.guardianPhone) : undefined,
+      familyOf: dup.family.length ? dup.family.map((k) => k.id) : undefined,
+      review: dup.review[0]?.name,
     };
     if (online) record.owner = send(record);
     setRecords((rows) => [...rows, record]);
     return { record, mode: 'new' };
   };
 
-  const welcomeBack = (k: Known): Outcome => {
-    const mine = records.find((r) => r.key === k.id);
-    if (k.hereToday && mine) return { record: mine, mode: 'already' };
+  const welcomeBack = (ks: Known[], extra: { area?: string; whatsapp?: string } = {}): Outcome => {
     const at = new Date();
-    const [first, ...rest] = k.name.split(' ');
-    const task = tasks.find((t) => t.id === k.id);
-    const record: AkRecord = {
-      key: newKey(at), at: at.toISOString(), sessionId: session?.id ?? '', first, last: rest.join(' '), phone: formatPhone(k.phone), noPhone: false, whatsapp: '',
-      area: task?.locality ?? '', ageGroup: 'adult', source: '', invitedBy: '', contact: 'kept', channels: [], introduce: false, prayer: false,
-      owner: task?.assignedTo && task.assignedTo !== 'Unassigned' ? task.assignedTo : '', visit: k.visits + 1, status: online ? 'sent' : 'waiting', sms: 'none',
-    };
-    if (online) record.owner = send(record);
-    setRecords((rows) => [...rows, record]);
-    return { record, mode: 'returning', regular: record.visit >= 3 };
+    const made = recordable(ks).map((k, i): AkRecord & { regular: boolean } => {
+      const [first, ...rest] = k.name.split(' ');
+      const task = tasks.find((t) => t.id === k.id);
+      const r = returning(k, day);
+      return {
+        key: newKey(new Date(at.getTime() + i)), at: at.toISOString(), sessionId: session?.id ?? '', first, last: rest.join(' '), phone: formatPhone(k.phone), noPhone: !k.phone,
+        whatsapp: k.whatsapp ? formatPhone(k.whatsapp) : extra.whatsapp && ks.length === 1 ? formatPhone(extra.whatsapp) : '',
+        area: k.area || (ks.length === 1 ? extra.area ?? '' : ''), ageGroup: 'adult', source: '', invitedBy: '', contact: 'kept', channels: [], introduce: false, prayer: false,
+        owner: task?.assignedTo && task.assignedTo !== 'Unassigned' ? task.assignedTo : '', visit: r.visit, status: online ? 'sent' : 'waiting', sms: 'none',
+        addedBy: user.name, homeBranch: k.branch, regular: r.regular,
+      };
+    });
+    const recs = made.map(({ regular: _r, ...rec }) => (online ? { ...rec, owner: send(rec) } : rec));
+    setRecords((rows) => [...rows, ...recs]);
+    return { record: recs[0], others: recs.slice(1), mode: 'returning', regular: made[0]?.regular };
   };
 
-  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack }}>{children}</Ctx.Provider>;
+  const checkInMember = (k: Known): Outcome => {
+    // SERVER: an attendance record for the member in this session; no visitor record.
+    setCheckedIn((ids) => (ids.includes(k.id) ? ids : [...ids, k.id]));
+    const [first, ...rest] = k.name.split(' ');
+    const record: AkRecord = {
+      key: k.id, at: new Date().toISOString(), sessionId: session?.id ?? '', first, last: rest.join(' '), phone: k.phone, noPhone: false, whatsapp: '', area: '', ageGroup: 'adult',
+      source: '', invitedBy: '', contact: 'kept', channels: [], introduce: false, prayer: false, owner: '', visit: 0, status: 'sent', sms: 'none', member: true, addedBy: user.name,
+    };
+    return { record, mode: 'member' };
+  };
+
+  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn }}>{children}</Ctx.Provider>;
 }
 
 export function useAkwaaba(): AkwaabaValue {

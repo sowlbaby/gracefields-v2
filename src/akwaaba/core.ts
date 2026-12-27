@@ -65,6 +65,9 @@ export interface Draft {
   prayer: boolean;
   /** Set by "Add family member": the record this person is linked to. */
   parentKey: string;
+  /** 13 to 17: the parent or guardian we contact instead (F7). */
+  guardianName: string;
+  guardianPhone: string;
 }
 
 export const emptyDraft = (): Draft => ({
@@ -86,6 +89,8 @@ export const emptyDraft = (): Draft => ({
   introduce: false,
   prayer: false,
   parentKey: '',
+  guardianName: '',
+  guardianPhone: '',
 });
 
 /** "Add family member" keeps phone, area and how they heard, links to the person just saved, and skips the number page. */
@@ -93,7 +98,7 @@ export function familyDraft(from: Pick<Draft, 'phone' | 'noPhone' | 'area' | 'so
   return { ...emptyDraft(), page: 2, phone: from.phone, noPhone: from.noPhone, area: from.area, source: from.source, invitedBy: from.invitedBy, parentKey };
 }
 
-export type DraftField = 'phone' | 'first' | 'whatsapp' | 'age' | 'contact';
+export type DraftField = 'phone' | 'first' | 'whatsapp' | 'age' | 'guardian' | 'contact';
 
 /**
  * Plain word errors for one page (as wording keys), shown beside the field. Required: name, the contact
@@ -106,7 +111,7 @@ export function pageErrors(d: Draft, page: Page): Partial<Record<DraftField, AkK
     if (!d.first.trim()) e.first = 'err.first';
     if (!d.noPhone && !d.whatsappSame && d.whatsapp.trim() && !phoneComplete(d.whatsapp)) e.whatsapp = 'err.whatsapp';
     if (d.ageGroup === 'child' && !d.parentKey) e.age = 'err.child';
-    else if (d.ageGroup === 'youth' && d.noPhone) e.age = 'err.youthPhone';
+    else if (d.ageGroup === 'youth' && !d.parentKey && !phoneComplete(d.guardianPhone)) e.guardian = 'err.youthPhone';
   }
   // A child is recorded through the parent and never contacted, so there is nothing to ask.
   if (page === 3 && d.ageGroup !== 'child') {
@@ -251,6 +256,17 @@ export interface AkRecord {
   /** The number belongs to a member: To check, never merged. */
   member?: boolean;
   sample?: boolean;
+  /** Who registered them, for "Already recorded by …". */
+  addedBy?: string;
+  /** A visitor from another branch: the visit is recorded here, the home branch stays. */
+  homeBranch?: string;
+  /** 13 to 17: messages and follow up go to this parent or guardian, never to the young person. */
+  guardianName?: string;
+  guardianPhone?: string;
+  /** Shares a number with these people, so they are linked as one family (F8). */
+  familyOf?: string[];
+  /** A similar name is already on file: the Church Secretary reviews it. Never merged here. */
+  review?: string;
 }
 
 export const newKey = (now = new Date()) => `ak-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -322,6 +338,25 @@ export interface Known {
   kind: 'visitor' | 'member';
   visits: number;
   hereToday: boolean;
+  /** Days of earlier visits, yyyy-mm-dd. */
+  visitDays?: string[];
+  branch?: string;
+  area?: string;
+  whatsapp?: string;
+  /** For someone already recorded today: who did it, and when. */
+  addedBy?: string;
+  addedAt?: string;
+}
+
+/** One row per person: the same person can be on today's list and on file. */
+export function dedupeKnown(list: Known[]): Known[] {
+  const seen = new Set<string>();
+  return list.filter((k) => {
+    const id = `${normName(k.name)}|${localPhone(k.phone)}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 /** Everyone who shares this number. Several people can: each is shown by first name. Never merged automatically (F8). */
@@ -339,22 +374,105 @@ export const sendOrder = (rows: AkRecord[]) => rows.filter((r) => r.status === '
 /** What the result screen shows. */
 export interface Outcome {
   record: AkRecord;
-  mode: 'new' | 'returning' | 'already';
+  /** More people recorded in the same tap, e.g. a family on one phone. */
+  others?: AkRecord[];
+  mode: 'new' | 'returning' | 'already' | 'member';
   regular?: boolean;
 }
 
 /** Says only what is true: offline means saved on this phone, never "sent". */
 export function resultLines(o: Outcome, parentName?: string): string[] {
   const r = o.record;
+  if (o.mode === 'member') return [t('done.member')];
   if (o.mode === 'already') return [t('done.already', { name: r.first })];
   const lines: string[] = [];
-  if (o.mode === 'returning') lines.push(o.regular ? t('done.regular', { n: r.visit }) : t('done.visit', { n: r.visit }));
+  if (o.mode === 'returning' && !o.others?.length) lines.push(o.regular ? t('done.regular', { n: r.visit }) : t('done.visit', { n: r.visit }));
+  if (o.mode === 'returning' && o.others?.length) lines.push(t('done.visits', { n: o.others.length + 1 }));
   if (r.status === 'waiting') return [...lines, t('done.offline')];
   if (r.ageGroup === 'child') return [...lines, parentName ? t('done.child', { parent: parentName }) : t('done.noContact')];
   if (r.contact === 'no') return [...lines, t('done.noContact')];
-  if (r.owner) lines.push(t('done.owner', { owner: r.owner.split(' ')[0] }));
+  if (r.owner) lines.push(t(contactTarget(r) === 'parent' ? 'done.ownerParent' : 'done.owner', { owner: r.owner.split(' ')[0] }));
   if (r.sms === 'queued') lines.push(t('done.message'));
   if (r.sms === 'held') lines.push(t('done.quiet'));
+  if (r.review) lines.push(t('done.review'));
   return lines;
 }
 
+
+/* ---------------- Returning visitor (AK4) ---------------- */
+
+/** "8 December" from "2026-12-08". */
+export function dayLabel(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+}
+
+/** What this visit will be: the number, when they last came, and whether it makes them a regular visitor. */
+export function returning(k: Known, today: string, needed = 3) {
+  const days = countVisit(k.visitDays ?? [], today);
+  const before = (k.visitDays ?? []).filter((d) => d < today).sort();
+  const visit = k.hereToday ? k.visits : Math.max(k.visits + 1, days.length);
+  return { visit, last: before.length ? before[before.length - 1] : undefined, regular: !k.hereToday && (isRegular(days, today, needed) || (!k.visitDays && visit === needed)) };
+}
+
+/** Only visitors not yet recorded today get a visit. A member checks in instead and never becomes a visitor (check 10). */
+export const recordable = (ks: Known[]) => ks.filter((k) => k.kind === 'visitor' && !k.hereToday);
+
+/** Ask once, only for what is missing: area, and WhatsApp when they have a phone. */
+export const missingOf = (k: Known) => ({ area: !k.area, whatsapp: !!k.phone && !k.whatsapp });
+
+/* ---------------- Duplicates (F8) ---------------- */
+
+const TITLES = /^(mr|mrs|ms|miss|dr|rev|nana|sis|bro|deacon|elder|pastor)\.?\s+/;
+export const normName = (n: string) => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(TITLES, '').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+
+function distance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return row[b.length];
+}
+
+/** Same person, typed a little differently: "Ama Serwaa" and "Ama Serwah", or the names swapped. */
+export function similarName(a: string, b: string): boolean {
+  const x = normName(a);
+  const y = normName(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const xs = x.split(' ');
+  const ys = y.split(' ');
+  if (xs.length > 1 && [...xs].sort().join(' ') === [...ys].sort().join(' ')) return true;
+  // Both names are needed: a shared first name alone is not a match.
+  if (xs.length < 2 || ys.length < 2) return false;
+  return distance(x, y) <= Math.max(1, Math.floor(Math.min(x.length, y.length) / 8));
+}
+
+/**
+ * F8. Same phone and a similar name: ask the usher. Same phone and a different name: family.
+ * A similar name only: save, and the Church Secretary reviews it. Nothing is ever merged here.
+ */
+export function duplicates(d: Pick<Draft, 'first' | 'last' | 'phone' | 'noPhone'>, known: Known[]) {
+  const name = `${d.first} ${d.last}`.trim();
+  const samePhone = d.noPhone ? [] : matchPhone(d.phone, known);
+  const ask = samePhone.filter((k) => similarName(k.name, name));
+  const family = samePhone.filter((k) => !ask.includes(k));
+  const review = known.filter((k) => !samePhone.includes(k) && k.kind === 'visitor' && similarName(k.name, name));
+  return { ask, family, review };
+}
+
+/* ---------------- Who we contact (F5, F7) ---------------- */
+
+/** The visitor, their parent or guardian (under 18), or nobody. An adult is never given a direct task for a young person. */
+export function contactTarget(r: Pick<AkRecord, 'contact' | 'ageGroup' | 'guardianPhone' | 'parentKey'>): 'visitor' | 'parent' | 'none' {
+  if (r.contact === 'no') return 'none';
+  if (r.ageGroup === 'child') return r.parentKey ? 'parent' : 'none';
+  if (r.ageGroup === 'youth') return r.guardianPhone || r.parentKey ? 'parent' : 'none';
+  return 'visitor';
+}

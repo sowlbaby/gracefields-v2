@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
-  AkRecord, attention, chooseSession, countVisit, emptyDraft, familyDraft, firstInvalidPage, formatPhone, isRegular, loadDraft, localPhone, matchPhone,
+  AkRecord, Known, attention, chooseSession, contactTarget, countVisit, dedupeKnown, duplicates, missingOf, recordable, returning, similarName, emptyDraft, familyDraft, firstInvalidPage, formatPhone, isRegular, loadDraft, localPhone, matchPhone,
   openSessions, pageErrors, phoneComplete, pickOwner, resultLines, saveDraft, sendOrder, smsFor, todayLine, welcomeSms,
 } from '../core';
 import { AK_BRANCH, AK_SESSIONS, KNOWN, OUTREACH, OUTREACH_LEAD, sampleRecords } from '../sample';
@@ -66,7 +66,8 @@ describe('Akwaaba register', () => {
     assert.equal(pageErrors({ ...d, ageGroup: 'child' }, 2).age, 'err.child');
     assert.equal(pageErrors({ ...d, ageGroup: 'child', parentKey: 'p1' }, 2).age, undefined);
     assert.equal(pageErrors({ ...d, ageGroup: 'child', parentKey: 'p1' }, 3).contact, undefined, 'a child is never asked about contact');
-    assert.equal(pageErrors({ ...d, ageGroup: 'youth', noPhone: true }, 2).age, 'err.youthPhone');
+    assert.equal(pageErrors({ ...d, ageGroup: 'youth' }, 2).guardian, 'err.youthPhone');
+    assert.equal(pageErrors({ ...d, ageGroup: 'youth', guardianPhone: '050 118 2290' }, 2).guardian, undefined);
   });
 
   it('Add family member keeps phone, area and how they heard, and links to the first person', () => {
@@ -158,5 +159,79 @@ describe('Akwaaba offline and result', () => {
     assert.equal(rows.filter((r) => r.parentKey === 's-asare-kwame').length, 3, 'a family of 4');
     assert.ok(rows.some((r) => r.noPhone) && rows.some((r) => r.ageGroup === 'youth') && rows.some((r) => r.member));
     assert.ok(rows.filter((r) => r.ageGroup === 'child').every((r) => r.sms === 'none' && r.contact === 'no'));
+  });
+});
+
+const known = (id: string) => KNOWN.find((k) => k.id === id)!;
+
+describe('Akwaaba returning visitor (AK4)', () => {
+  it('shows the visit number and when they last came; 3 visits in 8 weeks makes a regular visitor', () => {
+    const kojo = returning(known('k-frimpong-kojo'), DAY);
+    assert.deepEqual(kojo, { visit: 3, last: '2026-12-13', regular: true });
+    const yaa = returning(known('k-yeboah'), DAY);
+    assert.equal(yaa.visit, 2);
+    assert.equal(yaa.regular, false);
+  });
+
+  it('asks once, only for what is missing', () => {
+    assert.deepEqual(missingOf(known('k-frimpong-kojo')), { area: true, whatsapp: true });
+    assert.deepEqual(missingOf(known('k-frimpong-abena')), { area: false, whatsapp: false });
+  });
+
+  it('a member is offered check in and never gets a visitor record (check 10)', () => {
+    const m = matchPhone('024 330 7712', KNOWN);
+    assert.equal(m[0].kind, 'member');
+    assert.equal(recordable(m).length, 0);
+  });
+
+  it('someone already recorded today is not counted again, even at a second session (check 3)', () => {
+    const today: Known = { ...known('k-frimpong-abena'), hereToday: true, visits: 2 };
+    assert.equal(recordable([today]).length, 0);
+    assert.equal(returning(today, DAY).visit, 2);
+  });
+
+  it('a visitor from another branch keeps the home branch', () => {
+    assert.equal(known('k-yeboah').branch, 'Branch 3');
+    assert.equal(recordable([known('k-yeboah')]).length, 1);
+  });
+
+  it('one row per person when the same person is on today’s list and on file', () => {
+    const a = known('k-frimpong-abena');
+    assert.equal(dedupeKnown([{ ...a, id: 'today', hereToday: true }, a]).length, 1);
+  });
+});
+
+describe('Akwaaba duplicates (F8)', () => {
+  it('recognises the same name typed differently, but not a shared first name alone', () => {
+    assert.ok(similarName('Ama Serwaa', 'Ama Serwah'));
+    assert.ok(similarName('Serwaa Ama', 'Ama Serwaa'));
+    assert.ok(similarName('Mrs. Abena Frimpong', 'abena frimpong'));
+    assert.ok(!similarName('Ama Serwaa', 'Ama Owusu'));
+    assert.ok(!similarName('Ama', 'Ama Serwaa'));
+  });
+
+  it('same phone and similar name: ask; same phone, different name: family; similar name only: review', () => {
+    const base = { phone: '020 555 0101', noPhone: false };
+    assert.deepEqual(duplicates({ ...base, first: 'Abena', last: 'Frimpon' }, KNOWN).ask.map((k) => k.first), ['Abena']);
+    const fam = duplicates({ ...base, first: 'Esi', last: 'Frimpong' }, KNOWN);
+    assert.equal(fam.ask.length, 0);
+    assert.deepEqual(fam.family.map((k) => k.first), ['Abena', 'Kojo']);
+    const rev = duplicates({ phone: '', noPhone: true, first: 'Yaa', last: 'Yeboa' }, KNOWN);
+    assert.deepEqual(rev.review.map((k) => k.name), ['Yaa Yeboah']);
+  });
+});
+
+describe('Akwaaba young people (F7)', () => {
+  it('nobody under 18 is given a direct contact task (check 11)', () => {
+    for (const r of sampleRecords(DAY).filter((x) => x.ageGroup !== 'adult')) assert.notEqual(contactTarget(r), 'visitor', r.first);
+    assert.equal(contactTarget({ contact: 'yes', ageGroup: 'youth', guardianPhone: '050 118 2290' }), 'parent');
+    assert.equal(contactTarget({ contact: 'yes', ageGroup: 'youth' }), 'none');
+    assert.equal(contactTarget({ contact: 'no', ageGroup: 'adult' }), 'none');
+    assert.equal(contactTarget({ contact: 'yes', ageGroup: 'adult' }), 'visitor');
+  });
+
+  it('the result tells a young person that we contact their parent or guardian', () => {
+    const r = rec({ ageGroup: 'youth', guardianPhone: '050 118 2290', owner: 'Kofi Boateng', status: 'sent', sms: 'none', contact: 'yes' });
+    assert.deepEqual(resultLines({ record: r, mode: 'new' }), ['Kofi from Outreach will contact your parent or guardian.']);
   });
 });

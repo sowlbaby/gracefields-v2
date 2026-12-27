@@ -45,10 +45,13 @@ export const OUTREACH: OutreachPerson[] = [
 
 /** People this phone can recognise by number besides today's list. Names only, never their records. */
 export const KNOWN: Known[] = [
-  // One shared phone: a brother and sister who both came before.
-  { id: 'k-frimpong-abena', first: 'Abena', name: 'Abena Frimpong', phone: '020 555 0101', kind: 'visitor', visits: 1, hereToday: false },
-  { id: 'k-frimpong-kojo', first: 'Kojo', name: 'Kojo Frimpong', phone: '020 555 0101', kind: 'visitor', visits: 2, hereToday: false },
+  // One shared phone: a brother and sister who both came before. Kojo has no area yet, so it is asked once.
+  { id: 'k-frimpong-abena', first: 'Abena', name: 'Abena Frimpong', phone: '020 555 0101', kind: 'visitor', visits: 1, hereToday: false, visitDays: ['2026-11-29'], area: 'Tafo', whatsapp: '020 555 0101' },
+  { id: 'k-frimpong-kojo', first: 'Kojo', name: 'Kojo Frimpong', phone: '020 555 0101', kind: 'visitor', visits: 2, hereToday: false, visitDays: ['2026-11-15', '2026-12-13'] },
+  // From another branch: the visit is recorded here and she stays a Branch 3 visitor.
+  { id: 'k-yeboah', first: 'Yaa', name: 'Yaa Yeboah', phone: '026 410 5566', kind: 'visitor', visits: 1, hereToday: false, visitDays: ['2026-12-08'], area: 'Suame', whatsapp: '026 410 5566', branch: 'Branch 3' },
   { id: 'k-darko', first: 'Isaac', name: 'Isaac Darko', phone: '024 330 7712', kind: 'member', visits: 0, hereToday: false },
+  { id: 'k-appiah', first: 'Comfort', name: 'Comfort Appiah', phone: '024 881 4420', kind: 'member', visits: 0, hereToday: false },
 ];
 
 /** Members an usher can pick for "Who invited you?": name only. */
@@ -57,7 +60,7 @@ export const INVITERS = ['Deacon Kwame Osei', 'Sis. Akua Danso', 'Bro. Yaw Adjei
 /** Today's 12 visitors: 9 first time, 3 returning. */
 export function sampleRecords(day: string): AkRecord[] {
   const at = (hhmm: string) => `${day}T${hhmm}:00`;
-  const base = { sessionId: 'ak-sun-main', title: '', whatsapp: '', invitedBy: '', introduce: false, prayer: false, sample: true, visit: 1, noPhone: false } as const;
+  const base = { sessionId: 'ak-sun-main', title: '', whatsapp: '', invitedBy: '', introduce: false, prayer: false, sample: true, visit: 1, noPhone: false, addedBy: 'Akua Danso' } as const;
   return [
     // A family of 4 sharing one phone; the children are linked to their father.
     { ...base, key: 's-asare-kwame', at: at('08:41'), first: 'Kwame', last: 'Asare', phone: '024 411 1222', area: 'Bantama', ageGroup: 'adult', source: 'Friend or family', invitedBy: 'Deacon Kwame Osei', contact: 'yes', channels: ['call', 'whatsapp'], owner: 'Grace Twum', status: 'sent', sms: 'sent' },
@@ -68,13 +71,13 @@ export function sampleRecords(day: string): AkRecord[] {
     { ...base, key: 's-boakye', at: at('08:50'), first: 'Nana Yaa', last: 'Boakye', phone: '', noPhone: true, area: 'Ahodwo', ageGroup: 'adult', source: 'Walked in', contact: 'no', channels: [], owner: '', status: 'waiting', sms: 'none' },
     // Said no to contact.
     { ...base, key: 's-agbeko', at: at('08:55'), first: 'Selorm', last: 'Agbeko', phone: '055 302 7781', area: 'Kaase', ageGroup: 'adult', source: 'Social media', contact: 'no', channels: [], owner: OUTREACH_LEAD, status: 'sent', sms: 'none' },
-    // 15 years old, with a parent's number. Her welcome message failed.
-    { ...base, key: 's-adomako', at: at('09:02'), first: 'Adjoa', last: 'Adomako', phone: '050 118 2290', area: 'Santasi', ageGroup: 'youth', source: 'Event', contact: 'yes', channels: ['sms'], owner: 'Kofi Boateng', status: 'sent', sms: 'failed' },
+    // 15 years old: we contact her mother, never her. The welcome message to her mother failed.
+    { ...base, key: 's-adomako', at: at('09:02'), first: 'Adjoa', last: 'Adomako', phone: '', noPhone: true, guardianName: 'Mrs. Comfort Adomako', guardianPhone: '050 118 2290', area: 'Santasi', ageGroup: 'youth', source: 'Event', contact: 'yes', channels: ['sms'], owner: 'Kofi Boateng', status: 'sent', sms: 'failed', addedBy: 'Efua Mensah' },
     { ...base, key: 's-sarpong', at: at('09:06'), first: 'Afia', last: 'Sarpong', phone: '027 640 1188', area: 'Nhyiaeso', ageGroup: 'adult', source: 'Radio', contact: 'yes', channels: ['sms', 'whatsapp'], owner: '', status: 'waiting', sms: 'queued' },
     // Reached the server, but nobody could be given the visitor yet.
     { ...base, key: 's-quansah', at: at('09:10'), first: 'Ebo', last: 'Quansah', phone: '024 902 3341', area: 'Kokoben', ageGroup: 'adult', source: 'Flyer', contact: 'yes', channels: ['call'], owner: '', status: 'sent', sms: 'none' },
     // Returning.
-    { ...base, key: 's-ofori', at: at('09:12'), first: 'Daniel', last: 'Ofori', phone: '024 412 1001', area: 'Nhyiaeso', ageGroup: 'adult', source: 'Walked in', contact: 'yes', channels: ['call', 'sms'], owner: 'Kofi Boateng', status: 'sent', sms: 'none', visit: 2 },
+    { ...base, key: 's-ofori', at: at('09:12'), first: 'Daniel', last: 'Ofori', phone: '024 412 1001', area: 'Nhyiaeso', ageGroup: 'adult', source: 'Walked in', contact: 'yes', channels: ['call', 'sms'], owner: 'Kofi Boateng', status: 'sent', sms: 'none', visit: 2, addedBy: 'Kojo Antwi' },
     { ...base, key: 's-serwaa', at: at('09:15'), first: 'Ama', last: 'Serwaa', phone: '054 218 4412', area: 'Santasi', ageGroup: 'adult', source: 'Friend or family', contact: 'yes', channels: ['whatsapp'], owner: 'Kofi Boateng', status: 'sent', sms: 'none', visit: 3, prayer: true },
     // A member registered as a visitor by mistake: To check, never merged.
     { ...base, key: 's-darko', at: at('09:18'), first: 'Isaac', last: 'Darko', phone: '024 330 7712', area: 'Ahodwo', ageGroup: 'adult', source: 'Walked in', contact: 'yes', channels: ['call'], owner: 'Abena Kyei', status: 'check', sms: 'none', visit: 2, member: true },

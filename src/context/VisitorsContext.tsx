@@ -62,6 +62,8 @@ export interface VisitorRegistrationInput {
   channels?: { sms: boolean; whatsapp: boolean; call: boolean };
   /** The Outreach owner already picked by the Akwaaba rule (F2). */
   owner?: { name: string; initials: string };
+  /** Under 18: the parent or guardian who is contacted instead (F7). */
+  guardian?: { name: string; phone: string };
 }
 
 export interface VisitorRegistrationResult {
@@ -505,9 +507,9 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
       houseNumber: '—',
       landmark: '—',
       emergencyContact: 'Pending',
-      emergencyName: 'Pending',
-      emergencyRelation: '—',
-      emergencyPhone: '—',
+      emergencyName: input.guardian?.name || 'Pending',
+      emergencyRelation: input.guardian ? 'Parent or guardian' : '—',
+      emergencyPhone: input.guardian?.phone || '—',
       consentSms: input.channels?.sms ?? input.consent,
       consentWhatsapp: input.channels?.whatsapp ?? input.consent,
       consentCall: input.channels?.call ?? input.consent,
