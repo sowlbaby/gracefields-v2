@@ -940,7 +940,28 @@ button:not(:disabled):active {
 /* Module illustration beside the title and buttons of every hero panel, from xl up. The tabs below keep the full width. */
 .gf-hero-art { display: none; }
 @media (min-width: 1280px) {
-  .gf-hero-has-art { position: relative; overflow: hidden; }
   .gf-hero-art-row { position: relative; padding-right: 236px; min-height: 116px; }
   .gf-hero-art { display: block; position: absolute; right: 0; top: -16px; width: 216px; height: calc(100% + 28px); object-fit: contain; object-position: right center; pointer-events: none; user-select: none; }
+}
+
+/* The member app's "fields of grace" bands (FieldPattern, header crop) in the corner of every module hero.
+   Painted as a background layer, so tooltips and menus in the hero are never clipped or stacked under it. */
+.gf-hero-gradient.gf-hero-has-art {
+  background:
+    radial-gradient(38% 70% at 85% 10%, rgba(166, 206, 57, 0.22), transparent 70%),
+    radial-gradient(32% 60% at 10% 100%, rgba(91, 132, 214, 0.28), transparent 70%),
+    radial-gradient(24% 50% at 55% 0%, rgba(240, 162, 59, 0.12), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'%3E%3Cg transform='rotate(-14 440 340)' fill='none'%3E%3Cellipse cx='440' cy='340' rx='145' ry='100' stroke='%232B4373' stroke-width='30'/%3E%3Cellipse cx='440' cy='340' rx='232' ry='160' stroke='%232B4373' stroke-width='30'/%3E%3Cellipse cx='440' cy='340' rx='319' ry='220' stroke='%232B4373' stroke-width='30'/%3E%3Cellipse cx='440' cy='340' rx='406' ry='280' stroke='%232B4373' stroke-width='30'/%3E%3Cellipse cx='440' cy='340' rx='284.2' ry='196' stroke='%23A6CE39' stroke-width='6'/%3E%3C/g%3E%3C/svg%3E") no-repeat,
+    linear-gradient(135deg, #1B2A4E 0%, #243866 100%);
+  background-size: 140% 140%, 140% 140%, 140% 140%, auto 100%, 100% 100%;
+  animation-name: gf-aurora-fields;
+}
+@keyframes gf-aurora-fields {
+  0% { background-position: 0% 0%, 0% 0%, 0% 0%, 100% 100%, 0 0; }
+  50% { background-position: 60% 40%, 40% 60%, 50% 30%, 100% 100%, 0 0; }
+  100% { background-position: 100% 100%, 100% 0%, 100% 60%, 100% 100%, 0 0; }
+}
+/* On phones the hero is mostly buttons and tabs; keep the bands small in the corner, clear of the labels. */
+@media (max-width: 1023px) {
+  .gf-hero-gradient.gf-hero-has-art { background-size: 140% 140%, 140% 140%, 140% 140%, auto 52%, 100% 100%; }
 }
