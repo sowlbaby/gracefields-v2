@@ -24,7 +24,7 @@ const days = (from: number, n: number) => Array.from({ length: n }, (_, i) => `2
 const on: ReminderPrefs = chooseReminder(REMINDERS_OFF, '05:30', 'push', '2027-01-01');
 
 describe('Daily Word Phase 5: reminders, journal, verse practice', () => {
-  it('reminders are off until chosen, never SMS, at most one a day and never after opening', () => {
+  it('Part 8 check 11: reminders are off until chosen, never SMS, at most one a day and never after opening', () => {
     assert.equal(shouldRemind(REMINDERS_OFF, '2027-01-02', '09:00'), false);
     assert.deepEqual([...REMINDER_CHANNELS], ['push', 'inapp']);
     assert.equal(shouldRemind(on, '2027-01-02', '05:00'), false);
@@ -76,7 +76,7 @@ describe('Daily Word Phase 5: reminders, journal, verse practice', () => {
     assert.match(journalText(e), /2027-01-02 · Peace in the storm\nThankful for rest/);
   });
 
-  it('rules 1 and 2: no staff, analytics, care or follow up code reads private reading data', () => {
+  it('Part 8 checks 5 and 6: no staff, analytics, care or follow up code reads private reading data', () => {
     const files: string[] = [];
     const walk = (d: string) => readdirSync(d).forEach((f) => { const p = join(d, f); if (statSync(p).isDirectory()) { if (f !== '__tests__') walk(p); } else if (/\.tsx?$/.test(f)) files.push(p); });
     walk('src');

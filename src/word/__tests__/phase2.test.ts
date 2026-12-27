@@ -34,7 +34,7 @@ describe('Daily Word Phase 2: Management calendar, writing, approvals, and reser
     assert.ok(readyAhead < 14, `Expected seed state to trigger < 14 day warning, got ${readyAhead}`);
   });
 
-  it('blocks self-approval and enforces return notes and external approval before publishing', () => {
+  it('Part 8 check 3: blocks self-approval and enforces return notes and external approval before publishing', () => {
     const state = getWordMgmtState();
     const draft = state.devotionals.find((d) => d.status === 'Draft')!;
     assert.equal(canPublishDevotional(draft), false);

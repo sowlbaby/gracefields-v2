@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Archive, BookMarked, CheckCircle2, CircleDashed, Clock, FilePen, Globe, LucideIcon, PenLine, RotateCcw, Send, ShieldCheck, Undo2, User } from 'lucide-react';
+import { Archive, Ban, BookMarked, CheckCircle2, CircleDashed, Clock, FilePen, Globe, LucideIcon, PenLine, RotateCcw, Send, ShieldCheck, Undo2, User } from 'lucide-react';
 import { TINT, WordHead } from '../../components/word/WordHeroCard';
 import { useSettings } from '../../context/SettingsContext';
 import { BRANCH_REGISTRY } from '../../settings/branches';
@@ -11,6 +11,7 @@ import {
   DevotionalStatus,
   countWords,
   decideDevotional,
+  withdrawDevotional,
   isMessageLengthInRange,
   lookupScriptureText,
   submitDevotionalForApproval,
@@ -59,6 +60,7 @@ const STATUS_LOOK: Record<DevotionalStatus, { cls: string; icon: LucideIcon }> =
   Published: { cls: 'bg-[#3BA776]/[0.12] text-[#246E4C]', icon: Globe },
   Returned: { cls: 'bg-[#E5534B]/[0.12] text-[#A42E27]', icon: Undo2 },
   Reserve: { cls: 'bg-[#EFEAFB] text-[#5B3FA8]', icon: Archive },
+  Withdrawn: { cls: 'bg-[#E5534B]/[0.12] text-[#A42E27]', icon: Ban },
 };
 
 function StatusChip({ status }: { status: DevotionalStatus }) {
@@ -77,6 +79,7 @@ export function DevotionalsTab() {
   const [filter, setFilter] = useState<FilterKind>('All');
   const [editing, setEditing] = useState<DevotionalItem | null>(null);
   const [returnNote, setReturnNote] = useState('');
+  const [withdrawReason, setWithdrawReason] = useState('');
   const [audioSource, setAudioSource] = useState('');
   const [audioPermission, setAudioPermission] = useState('');
   const [imageSource, setImageSource] = useState('');
@@ -169,6 +172,14 @@ export function DevotionalsTab() {
     setReturnNote('');
   };
 
+  const handleWithdraw = () => {
+    if (!editing) return;
+    const res = withdrawDevotional(editing, user.name, withdrawReason);
+    if (!res.ok) return setNotice(res.error);
+    persist(res.item, 'Withdrawn. Members no longer see it; open phones drop it within a minute, and the reserve fills the day.');
+    setWithdrawReason('');
+  };
+
   const wordCount = editing ? countWords(editing.message) : 0;
   const lengthOk = editing ? isMessageLengthInRange(editing.message) : false;
 
@@ -210,6 +221,7 @@ export function DevotionalsTab() {
                 key={d.id}
                 type="button"
                 onClick={() => openItem(d)}
+                data-dev-row={d.id}
                 className={`block w-full p-4 text-left hover:bg-[#F8F9FB] ${
                   editing?.id === d.id ? 'bg-[#F3F6FB]' : ''
                 }`}
@@ -492,6 +504,20 @@ export function DevotionalsTab() {
                   Send for approval
                 </button>
               </div>
+
+              {(editing.status === 'Published' || editing.status === 'Scheduled') && (
+                <div className="space-y-2 rounded-xl border border-[#E5534B]/30 bg-[#FCE9E8]/40 p-4" data-dev-withdraw>
+                  <p className="flex items-center gap-2 text-[13px] font-bold text-[#A42E27]"><Ban className="h-4 w-4" aria-hidden="true" />Withdraw this devotional</p>
+                  <p className="text-[12px] text-[#5C636B]">Use this for a mistake found after approval. It is kept in the record and the reserve fills the day.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <input value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)} placeholder="Reason (required)" className="h-9 min-w-[240px] flex-1 rounded-lg border border-[#DDE0E6] bg-white px-3 text-[12px]" data-dev-withdraw-reason />
+                    <button type="button" onClick={handleWithdraw} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#A42E27] px-3 text-[12px] font-semibold text-white" data-dev-withdraw-go><Ban className="h-4 w-4" aria-hidden="true" />Withdraw</button>
+                  </div>
+                </div>
+              )}
+              {editing.withdrawn && (
+                <p className="rounded-xl bg-[#FCE9E8] px-4 py-3 text-[13px] text-[#A42E27]" data-dev-withdrawn>Withdrawn by {editing.withdrawn.by} on {editing.withdrawn.at.slice(0, 10)}: {editing.withdrawn.reason}</p>
+              )}
 
               {/* Approval decision box */}
               <div className="space-y-3 rounded-xl border border-[#DDE0E6] bg-[#F8F9FB] p-4">

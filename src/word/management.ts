@@ -18,7 +18,8 @@ export type DevotionalStatus =
   | 'Scheduled'
   | 'Published'
   | 'Returned'
-  | 'Reserve';
+  | 'Reserve'
+  | 'Withdrawn';
 
 export type WordLanguage = 'en' | 'tw';
 
@@ -63,6 +64,8 @@ export interface DevotionalItem {
   sample?: boolean;
   status: DevotionalStatus;
   approvals: ApprovalDecisionRecord[];
+  /** Taken down after publishing: who, when and why. It stays in the record but is never shown to members. */
+  withdrawn?: { by: string; at: string; reason: string };
   createdAt: string;
   updatedAt: string;
 }
@@ -218,6 +221,13 @@ export function decideMemoryVerse(
       approvals: [...v.approvals, { byId: reviewerId, byName: reviewerName, at: now, decision, note: note?.trim() || undefined }],
     },
   };
+}
+
+/** Part 8 check 9: take a devotional down. Members stop seeing it at once on this device and within a minute elsewhere. */
+export function withdrawDevotional(d: DevotionalItem, by: string, reason: string, now = new Date().toISOString()): { ok: true; item: DevotionalItem } | { ok: false; error: string } {
+  if (!reason.trim()) return { ok: false, error: 'Say why it is being withdrawn.' };
+  if (d.status === 'Withdrawn') return { ok: false, error: 'It is already withdrawn.' };
+  return { ok: true, item: { ...d, status: 'Withdrawn', withdrawn: { by, at: now, reason: reason.trim() }, updatedAt: now } };
 }
 
 export function moveDevotionalDate(d: DevotionalItem, newDate: string, now = new Date().toISOString()): DevotionalItem {
@@ -458,14 +468,24 @@ export function saveWordMgmtState(next: WordMgmtState): WordMgmtState {
   return next;
 }
 
+/** Open pages check for changes at least this often, so a withdrawn devotional disappears within a minute. */
+export const REFRESH_MS = 60_000;
+
 export function useWordMgmt() {
   const [state, setState] = useState<WordMgmtState>(() => getWordMgmtState());
 
   useEffect(() => {
     const sync = () => setState(getWordMgmtState());
     listeners.add(sync);
+    // Other tabs on this device at once; everywhere else on the next check. SERVER: fetch the published days here.
+    window.addEventListener('storage', sync);
+    const timer = window.setInterval(() => {
+      if (navigator.onLine && document.visibilityState === 'visible') sync();
+    }, REFRESH_MS);
     return () => {
       listeners.delete(sync);
+      window.removeEventListener('storage', sync);
+      window.clearInterval(timer);
     };
   }, []);
 

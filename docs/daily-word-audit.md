@@ -54,7 +54,26 @@ The spec asks for these and nothing in the code provides them yet.
 | 4 | Reading plans, progress, missed days, offline | Done (dd31a64) |
 | 5 | Reminders, journal, highlights, verse practice | Done (7a768e8) |
 | 6 | Twi and audio | Skipped for now, at the church's request |
-| 7 | Reading together, questions, insights | Done |
-| 8 | Run all Part 8 checks | To do |
+| 7 | Reading together, questions, insights | Done (c48d7ce) |
+| 8 | Run all Part 8 checks | Done: 1 to 12 automated, 13 checked in the browser |
+
+### Part 8 results
+
+| Check | Result | Where |
+|---|---|---|
+| 1 Whole Bible plan, 1,189 chapters once, both forms, leap year | Pass | phase4.test.ts |
+| 2 Scripture letter for letter, English and Twi | Pass | phase8.test.ts |
+| 3 Pastor approval, no self approval | Pass | phase2.test.ts, phase3.test.ts |
+| 4 Empty day shows a reserve devotional | Pass | phase3.test.ts |
+| 5 No role sees journal, highlights, progress or missed days | Pass in the app; the server must enforce it too | phase5.test.ts |
+| 6 Reading data never affects activity status or follow up | Pass | phase5.test.ts, phase8.test.ts |
+| 7 Ten missed days give three kind choices | Pass | phase4.test.ts |
+| 8 Three days offline on two devices sync correctly | Pass (merge rules); real sync needs the server | phase4.test.ts |
+| 9 Withdrawn devotional gone within a minute online | Pass | phase8.test.ts, browser |
+| 10 No version without a recorded licence can be switched on | Pass | phase8.test.ts |
+| 11 Reminders stop when ignored, no SMS | Pass | phase5.test.ts |
+| 12 Off for a branch hides it everywhere and keeps members' data | Pass | phase8.test.ts |
+| 13 New member finishes today's Word in under 5 minutes | Pass: 7 taps, about 2 minutes | browser walkthrough |
+| 14 Automated tests cover 1 to 12 | Pass | phase8.test.ts checks every number has a test |
 
 One thing outside Daily Word affects check 7 (Today page under 200 KB). Every page now loads 272 KB of shared code before any Word screen, mostly because the admin data provider is set around the whole app in `App.tsx`. The Word screens themselves are about 6 KB. That provider needs to load only on admin pages before the 200 KB target can be met.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BUNDLED_CHAPTERS } from './sampleBible';
+import { canSwitchOnVersion, getLicence } from './licences';
 import { BibleChapter, BibleReaderPrefs, BibleVersionId } from './types';
 
 /**
@@ -49,7 +50,10 @@ export function getReaderPrefs(): BibleReaderPrefs {
 }
 
 export function saveReaderPrefs(patch: Partial<BibleReaderPrefs>): BibleReaderPrefs {
-  const next = { ...getReaderPrefs(), ...patch };
+  // A version without a recorded, current licence is never switched on, whoever asks.
+  const { version, ...rest } = patch;
+  const safe = version !== undefined && !canSwitchOnVersion(version) ? rest : patch;
+  const next = { ...getReaderPrefs(), ...safe };
   try {
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
   } catch {
@@ -69,6 +73,7 @@ export function recordChapterVisit(chapterId: string): void {
 export function toggleOfflineVersion(version: BibleVersionId): BibleReaderPrefs {
   const cur = getReaderPrefs();
   const exists = cur.downloadedVersions.includes(version);
+  if (!exists && (!canSwitchOnVersion(version) || !getLicence(version).offlineAllowed)) return cur;
   const downloadedVersions = exists
     ? cur.downloadedVersions.filter((v) => v !== version)
     : [...cur.downloadedVersions, version];

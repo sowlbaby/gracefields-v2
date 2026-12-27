@@ -57,7 +57,7 @@ describe('Daily Word Phase 3: Today page, devotional, memory verse, Home card, s
     assert.notEqual(devotionalFor(s, waiting.date!)?.item.id, 'dev-4');
   });
 
-  it('fills an empty day with a reserve devotional, the same one for everyone that day', () => {
+  it('Part 8 check 4: fills an empty day with a reserve devotional, the same one for everyone that day', () => {
     const s = seed();
     const empty = addDaysIso(today, 40);
     const a = devotionalFor(s, empty);

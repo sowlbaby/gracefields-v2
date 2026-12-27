@@ -78,6 +78,14 @@ export function isAllowedVersion(code: string): code is BibleVersionId {
   return APPROVED_VERSIONS.includes(norm as BibleVersionId);
 }
 
+/** Part 8 check 10: a version can be switched on only with a recorded licence, owner, credit and source, and not past its expiry. */
+export function canSwitchOnVersion(code: string, todayIso = new Date().toISOString().slice(0, 10)): boolean {
+  if (!isAllowedVersion(code)) return false;
+  const l = (BIBLE_LICENCES as Partial<Record<string, BibleLicence>>)[code];
+  if (!l || !l.licence.trim() || !l.owner.trim() || !l.creditText.trim() || !l.officialSourceUrl.trim()) return false;
+  return !isLicenceExpired(l, todayIso);
+}
+
 export function getLicence(version: BibleVersionId): BibleLicence {
   return BIBLE_LICENCES[version];
 }
