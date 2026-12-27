@@ -10,7 +10,7 @@ export const heroGhostButtonClass =
 export const heroPrimaryButtonClass =
   'inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#A6CE39] px-5 text-[13px] font-bold text-[#1B2A4E] transition-colors hover:bg-[#96BC2F]';
 
-export type WordBadge = 'devotionals' | 'verses' | 'plans';
+export type WordBadge = 'devotionals' | 'verses' | 'plans' | 'questions';
 
 const SECTIONS: { label: string; path: string; icon: LucideIcon; end?: boolean; badge?: WordBadge }[] = [
   { label: 'Calendar', path: '/word', icon: CalendarDays, end: true },
@@ -18,7 +18,7 @@ const SECTIONS: { label: string; path: string; icon: LucideIcon; end?: boolean; 
   { label: 'Memory verses', path: '/word/verses', icon: Sparkles, badge: 'verses' },
   { label: 'Reading plans', path: '/word/plans', icon: CalendarRange, badge: 'plans' },
   { label: 'Library', path: '/word/library', icon: BookMarked },
-  { label: 'Questions', path: '/word/questions', icon: MessageCircleQuestion },
+  { label: 'Questions', path: '/word/questions', icon: MessageCircleQuestion, badge: 'questions' },
   { label: 'Insights', path: '/word/insights', icon: BarChart3 },
 ];
 
@@ -42,7 +42,7 @@ function WordSubNav({ badges }: { badges: Partial<Record<WordBadge, number>> }) 
             >
               <s.icon className="h-4 w-4" />
               {s.label}
-              {n > 0 && <span className="rounded-full bg-[#F0A23B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#1B2A4E] tabular-nums" aria-label={`${n} waiting for approval`}>{n}</span>}
+              {n > 0 && <span className="rounded-full bg-[#F0A23B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#1B2A4E] tabular-nums" aria-label={s.badge === 'questions' ? `${n} new` : `${n} waiting for approval`}>{n}</span>}
             </button>
           );
         })}

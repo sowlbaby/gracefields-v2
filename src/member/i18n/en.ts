@@ -134,6 +134,8 @@ export const en = {
   'title.journal': 'My journal',
   'title.myverses': 'My verses',
   'title.reminder': 'Daily reminder',
+  'title.together': 'Read together',
+  'title.ask': 'Ask a pastor',
   'me.record': 'My record',
   'me.app': 'App',
 

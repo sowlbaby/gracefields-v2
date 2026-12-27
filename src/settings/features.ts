@@ -91,8 +91,8 @@ export const FEATURES: FeatureDef[] = [
   f({ id: 'dailyWord', name: 'Daily Word', group: 'Engagement', icon: 'BookOpen', release: 'now', defaultOn: false, description: 'Daily devotional, memory verse and Bible reading. Private by default; never feeds activity status or follow up.', usedBy: 'Members, visitors, pastors', navIds: ['daily-word'] }),
   f({ id: 'dailyWord.twi', parent: 'dailyWord', name: 'Twi Bible (Biblica Open)', group: 'Engagement', icon: 'Languages', release: 'now', defaultOn: false, description: 'Open Asante Twi Contemporary Bible (CC BY-SA 4.0) with required credit.', usedBy: 'Members, visitors' }),
   f({ id: 'dailyWord.audio', parent: 'dailyWord', name: 'Audio playback', group: 'Engagement', icon: 'Headphones', release: 'phase2', defaultOn: false, description: 'Listen to devotionals, memory verses and Bible chapters.', usedBy: 'Members, visitors' }),
-  f({ id: 'dailyWord.together', parent: 'dailyWord', name: 'Read together', group: 'Engagement', icon: 'Users', release: 'phase2', defaultOn: false, requires: ['groups'], description: 'Opt-in reading within existing groups.', usedBy: 'Members' }),
-  f({ id: 'dailyWord.questions', parent: 'dailyWord', name: 'Ask a pastor', group: 'Engagement', icon: 'MessageSquare', release: 'phase2', defaultOn: false, description: 'Let members send private questions from devotionals.', usedBy: 'Members, pastors' }),
+  f({ id: 'dailyWord.together', parent: 'dailyWord', name: 'Read together', group: 'Engagement', icon: 'Users', release: 'now', defaultOn: false, requires: ['groups'], description: 'Opt-in reading within existing groups.', usedBy: 'Members' }),
+  f({ id: 'dailyWord.questions', parent: 'dailyWord', name: 'Ask a pastor', group: 'Engagement', icon: 'MessageSquare', release: 'now', defaultOn: false, description: 'Let members send private questions from devotionals.', usedBy: 'Members, pastors' }),
 ];
 
 export const FEATURE_MAP: Record<string, FeatureDef> = Object.fromEntries(FEATURES.map((x) => [x.id, x]));

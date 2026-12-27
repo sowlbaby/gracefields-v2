@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { UserPlan } from './plans';
 import { JournalEntry, REMINDERS_OFF, ReminderPrefs, VerseReview } from './practice';
+import { TOGETHER_OFF, TogetherPrefs } from './together';
 
 /**
  * A member's own Daily Word: steps finished, Amen, saved devotionals.
@@ -31,11 +32,13 @@ export interface WordMe {
   reminder: ReminderPrefs;
   /** Private entries. Never scanned, never shown to anyone, never sent to analytics. SERVER: encrypted, owner only. */
   journal: JournalEntry[];
+  /** Groups this person reads with, and whether they share "Read today". Off by default. */
+  together: TogetherPrefs;
 }
 
 export type Highlight = 'lemon' | 'teal' | 'rose';
 
-const EMPTY: WordMe = { days: {}, amen: [], saved: [], plans: [], highlights: {}, notes: {}, savedVerses: [], myVerses: [], reminder: REMINDERS_OFF, journal: [] };
+const EMPTY: WordMe = { days: {}, amen: [], saved: [], plans: [], highlights: {}, notes: {}, savedVerses: [], myVerses: [], reminder: REMINDERS_OFF, journal: [], together: TOGETHER_OFF };
 
 function readAll(): Record<string, WordMe> {
   try {

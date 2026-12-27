@@ -5,6 +5,7 @@ import { FeatureGate } from '../../components/settings/FeatureGate';
 import { heroGhostButtonClass, heroPrimaryButtonClass, TINT, WordHeroCard, WordKpis } from '../../components/word/WordHeroCard';
 import { countDaysReadyAhead, todayIso, useWordMgmt } from '../../word/management';
 import { plansOf } from '../../word/plans';
+import { useWordQuestions } from '../../word/questions';
 import { reservePool } from '../../word/today';
 
 /** Desktop shell for Daily Word management: the navy module hero, then the tab. */
@@ -12,6 +13,7 @@ export function WordLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { state } = useWordMgmt();
+  const { list: questions } = useWordQuestions();
   const home = pathname === '/word';
   const figures = useMemo(() => {
     const waiting = state.devotionals.filter((d) => d.status === 'Needs approval').length;
@@ -23,9 +25,10 @@ export function WordLayout() {
         devotionals: waiting,
         verses: state.memoryVerses.filter((v) => v.status === 'Needs approval').length,
         plans: plansOf(state).filter((p) => p.status === 'Needs approval').length,
+        questions: questions.filter((q) => q.status === 'New').length,
       },
     };
-  }, [state]);
+  }, [state, questions]);
 
   return (
     <FeatureGate feature="dailyWord">

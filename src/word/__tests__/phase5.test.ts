@@ -81,7 +81,7 @@ describe('Daily Word Phase 5: reminders, journal, verse practice', () => {
     const walk = (d: string) => readdirSync(d).forEach((f) => { const p = join(d, f); if (statSync(p).isDirectory()) { if (f !== '__tests__') walk(p); } else if (/\.tsx?$/.test(f)) files.push(p); });
     walk('src');
     const readers = files.filter((f) => /word\/me'|word\/practice'|gfc_member_word/.test(readFileSync(f, 'utf8')));
-    const allowed = /^src\/(word\/(me|practice|plans)\.ts|pages\/member\/(WordPages|WordPlans|WordPrivate|TodayWordCard|BibleTab)\.tsx)$/;
+    const allowed = /^src\/(word\/(me|practice|plans)\.ts|pages\/member\/(WordPages|WordPlans|WordPrivate|WordGroup|TodayWordCard|BibleTab)\.tsx)$/;
     assert.deepEqual(readers.filter((f) => !allowed.test(f)), []);
   });
 });

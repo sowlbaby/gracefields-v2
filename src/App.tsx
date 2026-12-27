@@ -98,8 +98,9 @@ const WordLayout = lazy(() => import('./pages/word/WordLayout').then((m) => ({ d
 const WordCalendarTab = lazy(() => import('./pages/word/WordCalendarTab').then((m) => ({ default: m.WordCalendarTab })));
 const DevotionalsTab = lazy(() => import('./pages/word/DevotionalsTab').then((m) => ({ default: m.DevotionalsTab })));
 const MemoryVersesTab = lazy(() => import('./pages/word/MemoryVersesTab').then((m) => ({ default: m.MemoryVersesTab })));
+const QuestionsTab = lazy(() => import('./pages/word/QuestionsTab').then((m) => ({ default: m.QuestionsTab })));
+const InsightsTab = lazy(() => import('./pages/word/InsightsTab').then((m) => ({ default: m.InsightsTab })));
 const ReadingPlansTab = lazy(() => import('./pages/word/ReadingPlansTab').then((m) => ({ default: m.ReadingPlansTab })));
-const WordPlaceholderTab = lazy(() => import('./pages/word/WordPlaceholderTab').then((m) => ({ default: m.WordPlaceholderTab })));
 const RequisitionsPage = lazy(() => import('./pages/RequisitionsPage').then((m) => ({ default: m.RequisitionsPage })));
 const ReconcilePage = lazy(() => import('./pages/ReconcilePage').then((m) => ({ default: m.ReconcilePage })));
 const ReceiptsPage = lazy(() => import('./pages/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })));
@@ -307,8 +308,8 @@ export default function App() {
                         <Route path="verses" element={<MemoryVersesTab />} />
                         <Route path="plans" element={<ReadingPlansTab />} />
                         <Route path="library" element={<BibleLibraryPage embedded />} />
-                        <Route path="questions" element={<WordPlaceholderTab title="Questions from members" description="Answer questions submitted from devotionals privately without exposing member reading activity." phase="Phase 7" />} />
-                        <Route path="insights" element={<WordPlaceholderTab title="Aggregate insights" description="High-level totals only with small-cell (< 5) suppression. Never shows member names, journals, or missed days." phase="Phase 7" />} />
+                        <Route path="questions" element={<QuestionsTab />} />
+                        <Route path="insights" element={<InsightsTab />} />
                       </Route>
                       <Route path="/mobile/admin" element={<AdminMobilePage />} />
                       <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,9 +1,9 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Bell, BellOff, BookMarked, BookOpen, BookOpenText, Bookmark, BookmarkCheck, CalendarCheck, CalendarDays, Check, CheckCircle2, Clock, Eye, Footprints, GraduationCap, HandHeart, Headphones, Image as ImageIcon, Layers, Link2, LucideIcon, MessageCircleQuestion, Mic, NotebookPen, PenLine, Quote, RotateCcw, Share2, Shuffle, Sparkles, Type, Volume2 } from 'lucide-react';
+import { Bell, BellOff, BookMarked, BookOpen, BookOpenText, Bookmark, BookmarkCheck, CalendarCheck, CalendarDays, Check, CheckCircle2, Clock, Eye, Footprints, GraduationCap, HandHeart, Headphones, Image as ImageIcon, Layers, Link2, LucideIcon, MessageCircleQuestion, Mic, NotebookPen, PenLine, Quote, RotateCcw, Share2, Shuffle, Sparkles, Type, Users, Volume2 } from 'lucide-react';
 import { BottomSheet, Button, EmptyState, Section, StatusPill } from '../../components/pwa';
 import { card } from '../../components/member/memberUi';
-import { useMemberAccount } from '../../member/useMemberApp';
+import { useMemberAccount, useTabOn } from '../../member/useMemberApp';
 import { scopeName } from '../../settings/branches';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { formatRef } from '../../word/canon';
@@ -90,6 +90,7 @@ export function WordToday() {
     if (date === today) update((m) => ({ ...m, reminder: recordOpened(m.reminder, today) }));
   }, [date, today]);
   const askTime = needsTimeQuestion(me.reminder, today);
+  const tabOn = useTabOn();
   const reviews = dueReviews(me.myVerses, today).length;
   const openReading = () => {
     if (reading?.chapterId) recordChapterVisit(reading.chapterId);
@@ -182,6 +183,8 @@ export function WordToday() {
           <LinkRow icon={CalendarCheck} soft={WORD_SOFT.plans} label="Reading plans" detail={fromPlan ? fromPlan.plan.name : 'Choose a plan'} onClick={() => navigate('/mobile/member?tab=plans')} data-word-link="plans" data-word-plans-link="" />
           <LinkRow icon={NotebookPen} soft={WORD_SOFT.journal} label="My journal" detail="Only you can see it" onClick={() => navigate('/mobile/member?tab=journal')} data-word-link="journal" />
           <LinkRow icon={Sparkles} soft={WORD_SOFT.myverses} label="My verses" detail={reviews ? `${reviews} to review today` : 'Verses you know'} onClick={() => navigate('/mobile/member?tab=myverses')} data-word-link="myverses" />
+          {tabOn('together') && <LinkRow icon={Users} soft="lemon" label="Read together" detail={me.together.groups.length ? `With ${me.together.groups.length} group${me.together.groups.length > 1 ? 's' : ''}` : 'With your Homecell or family'} onClick={() => navigate('/mobile/member?tab=together')} data-word-link="together" />}
+          {tabOn('ask') && <LinkRow icon={MessageCircleQuestion} soft="teal" label="Ask a pastor" detail="A private question to the pastoral team" onClick={() => navigate('/mobile/member?tab=ask')} data-word-link="ask" />}
           <LinkRow icon={Bell} soft={WORD_SOFT.reminder} label="Daily reminder" detail={reminderOn ? time12(me.reminder.time!) : 'Off'} onClick={() => navigate('/mobile/member?tab=reminder')} data-word-link="reminder" />
         </LinkList>
       </Section>
@@ -199,6 +202,7 @@ export function WordDevotional() {
   const { state } = useWordMgmt();
   const { me, update } = useWordMe(a.userId);
   const allowPrayer = useSettingValue<boolean>('portal.prayer', scopeName(a.branchId));
+  const tabOn = useTabOn();
   const [shared, setShared] = useState('');
   const dev = devotionalFor(state, date, a.branchId);
   if (!dev) return <div className="mx-auto max-w-xl"><EmptyState art="bible" title="No devotional for this day" detail="Go back to Today's Word for the reading and memory verse." /></div>;
@@ -282,8 +286,11 @@ export function WordDevotional() {
       </div>
       {shared && <p className="text-p-label font-medium text-p-quiet" role="status">{shared}</p>}
 
-      {allowPrayer && (
-        <LinkList label="More"><LinkRow icon={HandHeart} soft="rose" label="Ask for prayer" detail="Your request goes to the prayer team" onClick={() => navigate('/mobile/member?tab=prayer')} data-word-ask-prayer="" /></LinkList>
+      {(allowPrayer || tabOn('ask')) && (
+        <LinkList label="More">
+          {tabOn('ask') && <LinkRow icon={MessageCircleQuestion} soft="teal" label="Ask a pastor a question" detail="Private, or answered for everyone without your name" onClick={() => navigate('/mobile/member?tab=ask')} data-word-ask-link="" />}
+          {allowPrayer && <LinkRow icon={HandHeart} soft="rose" label="Ask for prayer" detail="Your request goes to the prayer team" onClick={() => navigate('/mobile/member?tab=prayer')} data-word-ask-prayer="" />}
+        </LinkList>
       )}
 
       {read ? (

@@ -42,7 +42,7 @@ export interface Chat {
 }
 
 export type FileKind = 'photo' | 'document' | 'voice';
-export type CardKind = 'service' | 'event' | 'duty' | 'report' | 'announcement';
+export type CardKind = 'service' | 'event' | 'duty' | 'report' | 'announcement' | 'devotional';
 export type MessageStatus = 'Sending' | 'Sent' | 'Delivered' | 'Read' | 'Failed';
 
 export interface ChatMessage {

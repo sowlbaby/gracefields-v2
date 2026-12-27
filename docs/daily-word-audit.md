@@ -52,7 +52,9 @@ The spec asks for these and nothing in the code provides them yet.
 | 2 | Management calendar, writing, approval, reserve | Done (acc18b2) |
 | 3 | Today page, devotional, memory verse, Home card, share | Done (f6e77ca) |
 | 4 | Reading plans, progress, missed days, offline | Done (dd31a64) |
-| 5 | Reminders, journal, highlights, verse practice | Done, not committed |
-| 6 to 8 | Twi and audio; together, questions, insights; final checks | To do |
+| 5 | Reminders, journal, highlights, verse practice | Done (7a768e8) |
+| 6 | Twi and audio | Skipped for now, at the church's request |
+| 7 | Reading together, questions, insights | Done |
+| 8 | Run all Part 8 checks | To do |
 
 One thing outside Daily Word affects check 7 (Today page under 200 KB). Every page now loads 272 KB of shared code before any Word screen, mostly because the admin data provider is set around the whole app in `App.tsx`. The Word screens themselves are about 6 KB. That provider needs to load only on admin pages before the 200 KB target can be met.
