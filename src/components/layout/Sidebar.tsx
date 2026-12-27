@@ -67,6 +67,7 @@ const ONE_WORD_LABELS: Record<string, string> = {
   communication: 'Communication',
   reports: 'Analytics',
   administration: 'Admin',
+  'daily-word': 'Daily Word',
   settings: 'Settings',
   'mobile-akwaaba': 'Akwaaba',
   'mobile-outreach': 'Outreach',
