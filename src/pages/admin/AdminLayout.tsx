@@ -10,6 +10,7 @@ import { canSeeAdminModule, visibleTabs } from '../../admin/access';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { useSettings } from '../../context/SettingsContext';
 import { scopeName } from '../../settings/branches';
+import { HeroArt } from '../../components/layout/HeroArt';
 
 const ADMIN_MENU_KEY = 'gf_admin_menu_collapsed';
 
@@ -98,11 +99,12 @@ export function AdminLayout() {
         <div className="mx-auto flex w-full max-w-[1400px] flex-col px-4 sm:px-8">
           {/* Navy hero band with top-bar tabs */}
           <section
-            className={`gf-hero-gradient shrink-0 rounded-[28px] px-5 pt-5 text-white sm:px-8 sm:pt-7 ${
+            className={`gf-hero-gradient gf-hero-has-art shrink-0 rounded-[28px] px-5 pt-5 text-white sm:px-8 sm:pt-7 ${
               isOverview ? 'pb-16' : 'pb-5 sm:pb-7'
             }`}
           >
-            <div className="min-w-0 space-y-1.5">
+            <div className="gf-hero-art-row min-w-0 space-y-1.5">
+              <HeroArt />
               <div className="flex flex-wrap items-center gap-3">
                 <HeroTitle title="Administration" />
                 <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">

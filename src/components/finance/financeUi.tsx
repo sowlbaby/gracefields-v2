@@ -38,6 +38,7 @@ import { FinanceEntry, LEDGERS, LevelView, Method } from '../../data/financeData
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { UserRoleId } from '../../types';
 import { financeAccess, financeRole } from './financeAccess';
+import { HeroArt } from '../layout/HeroArt';
 
 /* ---------------- hero ---------------- */
 
@@ -178,8 +179,9 @@ export function FinanceHeroCard({
   return (
     <>
     <OfflineBanner />
-    <section className={`gf-hero-gradient rounded-[28px] px-6 pt-7 text-white sm:px-8 ${overlapBelow ? 'pb-16' : 'pb-7'}`}>
-      <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+    <section className={`gf-hero-gradient gf-hero-has-art rounded-[28px] px-6 pt-7 text-white sm:px-8 ${overlapBelow ? 'pb-16' : 'pb-7'}`}>
+      <div className="gf-hero-art-row flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+        <HeroArt />
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <HeroTitle title={title} />

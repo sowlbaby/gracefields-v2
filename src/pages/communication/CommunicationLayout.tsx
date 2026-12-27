@@ -16,6 +16,7 @@ import { readComms, useComms } from '../../comms/store';
 import { releaseDue } from '../../comms/service';
 import { publishDue } from '../../comms/announcements';
 import { CommunicationPage } from './CommunicationPages';
+import { HeroArt } from '../../components/layout/HeroArt';
 
 const MENU_COLLAPSED_KEY = 'gf_comms_menu_collapsed';
 
@@ -90,8 +91,9 @@ export function CommunicationLayout() {
       <div ref={scrollRef} className="gf-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[84px] lg:pb-4" data-comms-scroll>
         <TopBar />
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 sm:px-8">
-          <section data-hero className="gf-hero-gradient shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
-            <div className="space-y-1.5">
+          <section data-hero className="gf-hero-gradient gf-hero-has-art shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
+            <div className="gf-hero-art-row space-y-1.5">
+              <HeroArt />
               <div className="flex flex-wrap items-center gap-3">
                 <HeroTitle title="Communication" />
                 {settings.testMode && (

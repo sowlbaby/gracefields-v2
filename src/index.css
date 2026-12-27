@@ -936,3 +936,11 @@ button:not(:disabled):active {
   border-radius: 20px;
   box-shadow: 0 10px 28px rgba(27, 42, 78, 0.14), 0 2px 6px rgba(27, 42, 78, 0.06);
 }
+
+/* Module illustration beside the title and buttons of every hero panel, from xl up. The tabs below keep the full width. */
+.gf-hero-art { display: none; }
+@media (min-width: 1280px) {
+  .gf-hero-has-art { position: relative; overflow: hidden; }
+  .gf-hero-art-row { position: relative; padding-right: 236px; min-height: 116px; }
+  .gf-hero-art { display: block; position: absolute; right: 0; top: -16px; width: 216px; height: calc(100% + 28px); object-fit: contain; object-position: right center; pointer-events: none; user-select: none; }
+}

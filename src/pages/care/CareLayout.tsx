@@ -14,6 +14,7 @@ import { LockScreen, NotFound, useIdleLock } from './careUi';
 import { RequestForm } from './RequestForm';
 import { FeatureGate } from '../../components/settings/FeatureGate';
 import { WorriedLink, WorriedPage } from './SafeguardingPages';
+import { HeroArt } from '../../components/layout/HeroArt';
 
 /** `/care/:tab/:page`, as in Settings, Analytics and Communication. Names and content never go in the address. */
 function locate(pathname: string): { tab: CareTabId | 'new' | 'worried' | null; page: string | null; detail: string | null; kind: string | null } {
@@ -98,8 +99,9 @@ export function CareLayout() {
 
   return shell(
     <>
-      <section data-hero className="gf-hero-gradient shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      <section data-hero className="gf-hero-gradient gf-hero-has-art shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
+        <div className="gf-hero-art-row flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <HeroArt />
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <HeroTitle title="Prayer & Care" />

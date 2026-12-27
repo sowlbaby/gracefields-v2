@@ -37,6 +37,7 @@ import { myCareCounts } from '../care/counts';
 import { isResidentPastor } from '../care/access';
 import { activityRule, earlyWarnings } from '../settings/processes';
 import { useAdminSummary } from '../components/dashboard/AdministrationZone';
+import { HeroArt } from '../components/layout/HeroArt';
 
 function absenteeStatusVariant(status: AbsenteeRow['followUpStatus']) {
   if (status === 'Overdue') return 'danger' as const;
@@ -146,8 +147,9 @@ export function PastorDashboardPage() {
     <div className="space-y-6">
       {/* === 1. HERO BAND + 3 OVERLAPPING KPI CARDS === */}
       <section aria-label="Pastoral overview">
-        <div className="gf-hero-gradient rounded-[28px] px-6 pt-7 pb-16 text-white sm:px-8">
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+        <div className="gf-hero-gradient gf-hero-has-art rounded-[28px] px-6 pt-7 pb-16 text-white sm:px-8">
+          <div className="gf-hero-art-row flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <HeroArt />
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-3">
                 <HeroTitle title="Pastor View" />

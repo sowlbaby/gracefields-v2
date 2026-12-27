@@ -29,6 +29,7 @@ import {
   stepDone,
   typeById,
 } from '../../data/servicesData';
+import { HeroArt } from '../layout/HeroArt';
 
 export const heroGhostButtonClass =
   'inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/14 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/22 disabled:cursor-not-allowed disabled:opacity-50';
@@ -94,8 +95,9 @@ export function ServicesHeroCard({ title, subtitle, chip, tooltip, actions, tool
   return (
     <>
       <OfflineBanner />
-      <section className={`gf-hero-gradient rounded-[28px] px-6 pt-7 text-white sm:px-8 ${overlapBelow ? 'pb-16' : 'pb-7'}`}>
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      <section className={`gf-hero-gradient gf-hero-has-art rounded-[28px] px-6 pt-7 text-white sm:px-8 ${overlapBelow ? 'pb-16' : 'pb-7'}`}>
+        <div className="gf-hero-art-row flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <HeroArt />
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <HeroTitle title={title} />

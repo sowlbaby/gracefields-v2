@@ -41,6 +41,7 @@ import { useSettings } from '../context/SettingsContext';
 import { usePathway } from '../settings/useProcessRules';
 import { completionRuleText, followUpRules, followUpTiming, isStalled, scopeOfName } from '../settings/processes';
 import { getSetting } from '../settings/resolver';
+import { HeroArt } from '../components/layout/HeroArt';
 
 type AssimTab = 'overview' | 'board' | 'journey' | 'akwaaba' | 'followup';
 type AssimPeriod = 'month' | 'quarter' | 'year';
@@ -336,11 +337,12 @@ export function AssimilationPage() {
     <div className="space-y-6">
       {/* === Hero Band === */}
       <section
-        className={`gf-hero-gradient rounded-[28px] px-6 text-white sm:px-8 ${
+        className={`gf-hero-gradient gf-hero-has-art rounded-[28px] px-6 text-white sm:px-8 ${
           activeTab === 'overview' ? 'pt-7 pb-16' : 'py-7'
         }`}
       >
-        <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
+        <div className="gf-hero-art-row flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
+          <HeroArt />
           {/* Left: Title, Role context */}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">

@@ -16,6 +16,7 @@ import { CategoryId, categoryOf, isPageAvailable, MENU, MenuPage, SETTINGS } fro
 import { can, isOpenToBranches, reachableScopes } from '../../settings/resolver';
 import { searchSettings } from '../../settings/search';
 import { PageId, ScopeId } from '../../settings/types';
+import { HeroArt } from '../../components/layout/HeroArt';
 
 export interface SettingsOutlet {
   scope: ScopeId;
@@ -309,8 +310,9 @@ function SettingsFrame() {
 
       <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-5 sm:px-8">
       {/* Navy hero with the category tabs, as on People and Visitors */}
-      <section className="gf-hero-gradient shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      <section className="gf-hero-gradient gf-hero-has-art shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
+        <div className="gf-hero-art-row flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <HeroArt />
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <HeroTitle title="Settings" />

@@ -6,6 +6,7 @@ import { InfoTooltip } from '../ui/InfoTooltip';
 import { SampleDataBadge } from '../ui';
 import { VisitorsSubNav } from './VisitorsSubNav';
 import { useTerms } from '../../settings/useProcessRules';
+import { HeroArt } from '../layout/HeroArt';
 
 interface VisitorsHeroCardProps {
   title?: string;
@@ -28,11 +29,12 @@ export function VisitorsHeroCard({
 
   return (
     <section
-      className={`gf-hero-gradient rounded-[28px] px-6 pt-7 text-white sm:px-8 ${
+      className={`gf-hero-gradient gf-hero-has-art rounded-[28px] px-6 pt-7 text-white sm:px-8 ${
         overlapBelow ? 'pb-16' : 'pb-7'
       }`}
     >
-      <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      <div className="gf-hero-art-row flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+        <HeroArt />
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <HeroTitle title={term(title)} />

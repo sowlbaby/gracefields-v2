@@ -16,6 +16,7 @@ import { useDashboardAnalytics } from '../../analytics/useDashboardAnalytics';
 import { STATE_TEXT } from '../../analytics/rules';
 import { BRANCHES } from '../../data/mockData';
 import { CardSkeleton } from './ZonePrimitives';
+import { HeroArt } from '../layout/HeroArt';
 
 interface TodayZoneProps {
   roleId: UserRoleId;
@@ -103,8 +104,9 @@ export function TodayZone({
   return (
     <div className="space-y-6">
       {/* Dark blue header band; the figure cards overlap its bottom like every other module */}
-      <div className="gf-hero-gradient relative overflow-hidden rounded-[28px] px-6 pt-6 pb-16 text-white sm:px-8 sm:pt-7">
-        <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      <div className="gf-hero-gradient gf-hero-has-art relative overflow-hidden rounded-[28px] px-6 pt-6 pb-16 text-white sm:px-8 sm:pt-7">
+        <div className="gf-hero-art-row relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <HeroArt />
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center rounded-full bg-white/14 px-3 py-1 text-[11.5px] font-semibold text-white/90">
@@ -187,13 +189,6 @@ export function TodayZone({
             </div>
           </div>
 
-          <div className="hidden shrink-0 lg:block">
-            <img
-              src="/src/assets/images/gracefields_welcome_illustration_1797956190365.jpg"
-              alt="Gracefields Chapel community"
-              className="h-[144px] w-[200px] rounded-[14px] border border-white/15 object-cover"
-            />
-          </div>
         </div>
       </div>
 
