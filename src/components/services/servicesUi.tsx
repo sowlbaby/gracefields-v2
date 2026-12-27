@@ -1,3 +1,4 @@
+import { HeroTitle } from '../layout/HeroTitle';
 import { ReactNode, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Briefcase, CalendarDays, CheckCircle2, Church, ClipboardList, Clock, Cross, ExternalLink, Flame, Globe, Hash, HeartHandshake, Home, Layers, LucideIcon, MapPin, Moon, Music, PartyPopper, Plus, QrCode, Star, Sunrise, UserCheck, Users, Video } from 'lucide-react';
@@ -97,7 +98,7 @@ export function ServicesHeroCard({ title, subtitle, chip, tooltip, actions, tool
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{title}</h2>
+              <HeroTitle title={title} />
               {chip && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-white">{chip}</span>}
               <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
               {tooltip && <InfoTooltip text={tooltip} />}

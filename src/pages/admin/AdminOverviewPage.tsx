@@ -216,19 +216,19 @@ export function AdminOverviewPage() {
   return (
     <div className="space-y-6">
       {/* Overlapping KPI row */}
-      <div className="relative z-10 -mt-12 grid grid-cols-1 gap-4 px-1 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
+      <div className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
-            <ACard key={k.label} className="flex items-center gap-4">
-              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] ${k.tint}`}>
+            <div key={k.label} className="gf-card gf-card-float flex items-center gap-3.5 p-4 sm:p-5">
+              <span className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] sm:flex ${k.tint}`}>
                 <Icon className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <p className="text-[28px] font-bold leading-none tabular-nums text-[#1B2A4E]">{k.value}</p>
-                <p className="mt-1.5 truncate text-[12.5px] font-semibold text-[#5C636B]">{k.label}</p>
+                <p className="text-[28px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">{k.value}</p>
+                <p className="mt-1 text-[12px] font-semibold leading-tight text-[#8A919A]">{k.label}</p>
               </div>
-            </ACard>
+            </div>
           );
         })}
       </div>

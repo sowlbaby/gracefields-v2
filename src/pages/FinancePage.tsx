@@ -184,7 +184,7 @@ export function FinancePage() {
       <ExpenseApprovals onDone={showToast} />
 
       {loading ? (
-        <div className="relative z-10 -mt-12 px-1 sm:px-4">
+        <div className="gf-metric-row px-1 sm:px-4">
           <LoadingCards count={3} />
         </div>
       ) : isChurch ? (

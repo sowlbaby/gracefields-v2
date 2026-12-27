@@ -141,7 +141,7 @@ export function AttendancePage() {
       />
 
       {/* KPI cards overlapping the hero */}
-      <section className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+      <section className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         {ATTENDANCE_KPIS.map((kpi) => {
           const { icon: Icon, tint } = KPI_ICONS[kpi.id as keyof typeof KPI_ICONS];
           const TrendIcon = kpi.trend.startsWith('+') ? ArrowUpRight : ArrowDownRight;
@@ -155,7 +155,7 @@ export function AttendancePage() {
                 <p className="mt-1 text-[12px] font-semibold leading-tight text-[#8A919A]">{kpi.label}</p>
               </div>
               <span
-                className={`hidden items-center gap-0.5 self-start rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums sm:inline-flex ${
+                className={`absolute right-3 top-3 hidden items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums sm:inline-flex ${
                   kpi.trendGood ? 'bg-[#3BA776]/12 text-[#246E4C]' : 'bg-[#E5534B]/12 text-[#A42E27]'
                 }`}
               >

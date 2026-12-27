@@ -1,3 +1,4 @@
+import { HeroTitle } from '../layout/HeroTitle';
 import { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, BookMarked, CalendarDays, CalendarRange, LucideIcon, MessageCircleQuestion, PenLine, Sparkles } from 'lucide-react';
@@ -60,7 +61,7 @@ export function WordHeroCard({ title, subtitle, chip, tooltip, actions, badges, 
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{title}</h2>
+              <HeroTitle title={title} />
               {chip && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-white">{chip}</span>}
               <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
               {tooltip && <InfoTooltip text={tooltip} />}
@@ -78,9 +79,9 @@ export function WordHeroCard({ title, subtitle, chip, tooltip, actions, badges, 
 }
 
 /** White figure cards that sit over the bottom of the hero, as on Services and People. */
-export function WordKpis({ items }: { items: { label: string; value: number | string; icon: LucideIcon; tint: string }[] }) {
+export function WordKpis({ items, overlap = true }: { items: { label: string; value: number | string; icon: LucideIcon; tint: string }[]; overlap?: boolean }) {
   return (
-    <section className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4" data-word-kpis>
+    <section className={`grid grid-cols-2 gap-4 xl:grid-cols-4 ${overlap ? 'gf-metric-row px-1 sm:px-4' : ''}`} data-word-kpis>
       {items.map((k) => (
         <div key={k.label} className="gf-card gf-card-float flex items-center gap-3.5 p-4 sm:p-5">
           <span className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] sm:flex ${k.tint}`}>

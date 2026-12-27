@@ -1,3 +1,4 @@
+import { HeroTitle } from '../layout/HeroTitle';
 import { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, QrCode, UserPlus } from 'lucide-react';
@@ -34,7 +35,7 @@ export function VisitorsHeroCard({
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{term(title)}</h2>
+            <HeroTitle title={term(title)} />
             <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
             <InfoTooltip text={tooltip} />
           </div>

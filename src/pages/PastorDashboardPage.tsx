@@ -1,3 +1,4 @@
+import { HeroTitle } from '../components/layout/HeroTitle';
 import { SampleDataBadge } from '../components/ui';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -149,7 +150,7 @@ export function PastorDashboardPage() {
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-[24px] font-bold text-white sm:text-[28px]">Pastor View</h2>
+                <HeroTitle title="Pastor View" />
                 <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">Ahodwo (Main)</span>
                 <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
               </div>
@@ -162,36 +163,19 @@ export function PastorDashboardPage() {
           </div>
         </div>
 
-        <div className="relative z-20 mx-2 -mt-12 grid grid-cols-1 gap-6 sm:mx-5 md:grid-cols-3">
+        <div className="gf-metric-row grid grid-cols-1 gap-4 px-1 sm:grid-cols-3 sm:px-4">
           {kpis.map((card) => {
             const Icon = card.icon;
             return (
-              <div
-                key={card.id}
-                className="gf-card gf-card-float flex items-center gap-5 p-6"
-              >
-                <span
-                  className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] ${card.tileBg} ${card.tileColor}`}
-                  aria-hidden="true"
-                >
-                  <Icon className="h-6 w-6" />
+              <div key={card.id} className="gf-card gf-card-float flex items-center gap-3.5 p-4 sm:p-5">
+                <span className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] sm:flex ${card.tileBg} ${card.tileColor}`} aria-hidden="true">
+                  <Icon className="h-5 w-5" />
                 </span>
-                <span className="h-11 w-px shrink-0 bg-[#E6EAF2]" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="tabular-nums text-[32px] font-bold leading-none text-[#1B2A4E]">
-                      {card.value}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-bold ${card.pillBg}`}
-                    >
-                      {card.pill}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[13px] font-medium text-[#8A919A]">
-                    {card.label}
-                  </p>
+                  <p className="text-[28px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">{card.value}</p>
+                  <p className="mt-1 text-[12px] font-semibold leading-tight text-[#8A919A]">{card.label}</p>
                 </div>
+                <span className={`absolute right-3 top-3 hidden whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold sm:inline-flex ${card.pillBg}`}>{card.pill}</span>
               </div>
             );
           })}

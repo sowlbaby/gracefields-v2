@@ -63,7 +63,7 @@ export function PeriodsPage() {
         overlapBelow
       />
 
-      <div className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+      <div className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         <KpiTile float icon={<LockOpen className="h-5 w-5" />} value={String(allCells.filter((c) => c === 'Open').length)} label="Open weeks" />
         <KpiTile float icon={<SendHorizontal className="h-5 w-5" />} value={String(allCells.filter((c) => c === 'Submitted').length)} label="Submitted" />
         <KpiTile float icon={<Lock className="h-5 w-5" />} value={String(allCells.filter((c) => c === 'Approved').length)} label="Approved" />

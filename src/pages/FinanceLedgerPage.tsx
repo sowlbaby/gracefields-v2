@@ -228,7 +228,7 @@ export function FinanceLedgerPage({ kind }: { kind: Kind }) {
         overlapBelow
       />
 
-      <div className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">{kpis}</div>
+      <div className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">{kpis}</div>
 
       {kind === 'Expense' && (
         <div className="mt-6">

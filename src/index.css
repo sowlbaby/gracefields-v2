@@ -908,3 +908,25 @@ button:not(:disabled):active {
     padding-right: 16px;
   }
 }
+
+/*
+ * Metric cards that overlap the navy hero. One rule for every page:
+ * they sit 40px into the hero (leaving 24px under its tabs) and every card is the same size.
+ * The spacing before the row is cancelled so the parent's gap cannot change the overlap.
+ */
+.gf-metric-row {
+  position: relative;
+  z-index: 10;
+  margin-top: -40px !important;
+}
+:has(+ .gf-metric-row:not(:empty)),
+:has(+ * > .gf-metric-row:first-child) {
+  margin-bottom: 0 !important;
+}
+.gap-6 > .gf-metric-row {
+  margin-top: -64px !important;
+}
+.gf-metric-row .gf-card {
+  position: relative;
+  height: 112px;
+}

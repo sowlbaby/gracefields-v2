@@ -1,3 +1,4 @@
+import { HeroTitle } from '../layout/HeroTitle';
 import { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Home, LayoutGrid, Plus, Smartphone, Sparkles, Upload, UserPlus } from 'lucide-react';
@@ -90,7 +91,7 @@ export function GroupsHeroCard({
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{title}</h2>
+            <HeroTitle title={title} />
             {badge && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-white">{badge}</span>}
             {status}
             <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />

@@ -497,7 +497,7 @@ export function PeoplePage() {
 
       {/* === KPI cards, overlapping the hero band === */}
       {showKpis && (
-        <section className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+        <section className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
           {kpiCards.map((card) => {
             const Icon = card.icon;
             return (

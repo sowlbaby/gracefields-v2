@@ -88,7 +88,7 @@ export function FinanceTransfersPage() {
         overlapBelow
       />
 
-      <div className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+      <div className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         <KpiTile float icon={<ArrowUpRight className="h-5 w-5" />} value={fmtGhs(total(church ? thisMonth : thisMonth.filter((t) => t.from === view)))} label={church ? 'Sent this month' : 'Sent this month'} />
         <KpiTile float icon={<ArrowDownLeft className="h-5 w-5" />} value={fmtGhs(total(church ? thisMonth : thisMonth.filter((t) => t.to === view), true))} label="Confirmed received" />
         <KpiTile float icon={<Clock className="h-5 w-5" />} value={String(mine.filter((t) => t.status === 'Pending').length)} label="Awaiting confirmation" />

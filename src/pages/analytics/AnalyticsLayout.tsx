@@ -1,3 +1,4 @@
+import { HeroTitle } from '../../components/layout/HeroTitle';
 import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { Lock, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -113,7 +114,7 @@ export function AnalyticsLayout() {
           <section data-hero className="gf-no-print gf-hero-gradient shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-[24px] font-bold text-white sm:text-[28px]">Analytics</h2>
+                <HeroTitle title="Analytics" />
                 <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">{viewer.churchWide ? 'All branches' : viewer.branches.length === 1 ? scopeName(viewer.branches[0]) : `${viewer.branches.length} branches`}</span>
                 <SampleDataBadge className="hidden !border-white/20 !bg-white/10 !text-white/90 sm:inline-flex" />
                 <InfoTooltip text={`Viewing as ${viewer.name}. Figures, charts and drill downs only include what this role may see.`} />
@@ -144,7 +145,7 @@ export function AnalyticsLayout() {
           </section>
 
           {/* KPI cards float over the bottom of the hero, as on the other modules. Pages fill it. */}
-          <div ref={setKpiSlot} data-kpi-slot className="gf-no-print relative z-10 -mt-12 px-1 empty:hidden sm:px-4" />
+          <div ref={setKpiSlot} data-kpi-slot className="gf-no-print gf-metric-row px-1 empty:hidden sm:px-4" />
 
           <div className="flex items-start gap-6">
             <aside className={`sticky top-4 hidden max-h-[calc(100dvh-2rem)] shrink-0 overflow-y-auto overscroll-contain transition-[width] duration-200 ease-out lg:block ${menuCollapsed ? 'w-[68px]' : 'w-[240px]'}`}>

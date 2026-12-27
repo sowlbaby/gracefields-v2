@@ -1,3 +1,4 @@
+import { HeroTitle } from '../../components/layout/HeroTitle';
 import { KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { FlaskConical, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -92,7 +93,7 @@ export function CommunicationLayout() {
           <section data-hero className="gf-hero-gradient shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-[24px] font-bold text-white sm:text-[28px]">Communication</h2>
+                <HeroTitle title="Communication" />
                 {settings.testMode && (
                   <span data-test-mode className="inline-flex items-center gap-1.5 rounded-full bg-[#A6CE39] px-3 py-1 text-xs font-bold text-[#1B2A4E]">
                     <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />

@@ -46,8 +46,9 @@ export function InsightsTab() {
         </label>
       </section>
 
-      <div className="[&_[data-word-kpis]]:mt-0 [&_[data-word-kpis]]:px-0 [&_[data-word-kpis]]:sm:px-0">
+      <div>
         <WordKpis
+          overlap={false}
           items={[
             { label: 'Opened', value: show(i.opened), icon: BookOpenCheck, tint: TINT.navy },
             { label: 'Finished', value: i.finishRate === null ? show(i.finished) : `${i.finishRate}%`, icon: Sparkles, tint: TINT.lemon },

@@ -1,3 +1,4 @@
+import { HeroTitle } from '../../components/layout/HeroTitle';
 import { KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType, useOutletContext } from 'react-router-dom';
 import { ClipboardCheck, History, Lock, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
@@ -312,7 +313,7 @@ function SettingsFrame() {
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">Settings</h2>
+              <HeroTitle title="Settings" />
               <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
                 {churchWide ? 'All branches' : scopeName(reachable[0])}
               </span>

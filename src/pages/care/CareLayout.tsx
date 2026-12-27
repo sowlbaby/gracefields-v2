@@ -1,3 +1,4 @@
+import { HeroTitle } from '../../components/layout/HeroTitle';
 import { KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -101,7 +102,7 @@ export function CareLayout() {
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">Prayer & Care</h2>
+              <HeroTitle title="Prayer & Care" />
               <SampleDataBadge className="hidden !border-white/20 !bg-white/10 !text-white/90 sm:inline-flex" />
             </div>
             <p className="hidden text-[13px] font-medium text-white/75 sm:block">{tab.intro}</p>

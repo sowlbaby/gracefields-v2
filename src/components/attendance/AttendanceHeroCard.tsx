@@ -1,3 +1,4 @@
+import { HeroTitle } from '../layout/HeroTitle';
 import { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -103,7 +104,7 @@ export function AttendanceHeroCard({
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{title}</h2>
+            <HeroTitle title={title} />
             {badge && (
               <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-white">
                 {badge}

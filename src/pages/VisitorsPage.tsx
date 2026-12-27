@@ -90,7 +90,7 @@ export function VisitorsPage() {
       <VisitorsHeroCard overlapBelow />
 
       {/* 4 KPI cards, overlapping the hero band */}
-      <section className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+      <section className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         <div className="gf-card gf-card-float flex items-center gap-3.5 p-5">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#E8ECF5] text-[#1B2A4E]">
             <Users className="h-5 w-5" />

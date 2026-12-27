@@ -116,28 +116,22 @@ export function AssimilationOverview({
   return (
     <div className="space-y-6">
       {/* === Overlapping KPI Row === */}
-      <div className="relative z-10 -mt-12 grid grid-cols-1 gap-4 px-1 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
+      <div className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
-            <article key={card.label} className="gf-card gf-card-float gf-card-hover p-5">
-              <div className="flex items-start justify-between gap-3">
-                <span
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] ${card.tint}`}
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F8E0] px-2.5 py-1 text-[11px] font-bold text-[#3F5D0A] tabular-nums">
-                  <TrendingUp className="h-3 w-3" />
-                  {card.trend}
-                </span>
+            <article key={card.label} className="gf-card gf-card-float flex items-center gap-3.5 p-4 sm:p-5">
+              <span className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] sm:flex ${card.tint}`}>
+                <Icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[28px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">{card.value.toLocaleString('en-GH')}</p>
+                <p className="mt-1 text-[12px] font-semibold leading-tight text-[#8A919A]">{card.label}</p>
               </div>
-              <p className="mt-4 text-[30px] font-extrabold leading-none tracking-tight tabular-nums text-[#1B2A4E]">
-                {card.value.toLocaleString('en-GH')}
-              </p>
-              <p className="mt-1.5 text-[12.5px] font-semibold text-[#8A919A]">
-                {card.label}
-              </p>
+              <span className="absolute right-3 top-3 hidden items-center gap-0.5 rounded-full bg-[#3BA776]/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#246E4C] sm:inline-flex">
+                <TrendingUp className="h-3 w-3" />
+                {card.trend}
+              </span>
             </article>
           );
         })}

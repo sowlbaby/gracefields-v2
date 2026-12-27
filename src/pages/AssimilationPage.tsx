@@ -1,3 +1,4 @@
+import { HeroTitle } from '../components/layout/HeroTitle';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -343,9 +344,7 @@ export function AssimilationPage() {
           {/* Left: Title, Role context */}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">
-                Assimilation
-              </h2>
+              <HeroTitle title="Assimilation" />
               <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
               <InfoTooltip text="Visitor-to-member pathway across all 8 stages with role preview and rule checks." />
             </div>
@@ -355,7 +354,6 @@ export function AssimilationPage() {
                 <UserCheck className="h-3.5 w-3.5 text-[#A6CE39]" />
                 {activeRole.label}
               </span>
-              <span className="text-white/60">·</span>
               <span className="font-medium text-white/80">
                 {activeRole.persona} — {activeRole.focus}
               </span>

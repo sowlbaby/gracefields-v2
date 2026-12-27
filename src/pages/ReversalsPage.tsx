@@ -76,7 +76,7 @@ export function ReversalsPage() {
         overlapBelow
       />
 
-      <div className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+      <div className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         <KpiTile float icon={<Hourglass className="h-5 w-5" />} value={String(list.filter((r) => r.status === 'Pending').length)} label="Reversals pending" />
         <KpiTile float icon={<CheckCircle2 className="h-5 w-5" />} value={String(list.filter((r) => r.status === 'Approved').length)} label="Approved" />
         <KpiTile float icon={<XCircle className="h-5 w-5" />} value={String(list.filter((r) => r.status === 'Rejected').length)} label="Rejected" />

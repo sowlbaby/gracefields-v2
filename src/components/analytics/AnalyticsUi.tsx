@@ -84,7 +84,7 @@ export function MetricTile({ r, search, accent = accentAt(0) }: { r: MetricResul
       to={definitionsLink(r, search)}
       title={`${detail}. How is this calculated?`}
       aria-label={`${detail}. How is this calculated?`}
-      className="gf-card gf-card-float gf-card-hover flex h-full min-w-0 items-center gap-3.5 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] sm:p-5"
+      className="gf-card gf-card-float gf-card-hover relative flex h-full min-w-0 items-center gap-3.5 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] sm:p-5"
     >
       {Icon && (
         <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] sm:flex" style={{ backgroundColor: accent.tint, color: accent.color }} aria-hidden="true">
@@ -92,10 +92,10 @@ export function MetricTile({ r, search, accent = accentAt(0) }: { r: MetricResul
         </span>
       )}
       <span className="min-w-0">
-        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="block">
           <span className={`font-extrabold leading-none tabular-nums ${ok ? `whitespace-nowrap ${value.length > 10 ? 'text-[21px]' : value.length > 8 ? 'text-[24px]' : 'text-[28px]'} text-[#1B2A4E]` : 'text-[16px] text-[#5C636B]'}`}>{value}</span>
           {dir && (
-            <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums ${good === null ? 'bg-[#ECEEF2] text-[#363F48]' : good ? 'bg-[#E6F4EA] text-[#2F7D4F]' : 'bg-[#FDECEA] text-[#A23B2C]'}`}>
+            <span className={`absolute right-3 top-3 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${good === null ? 'bg-[#ECEEF2] text-[#363F48]' : good ? 'bg-[#E6F4EA] text-[#2F7D4F]' : 'bg-[#FDECEA] text-[#A23B2C]'}`}>
               <Arrow className="h-3 w-3" aria-hidden="true" />
               {dir === 'same' ? '0' : c!.changeDisplay.replace(/^[+−]/, '')}
             </span>

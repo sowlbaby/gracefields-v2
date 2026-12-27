@@ -99,7 +99,7 @@ export function ReportsInboxPage() {
         overlapBelow
       />
 
-      <div className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+      <div className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         <KpiTile float icon={<CheckCircle2 className="h-5 w-5" />} value={`${submitted} / ${base.length}`} label={churchWide ? 'Submitted' : 'Weeks submitted'} />
         <KpiTile float icon={<Inbox className="h-5 w-5" />} value={String(base.filter(test['Needs me']).length)} label="Need your action" />
         <KpiTile float icon={<AlertTriangle className="h-5 w-5" />} value={String(base.filter((r) => daysLate(r) > 0).length)} label="Late" />

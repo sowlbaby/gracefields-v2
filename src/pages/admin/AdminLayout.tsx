@@ -1,3 +1,4 @@
+import { HeroTitle } from '../../components/layout/HeroTitle';
 import { useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -103,9 +104,7 @@ export function AdminLayout() {
           >
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-[24px] font-bold text-white sm:text-[28px]">
-                  Administration
-                </h2>
+                <HeroTitle title="Administration" />
                 <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
                   {branchLabel}
                 </span>

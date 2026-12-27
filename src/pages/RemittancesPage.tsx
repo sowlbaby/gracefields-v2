@@ -62,7 +62,7 @@ export function RemittancesPage() {
         overlapBelow
       />
 
-      <div className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+      <div className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         <KpiTile float icon={<Wallet className="h-5 w-5" />} value={fmtGhs(sum('expected'))} label="Expected" />
         <KpiTile float icon={<CheckCircle2 className="h-5 w-5" />} value={fmtGhs(sum('confirmed'))} label="Confirmed by HQ" />
         <KpiTile float icon={<Clock className="h-5 w-5" />} value={fmtGhs(sum('balance'))} label="Balance" />

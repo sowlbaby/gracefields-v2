@@ -19,7 +19,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { financeAccess } from '../finance/financeAccess';
-import { ALL_NAV_ITEMS, ROLES } from '../../config/roles';
+import { ROLES } from '../../config/roles';
+import { usePageTitle } from './HeroTitle';
 import { NotificationBell } from './NotificationBell';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { Modal } from '../ui';
@@ -122,18 +123,14 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
     };
   }, []);
 
-  const currentNav = ALL_NAV_ITEMS.find((item) =>
-    item.path === '/'
-      ? location.pathname === '/'
-      : location.pathname.startsWith(item.path),
-  );
+  const navTitle = usePageTitle();
 
   const finance = financeAccess(roleId);
   const firstTwoNames = role.personaName.split(' ').slice(0, 2).join(' ');
   const isDashboard = location.pathname === '/';
   const pageTitle = isDashboard
     ? `${greeting}, ${firstTwoNames}`
-    : currentNav?.label ?? 'Gracefields';
+    : navTitle;
 
   const handleSelectRole = (nextId: UserRoleId) => {
     setRoleId(nextId);

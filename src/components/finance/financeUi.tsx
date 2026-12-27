@@ -1,3 +1,4 @@
+import { HeroTitle } from '../layout/HeroTitle';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -181,7 +182,7 @@ export function FinanceHeroCard({
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{title}</h2>
+            <HeroTitle title={title} />
             {chip && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">{chip}</span>}
             {status}
             <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
@@ -361,12 +362,16 @@ export function TrendChip({ now, prev, invert = false, label }: { now: number; p
 }
 
 export function KpiTile({ icon, value, label, trend, float = false }: { icon: ReactNode; value: ReactNode; label: string; trend?: ReactNode; float?: boolean }) {
+  // The same figure card as every other module: icon square, big number, label underneath.
+  const size = typeof value === 'string' && value.length > 12 ? 'text-[20px]' : typeof value === 'string' && value.length > 9 ? 'text-[24px]' : 'text-[28px]';
   return (
-    <div className={`min-w-0 rounded-2xl border border-[#DDE0E6] bg-white p-4 sm:p-5 ${float ? 'shadow-[0_10px_28px_rgba(27,42,78,0.12)]' : ''}`}>
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF1F6] text-[#2B4373]">{icon}</div>
-      <p className="mt-3 text-[16px] leading-tight font-bold break-words text-[#1B2A4E] tabular-nums sm:text-[22px]">{value}</p>
-      <p className="text-[12.5px] font-semibold text-[#5C636B]">{label}</p>
-      {trend && <div className="mt-2">{trend}</div>}
+    <div className={`gf-card flex min-w-0 items-center gap-3.5 p-4 sm:p-5 ${float ? 'gf-card-float' : ''}`}>
+      <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#E8ECF5] text-[#1B2A4E] sm:flex [&_svg]:h-5 [&_svg]:w-5">{icon}</span>
+      <div className="min-w-0">
+        <p className={`${size} font-extrabold leading-none break-words tabular-nums text-[#1B2A4E]`}>{value}</p>
+        <p className="mt-1 text-[12px] font-semibold leading-tight text-[#8A919A]">{label}</p>
+        {trend && <div className="mt-1.5">{trend}</div>}
+      </div>
     </div>
   );
 }
@@ -440,7 +445,7 @@ export function EntryTypePill({ e }: { e: Pick<FinanceEntry, 'type' | 'direction
 export function KpiRow({ children, float = true }: { children: ReactNode; float?: boolean }) {
   return (
     <div
-      className={`relative z-10 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3 [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 xl:grid-cols-4 [&>*]:w-[76%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto ${float ? '-mt-12 sm:px-4' : ''}`}
+      className={`relative z-10 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3 [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 xl:grid-cols-4 [&>*]:w-[76%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto ${float ? 'gf-metric-row sm:px-4' : ''}`}
       aria-label="Key figures"
     >
       {children}

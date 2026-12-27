@@ -53,7 +53,7 @@ export default function MyDutiesPage() {
     <div className="space-y-6 pb-10">
       <ServicesHeroCard title="My duties" chip={toConfirm ? `${toConfirm} to confirm` : undefined} subtitle={`${me} · confirm, decline or swap your duties`} overlapBelow />
 
-      <section className="relative z-10 -mt-12 grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
+      <section className="gf-metric-row grid grid-cols-2 gap-4 px-1 sm:px-4 xl:grid-cols-4">
         {kpis.map((k) => (
           <div key={k.label} className="gf-card gf-card-float flex items-center gap-3.5 p-4 sm:p-5">
             <span className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] sm:flex ${k.tint}`}><k.icon className="h-5 w-5" /></span>
