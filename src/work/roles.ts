@@ -1,4 +1,4 @@
-import { BookOpen, Baby, CalendarCheck, CheckSquare, ClipboardCheck, Coins, Gauge, HandHeart, Home, ListChecks, LucideIcon, Phone, QrCode, ScanLine, Ticket, UserPlus, Users } from 'lucide-react';
+import { BookOpen, Baby, CalendarCheck, CheckSquare, ClipboardCheck, Coins, Gauge, HandHeart, Home, ListChecks, LucideIcon, Phone, ScanLine, Ticket, UserPlus, UserRound, Users } from 'lucide-react';
 import { isLive } from '../settings/access';
 import { DemoUser } from '../settings/types';
 import { LEGACY_USER } from '../settings/people';
@@ -16,7 +16,7 @@ export interface WorkTab {
 }
 
 export const WORK: Record<WorkRole, { label: string; icon: LucideIcon; tabs: WorkTab[] }> = {
-  akwaaba: { label: 'Akwaaba', icon: UserPlus, tabs: [{ id: 'home', label: 'Home', icon: Home }, { id: 'visitors', label: 'Visitors', icon: Users }, { id: 'register', label: 'Register', icon: UserPlus, centre: true }, { id: 'qr', label: 'Show QR', icon: QrCode }, { id: 'desk', label: 'Usher desk', icon: ScanLine }] },
+  akwaaba: { label: 'Akwaaba', icon: UserPlus, tabs: [{ id: 'home', label: 'Home', icon: Home }, { id: 'visitors', label: 'Visitors', icon: Users }, { id: 'register', label: 'Register', icon: UserPlus, centre: true }, { id: 'desk', label: 'Usher desk', icon: ScanLine }, { id: 'me', label: 'Me', icon: UserRound }] },
   outreach: { label: 'Outreach', icon: Phone, tabs: [{ id: 'home', label: 'My calls', icon: Phone }, { id: 'visitors', label: 'Visitors', icon: Users }, { id: 'board', label: 'Team', icon: ListChecks }] },
   leader: { label: 'My group', icon: Users, tabs: [{ id: 'home', label: 'My group', icon: Home }, { id: 'rollcall', label: 'Roll call', icon: ClipboardCheck, centre: true }, { id: 'members', label: 'Members', icon: Users }] },
   teacher: { label: 'My class', icon: BookOpen, tabs: [{ id: 'home', label: 'My class', icon: Home }, { id: 'rollcall', label: 'Roll call', icon: ClipboardCheck, centre: true }] },
@@ -30,6 +30,7 @@ export const WORK: Record<WorkRole, { label: string; icon: LucideIcon; tabs: Wor
 /** Which work roles each Settings role opens. Access rules stay with the role: these are only the phone screens. */
 const FROM_ROLE: Record<string, WorkRole[]> = {
   akwaaba: ['akwaaba'],
+  'akwaaba-lead': ['akwaaba'],
   usher: ['akwaaba', 'children', 'events'],
   'outreach-lead': ['outreach'],
   'outreach-member': ['outreach'],

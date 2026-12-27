@@ -9,6 +9,7 @@ import { PreviewRolePicker } from '../components/member/PreviewRolePicker';
 import { WORK, WorkRole, lastRole, rememberRole, workRolesOf, workVerified } from './roles';
 import { AkwaabaHome, RegisterVisitor, ShowQr, VisitorsList } from './AkwaabaScreens';
 import { UsherDesk } from './UsherDesk';
+import { AkwaabaApp } from '../akwaaba/AkwaabaApp';
 import { OutreachBoard, OutreachHome } from './OutreachScreens';
 import { GroupHome, GroupMembers, RollCall } from './LeaderScreens';
 import { ClassHome, ClassRollCall } from './TeacherScreens';
@@ -57,6 +58,8 @@ export function WorkPage() {
   // Staff sign in with the two factor step, once per session.
   if (!workVerified()) return <Navigate to={`/login?work=${roleId}`} replace />;
   const go = (r: WorkRole, t = 'home') => setParams({ role: r, tab: t });
+  // Akwaaba has its own phone shell (AK1 to AK5): its header, sheet and bar.
+  if (role === 'akwaaba') return <AkwaabaApp tab={params.get('tab') ?? 'home'} go={(t) => go('akwaaba', t)} mine={mine} onRole={(r) => go(r)} />;
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-p-page text-p-body text-p-text" data-work-shell={role ?? 'none'}>

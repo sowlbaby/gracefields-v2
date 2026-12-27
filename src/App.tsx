@@ -144,7 +144,6 @@ const VisitorProfilePage = lazy(() => import('./pages/VisitorProfilePage').then(
 const VisitorQrPage = lazy(() => import('./pages/VisitorQrPage').then((m) => ({ default: m.VisitorQrPage })));
 const VisitorRegisterPage = lazy(() => import('./pages/VisitorRegisterPage').then((m) => ({ default: m.VisitorRegisterPage })));
 const VisitorsPage = lazy(() => import('./pages/VisitorsPage').then((m) => ({ default: m.VisitorsPage })));
-const AkwaabaCapturePage = lazy(() => import('./pages/mobile/AkwaabaCapturePage').then((m) => ({ default: m.AkwaabaCapturePage })));
 const HomecellRollCallPage = lazy(() => import('./pages/mobile/HomecellRollCallPage').then((m) => ({ default: m.HomecellRollCallPage })));
 const MemberHomePage = lazy(() => import('./pages/mobile/MemberHomePage').then((m) => ({ default: m.MemberHomePage })));
 const WorkPage = lazy(() => import('./work/WorkPage').then((m) => ({ default: m.WorkPage })));
@@ -176,6 +175,7 @@ export default function App() {
                     <Route path="/pwa-preview" element={<PwaPreviewPage />} />
                     <Route path="/welcome" element={<WelcomePage />} />
                     <Route path="/work" element={<WorkPage />} />
+                    <Route path="/mobile/akwaaba" element={<Navigate to="/work?role=akwaaba" replace />} />
                     <Route path="/welcome/sign-in" element={<SignInPage />} />
                     <Route path="/welcome/new" element={<SignInPage start="new" />} />
                     <Route path="/welcome/setup" element={<SetupPage />} />
@@ -298,7 +298,6 @@ export default function App() {
                         <Route path="approvals" element={<ApprovalsPage />} />
                         <Route path=":page" element={<SettingsRegistryPage />} />
                       </Route>
-                      <Route path="/mobile/akwaaba" element={<FeatureGate feature="visitors"><AkwaabaCapturePage /></FeatureGate>} />
                       <Route path="/mobile/outreach" element={<FeatureGate feature="visitors"><OutreachTaskPage /></FeatureGate>} />
                       <Route path="/mobile/rollcall" element={<FeatureGate feature="groups.homecells"><HomecellRollCallPage /></FeatureGate>} />
                       <Route path="/mobile/member" element={<MemberHomePage />} />

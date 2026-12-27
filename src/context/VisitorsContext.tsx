@@ -58,6 +58,10 @@ export interface VisitorRegistrationInput {
   consentVersion?: number;
   source?: 'Registration' | 'QR' | 'Paper entry';
   visitDate?: string;
+  /** Consent per channel, from Akwaaba. Without it the single consent answer applies to all three. */
+  channels?: { sms: boolean; whatsapp: boolean; call: boolean };
+  /** The Outreach owner already picked by the Akwaaba rule (F2). */
+  owner?: { name: string; initials: string };
 }
 
 export interface VisitorRegistrationResult {
@@ -445,7 +449,7 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
     }
 
     // === New visitor: create single PersonRecord + FollowUpTask ===
-    const assignee = assign(input.locality, input.branchName);
+    const assignee = input.owner ?? assign(input.locality, input.branchName);
     const branchObj =
       BRANCHES.find((b) => b.name === input.branchName) ??
       BRANCHES.find((b) => b.id === 'ahodwo') ??
@@ -504,9 +508,9 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
       emergencyName: 'Pending',
       emergencyRelation: '—',
       emergencyPhone: '—',
-      consentSms: input.consent,
-      consentWhatsapp: input.consent,
-      consentCall: input.consent,
+      consentSms: input.channels?.sms ?? input.consent,
+      consentWhatsapp: input.channels?.whatsapp ?? input.consent,
+      consentCall: input.channels?.call ?? input.consent,
       consentDate: dateLabel,
       consentVersion: input.consentVersion,
       optOuts: [],
