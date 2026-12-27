@@ -144,7 +144,7 @@ export function FinancePage() {
   if (!access) {
     return (
       <div className="space-y-6 pb-10">
-        <FinanceHeroCard title="Finance" subtitle="Ledgers, giving and weekly reports" />
+        <FinanceHeroCard title="Finance & Giving" subtitle="Ledgers, giving and weekly reports" />
         <FinCard>
           <div className="flex flex-col items-center gap-2 py-10 text-center">
             <Lock className="h-8 w-8 text-[#8A919A]" />
@@ -168,7 +168,7 @@ export function FinancePage() {
       )}
       <GivingQuestionsPanel />
       <FinanceHeroCard
-        title="Finance"
+        title="Finance & Giving"
         chip={isChurch ? 'December 2026' : weekLabel(CURRENT_WEEK)}
         subtitle={
           isChurch

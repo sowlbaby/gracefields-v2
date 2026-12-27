@@ -357,7 +357,7 @@ function SettingsFrame() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => openCategory(c.id)}
                   onKeyDown={(e) => onTabKey(e, i)}
-                  className={`relative inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] ${
+                  className={`relative inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] ${
                     selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'
                   }`}
                 >

@@ -27,7 +27,7 @@ export const ALL_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'visitors',
-    label: 'Visitors & Follow up',
+    label: 'Visitors',
     path: '/visitors',
     icon: 'UserPlus',
     section: 'core',
@@ -67,7 +67,7 @@ export const ALL_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'services',
-    label: 'Services & Planning',
+    label: 'Services & Events',
     path: '/services',
     icon: 'CalendarClock',
     section: 'core',

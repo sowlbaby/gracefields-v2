@@ -118,7 +118,7 @@ export function CommunicationLayout() {
                       to={`/communication/${t.id}`}
                       aria-current={selected ? 'page' : undefined}
                       onKeyDown={(e) => onTabKey(e, i)}
-                      className={`inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] sm:h-9 ${selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
+                      className={`inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] sm:h-9 ${selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
                       {t.label}

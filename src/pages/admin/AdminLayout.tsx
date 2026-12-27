@@ -94,27 +94,28 @@ export function AdminLayout() {
         {/* Single TopBar (AppShell omits the outer TopBar for /admin) */}
         <TopBar />
 
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col px-5 sm:px-8">
+        <div className="mx-auto flex w-full max-w-[1400px] flex-col px-4 sm:px-8">
           {/* Navy hero band with top-bar tabs */}
           <section
-            className={`shrink-0 rounded-[20px] bg-[#1B2A4E] px-5 pt-5 text-white sm:px-7 sm:pt-6 ${
-              isOverview ? 'pb-16 sm:pb-[72px]' : 'pb-5 sm:pb-6'
+            className={`gf-hero-gradient shrink-0 rounded-[28px] px-5 pt-5 text-white sm:px-8 sm:pt-7 ${
+              isOverview ? 'pb-16' : 'pb-5 sm:pb-7'
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-[22px] font-bold tracking-tight text-white sm:text-[26px]">
+                <h2 className="text-[24px] font-bold text-white sm:text-[28px]">
                   Administration
-                </h1>
-                <span className="rounded-full bg-[#2B4373] px-3 py-1 text-[11.5px] font-bold text-white">
+                </h2>
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
                   {branchLabel}
                 </span>
                 <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
                 <InfoTooltip text={`Viewing as ${user.name}. Switch roles in the top bar to check branch and level visibility.`} />
               </div>
+              <p className="hidden text-[13px] font-medium text-white/75 sm:block">Documents, assets, bookings, meetings, requests, records and compliance.</p>
             </div>
 
-            <div className="mt-4 max-w-full overflow-x-auto gf-no-scrollbar sm:mt-5">
+            <div className="mt-4 max-w-full overflow-x-auto gf-no-scrollbar sm:mt-6">
               <div role="tablist" aria-label="Administration sections" className="inline-flex rounded-full bg-white/10 p-1">
                 {tabs.map((tab) => {
                   const selected = currentTab?.id === tab.id;
@@ -125,7 +126,7 @@ export function AdminLayout() {
                       role="tab"
                       aria-selected={selected}
                       onClick={() => navigate(tab.basePath)}
-                      className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] ${
+                      className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] ${
                         selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'
                       }`}
                     >

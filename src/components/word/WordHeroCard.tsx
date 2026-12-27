@@ -37,7 +37,7 @@ function WordSubNav({ badges }: { badges: Partial<Record<WordBadge, number>> }) 
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => navigate(s.path)}
-              className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors ${active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
+              className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
               data-word-nav={s.path}
             >
               <s.icon className="h-4 w-4" />
@@ -60,7 +60,7 @@ export function WordHeroCard({ title, subtitle, chip, tooltip, actions, badges, 
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[26px] font-bold text-white">{title}</h2>
+              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{title}</h2>
               {chip && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold tabular-nums text-white">{chip}</span>}
               <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
               {tooltip && <InfoTooltip text={tooltip} />}

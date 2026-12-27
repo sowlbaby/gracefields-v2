@@ -98,21 +98,21 @@ export function CareLayout() {
   return shell(
     <>
       <section data-hero className="gf-hero-gradient shrink-0 rounded-[28px] px-5 pt-5 pb-5 text-white sm:px-8 sm:pt-7 sm:pb-7">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">Prayer and care</h2>
+              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">Prayer & Care</h2>
               <SampleDataBadge className="hidden !border-white/20 !bg-white/10 !text-white/90 sm:inline-flex" />
             </div>
             <p className="hidden text-[13px] font-medium text-white/75 sm:block">{tab.intro}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           {tab.id !== 'safeguarding' && <WorriedLink onHero />}
           <button
             type="button"
             onClick={() => setHidden((h) => !h)}
             aria-pressed={hidden}
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-[12.5px] font-bold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/14 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39]"
             data-hide-details
           >
             {hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
@@ -135,7 +135,7 @@ export function CareLayout() {
                   aria-current={selected ? 'page' : undefined}
                   onKeyDown={(e) => onTabKey(e, i)}
                   data-care-tab={t.id}
-                  className={`inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] sm:h-9 ${selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
+                  className={`inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] sm:h-9 ${selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   {t.label}

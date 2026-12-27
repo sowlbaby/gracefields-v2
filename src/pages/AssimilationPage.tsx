@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
-  GitMerge,
   Kanban,
   LayoutDashboard,
   MapPin,
@@ -36,7 +35,7 @@ import { PersonJourneyView } from '../components/assimilation/PersonJourneyView'
 import { AkwaabaHub } from '../components/assimilation/AkwaabaHub';
 import { FollowUpHub } from '../components/assimilation/FollowUpHub';
 import { InfoTooltip } from '../components/ui/InfoTooltip';
-import { Modal } from '../components/ui';
+import { Modal, SampleDataBadge } from '../components/ui';
 import { useSettings } from '../context/SettingsContext';
 import { usePathway } from '../settings/useProcessRules';
 import { completionRuleText, followUpRules, followUpTiming, isStalled, scopeOfName } from '../settings/processes';
@@ -340,23 +339,18 @@ export function AssimilationPage() {
           activeTab === 'overview' ? 'pt-7 pb-16' : 'py-7'
         }`}
       >
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-          {/* Left: Icon, Title, Role context */}
+        <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
+          {/* Left: Title, Role context */}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#A6CE39] text-[#1B2A4E]">
-                <GitMerge className="h-5 w-5" />
-              </span>
-              <h2 className="text-[22px] font-bold text-white sm:text-[26px]">
+              <h2 className="text-[24px] font-bold text-white sm:text-[28px]">
                 Assimilation
               </h2>
-              <span className="rounded-full bg-white/12 px-3 py-1 text-xs font-medium text-white/85">
-                Sample data
-              </span>
+              <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
               <InfoTooltip text="Visitor-to-member pathway across all 8 stages with role preview and rule checks." />
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-white/75">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-white/75">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-semibold text-white">
                 <UserCheck className="h-3.5 w-3.5 text-[#A6CE39]" />
                 {activeRole.label}
@@ -452,7 +446,7 @@ export function AssimilationPage() {
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[12.5px] font-bold transition-colors ${
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
                 activeTab === 'overview'
                   ? 'bg-white text-[#1B2A4E]'
                   : 'text-white/80 hover:text-white'
@@ -464,7 +458,7 @@ export function AssimilationPage() {
             <button
               type="button"
               onClick={() => setActiveTab('board')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[12.5px] font-bold transition-colors ${
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
                 activeTab === 'board'
                   ? 'bg-white text-[#1B2A4E]'
                   : 'text-white/80 hover:text-white'
@@ -481,7 +475,7 @@ export function AssimilationPage() {
             <button
               type="button"
               onClick={() => setActiveTab('journey')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[12.5px] font-bold transition-colors ${
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
                 activeTab === 'journey'
                   ? 'bg-white text-[#1B2A4E]'
                   : 'text-white/80 hover:text-white'
@@ -493,7 +487,7 @@ export function AssimilationPage() {
             <button
               type="button"
               onClick={() => setActiveTab('akwaaba')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[12.5px] font-bold transition-colors ${
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
                 activeTab === 'akwaaba'
                   ? 'bg-white text-[#1B2A4E]'
                   : 'text-white/80 hover:text-white'
@@ -505,7 +499,7 @@ export function AssimilationPage() {
             <button
               type="button"
               onClick={() => setActiveTab('followup')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[12.5px] font-bold transition-colors ${
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
                 activeTab === 'followup'
                   ? 'bg-white text-[#1B2A4E]'
                   : 'text-white/80 hover:text-white'

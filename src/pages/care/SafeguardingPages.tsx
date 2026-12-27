@@ -31,7 +31,7 @@ export function WorriedLink({ onHero = false }: { onHero?: boolean }) {
   return (
     <Link
       to="/care/worried"
-      className={`inline-flex h-11 items-center gap-2 rounded-full px-4 text-[12.5px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] ${onHero ? 'bg-white/10 text-white hover:bg-white/20' : 'border border-[#DDE0E6] bg-white text-[#1B2A4E] hover:bg-[#F4F6FA]'}`}
+      className={`inline-flex h-11 items-center gap-2 rounded-full px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] ${onHero ? 'bg-white/14 text-[13px] font-semibold text-white hover:bg-white/22' : 'border border-[#DDE0E6] bg-white text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F4F6FA]'}`}
       data-worried-link
     >
       <ShieldAlert className="h-4 w-4" aria-hidden="true" />

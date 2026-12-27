@@ -1,3 +1,4 @@
+import { SampleDataBadge } from '../components/ui';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -144,22 +145,17 @@ export function PastorDashboardPage() {
     <div className="space-y-6">
       {/* === 1. HERO BAND + 3 OVERLAPPING KPI CARDS === */}
       <section aria-label="Pastoral overview">
-        <div className="gf-hero-gradient rounded-[28px] px-6 pt-7 pb-20 text-white sm:px-9 sm:pt-8 sm:pb-24">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5">
-                <span className="rounded-full bg-white/14 px-3 py-1 text-xs font-semibold text-white/90">
-                  Ahodwo (Main)
-                </span>
-                <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/75">
-                  Sample data
-                </span>
+        <div className="gf-hero-gradient rounded-[28px] px-6 pt-7 pb-16 text-white sm:px-8">
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-[24px] font-bold text-white sm:text-[28px]">Pastor View</h2>
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">Ahodwo (Main)</span>
+                <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />
               </div>
-              <p className="text-lg font-medium text-white/90 sm:text-xl">
-                Weekly care list ready for review.
-              </p>
+              <p className="text-[13px] font-medium text-white/75">Weekly care list ready for review.</p>
             </div>
-            <div className="flex items-center gap-2 rounded-full bg-white/12 px-4 py-2 text-[13px] font-semibold text-white">
+            <div className="inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-white/14 px-4 text-[13px] font-semibold text-white lg:self-auto">
               <Lock className="h-4 w-4 text-[#A6CE39]" aria-hidden="true" />
               Branch-scoped view
             </div>

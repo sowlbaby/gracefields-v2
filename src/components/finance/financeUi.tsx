@@ -106,7 +106,7 @@ function FinanceSubNav() {
   }, [open]);
 
   const pill = (active: boolean) =>
-    `inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors ${active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`;
+    `inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`;
   return (
     <nav aria-label="Finance module sections" className="flex max-w-full items-center gap-1 rounded-full bg-white/10 p-1 sm:inline-flex">
       <div className="flex min-w-0 overflow-x-auto gf-no-scrollbar">
@@ -181,7 +181,7 @@ export function FinanceHeroCard({
       <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[26px] font-bold text-white">{title}</h2>
+            <h2 className="text-[24px] font-bold text-white sm:text-[28px]">{title}</h2>
             {chip && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">{chip}</span>}
             {status}
             <SampleDataBadge className="!border-white/20 !bg-white/10 !text-white/90" />

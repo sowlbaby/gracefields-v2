@@ -58,7 +58,7 @@ export function VisitorsSubNav({ variant = 'default' }: VisitorsSubNavProps) {
                 key={item.path}
                 type="button"
                 onClick={() => navigate(item.path)}
-                className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors ${
+                className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
                   active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'
                 }`}
               >

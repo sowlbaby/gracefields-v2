@@ -118,7 +118,7 @@ function ServicesHome() {
   return (
     <div className="space-y-6 pb-10">
       <ServicesHeroCard
-        title="Services & events"
+        title="Services & Events"
         chip={`${thisWeek.length} this week`}
         subtitle={`${scope === 'all' ? 'All 9 locations' : scope} · week of ${fmtDay(monday, { day: 'numeric', month: 'short' })} to ${fmtDay(sunday, { day: 'numeric', month: 'short', year: 'numeric' })}`}
         tooltip="Plan services, rosters and events. Weekly schedules go Resident Pastor > Head of Administration > General Overseer."

@@ -148,8 +148,8 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
   return (
     <header className="px-5 pt-6 pb-4 sm:px-8">
       <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-4">
-        {/* Left: Greeting + Date + Next Service Countdown */}
-        <div className="flex min-w-0 items-center gap-3">
+        {/* Left: Greeting + Date + Next Service Countdown. Left and right share the spare width equally, so the search sits in the same place on every page. */}
+        <div className="flex min-w-0 flex-1 items-center gap-3 md:basis-0">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
@@ -199,7 +199,7 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
         )}
 
         {/* Right: Role switcher + Quick Add (+) + Bell with count + Avatar */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5 md:min-w-max md:flex-1 md:basis-0">
           {/* Finance level badge, so treasurers always know which ledger level they're in */}
           {finance?.badge && (
             <span
