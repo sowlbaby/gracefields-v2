@@ -110,10 +110,15 @@ export function ProfilePanel() {
                     Remove
                   </button>
                 )}
+                {!church.logoWide && (
+                  <button type="button" disabled={!canEdit} onClick={() => save('church.logo', 'official', 'The official logo is back.')} className={btnGhost} data-logo-official>
+                    Use the official logo
+                  </button>
+                )}
               </div>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={onLogo} className="hidden" aria-label="Logo file" />
             </div>
-            <p className={`mt-2 ${note}`}>PNG, JPG or SVG up to 200 KB. Without a logo the short name shows in a badge.</p>
+            <p className={`mt-2 ${note}`}>The official Gracefields logo shows by default. Upload a PNG, JPG or SVG up to 200 KB to replace it. Without a logo the short name shows in a badge.</p>
             <UsedInLine def={SETTING_MAP['church.logo']} />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -164,6 +169,8 @@ function ContrastLine({ ok, text }: { ok: boolean; text: string }) {
 /** The church logo, or its short name on the accent colour. */
 export function LogoBadge({ size = 40, className = '' }: { size?: number; className?: string }) {
   const church = useChurch();
+  // The official logo is a wide wordmark: same height, wider, on a white chip so it reads on navy too.
+  if (church.logoWide) return <img src={church.logo!} alt={`${church.name} logo`} height={size} className={`shrink-0 rounded-[12px] bg-white object-contain px-1.5 ${className}`} style={{ height: size, width: 'auto', maxWidth: size * 2.6 }} />;
   if (church.logo) return <img src={church.logo} alt={`${church.name} logo`} width={size} height={size} className={`shrink-0 rounded-[12px] bg-white object-contain ${className}`} style={{ width: size, height: size }} />;
   return (
     <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-[13px] font-extrabold tracking-tight ${className}`} style={{ width: size, height: size, backgroundColor: church.accent, color: church.primary, fontSize: Math.round(size / 3) }}>
@@ -181,7 +188,7 @@ export function ReportHeader({ title, subtitle, primary, accent, className = '' 
     <div className={`overflow-hidden rounded-[14px] border border-[#D3D8E0] ${className}`}>
       <div className="flex items-center gap-3 px-5 py-4 text-white" style={{ backgroundColor: p }}>
         {church.logo ? (
-          <img src={church.logo} alt="" className="h-11 w-11 rounded-[10px] bg-white object-contain" />
+          <img src={church.logo} alt="" className={`h-11 rounded-[10px] bg-white object-contain ${church.logoWide ? 'w-auto px-1.5' : 'w-11'}`} />
         ) : (
           <span className="flex h-11 w-11 items-center justify-center rounded-[10px] text-[14px] font-extrabold" style={{ backgroundColor: a, color: p }}>{church.shortName}</span>
         )}

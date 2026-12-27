@@ -90,7 +90,7 @@ export function VisitorQrPage() {
             <div className="min-h-[640px] bg-[#F4F6FA]">
               <header className="gf-hero-gradient px-6 pt-8 pb-10 text-center text-white">
                 <LogoBadge size={48} className="mx-auto" />
-                <h3 className="mt-3 text-[19px] font-bold text-white">{church.name}</h3>
+                <h3 className={church.nameInLogo ? 'sr-only' : 'mt-3 text-[19px] font-bold text-white'}>{church.name}</h3>
                 <p className="mt-1 text-[12px] text-white/75">Welcome! Please sign in</p>
               </header>
 

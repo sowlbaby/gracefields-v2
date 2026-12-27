@@ -12,7 +12,7 @@
   .art { background: #E8ECF5; padding: 24px 24px 0; }
   .art img { display: block; height: 140px; width: auto; max-width: 100%; margin: 0 auto; }
   .body { padding: 24px; }
-  .logo { width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 16px; background: #1B2A4E; color: #A6CE39; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .logo { display: block; height: 64px; width: auto; margin: 0 auto 16px; }
   h1 { margin: 0 0 8px; font-size: 1.5rem; color: #1B2A4E; }
   p { margin: 0 0 20px; }
   button { min-height: 48px; width: 100%; border: 0; min-height: 56px; border-radius: 16px; background: #A6CE39; color: #1B2A4E; font: 700 16px system-ui, sans-serif; cursor: pointer; }
@@ -23,7 +23,7 @@
 <main>
   <div class="art"><img src="/illustrations/church-320.webp" alt="" onerror="this.parentNode.remove()"></div>
   <div class="body">
-    <div class="logo" aria-hidden="true">GF</div>
+    <img class="logo" src="/brand/gracefields-logo.webp" alt="Gracefields Chapel" onerror="this.remove()">
     <h1>You are offline</h1>
     <p>Check your connection. Your check in and messages wait and send when you are back online.</p>
     <button type="button" onclick="location.reload()">Try again</button>

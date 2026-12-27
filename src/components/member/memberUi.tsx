@@ -1,6 +1,7 @@
 import { ButtonHTMLAttributes, ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2 } from 'lucide-react';
 import { t } from '../../member/i18n';
+import { useChurch } from '../../settings/useProcessRules';
 import { FieldPattern, Illustration } from '../pwa';
 import type { ArtName } from '../pwa';
 import { PreviewRolePicker } from './PreviewRolePicker';
@@ -22,6 +23,13 @@ export function TextButton({ className = '', ...p }: ButtonHTMLAttributes<HTMLBu
   return <button type="button" {...p} className={`inline-flex min-h-12 items-center justify-center rounded-p-ctl px-3 text-p-body font-bold text-p-navy underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-p-navy ${className}`} />;
 }
 
+/** The church logo from Settings: the official wordmark on a white chip (it reads on navy and light), an upload, or the short name. */
+export function ChurchLogo({ height = 44, className = '' }: { height?: number; className?: string }) {
+  const church = useChurch();
+  if (church.logo) return <img src={church.logo} alt={`${church.name} logo`} height={height} className={`shrink-0 rounded-p-ctl bg-white object-contain ${church.logoWide ? 'px-2 py-1' : ''} ${className}`} style={church.logoWide ? { height, width: 'auto' } : { height, width: height }} data-church-logo />;
+  return <span className={`flex shrink-0 items-center justify-center rounded-p-ctl bg-p-lemon font-bold text-p-navy ${className}`} style={{ height, width: height }} aria-label={`${church.name} logo`} data-church-logo>{church.shortName}</span>;
+}
+
 /**
  * Sign in screens (T5, and T8 for Welcome): a navy top with field rows, the church mark and the title,
  * then a light sheet with the content. Works from 360px wide.
@@ -31,7 +39,7 @@ export function AuthScreen({ title, intro, art, progress, calm, children, onBack
     return (
       <div className="min-h-[100dvh] bg-p-page px-4 text-p-body text-p-text p-sm:px-5" style={{ paddingTop: 'calc(24px + var(--p-safe-top))', paddingBottom: 'max(24px, var(--p-safe-bottom))' }} data-member-auth={testId}>
         <div className="mx-auto w-full max-w-[440px]">
-          <span className="flex h-11 w-11 items-center justify-center rounded-p-ctl bg-p-navy text-p-body font-bold text-p-lemon" aria-hidden="true">GF</span>
+          <ChurchLogo height={52} className="border border-p-line" />
           {title && <h1 className="mt-8 text-p-title font-bold text-p-navy">{title}</h1>}
           {intro && <p className="mt-1 text-p-body text-p-quiet">{intro}</p>}
           <div className="mt-6 space-y-4">{children}</div>
@@ -53,8 +61,7 @@ export function AuthScreen({ title, intro, art, progress, calm, children, onBack
               </button>
             ) : (
               <span className="flex items-center gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-p-ctl bg-p-lemon text-p-body font-bold text-p-navy" aria-hidden="true">GF</span>
-                <span className="text-p-body font-bold text-p-on-navy">Gracefields Chapel</span>
+                <ChurchLogo height={48} />
               </span>
             )}
             <span className="rounded-full bg-p-blue px-3 py-1 text-p-label font-bold text-p-on-navy">{t('common.sample')}</span>

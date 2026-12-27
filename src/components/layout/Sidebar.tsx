@@ -183,7 +183,19 @@ export function Sidebar({
           className="rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39]"
         >
           {isCollapsed ? (
-            <LogoBadge size={40} className="gf-logo-shine" />
+            church.logoWide ? (
+              // The wordmark is too wide for the narrow bar: the short name badge stands in.
+              <span aria-hidden="true" className="gf-logo-shine flex h-10 w-10 items-center justify-center rounded-[13px] text-[13px] font-extrabold tracking-tight" style={{ backgroundColor: church.accent, color: church.primary }}>{church.shortName}</span>
+            ) : (
+              <LogoBadge size={40} className="gf-logo-shine" />
+            )
+          ) : church.logoWide ? (
+            <span className="flex flex-col items-start gap-1.5">
+              <LogoBadge size={48} />
+              {/* The wordmark says Gracefields Chapel; a different church name shows under it. */}
+              {church.nameInLogo ? <span className="sr-only">{church.name}</span> : <span className="block max-w-[180px] truncate text-[13px] font-bold text-white">{church.name}</span>}
+              <span className="text-[12px] font-medium text-white/60">Church management</span>
+            </span>
           ) : (
             <span className="flex items-center gap-3">
               {church.logo && <LogoBadge size={40} />}

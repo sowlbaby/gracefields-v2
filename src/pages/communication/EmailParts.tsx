@@ -4,6 +4,7 @@ import { BLOCK_LABEL, blockProblems, blocksToText, CHURCH_TEMPLATE, EmailBlock, 
 import { fillFields } from '../../comms/rules';
 import { Recipient } from '../../comms/types';
 import { scopeName } from '../../settings/branches';
+import { OFFICIAL_LOGO } from '../../settings/useProcessRules';
 
 const field = 'h-11 w-full rounded-[12px] border border-[#D3D8E0] bg-white px-3 text-[14px] text-[#1B2A4E] focus:outline-none focus:ring-2 focus:ring-[#A6CE39]';
 const KINDS: EmailBlockKind[] = ['heading', 'text', 'image', 'button', 'divider', 'document'];
@@ -120,8 +121,8 @@ export function EmailPreview({ subject, blocks, from, replyTo, person, fields, f
         ) : (
           <>
             <div className="flex items-center gap-2 bg-[#1B2A4E] px-4 py-3">
-              {imagesOff ? <span className="text-[11px] text-white/70">[Gracefields Chapel logo]</span> : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#A6CE39] text-[12px] font-extrabold text-[#1B2A4E]">GC</span>}
-              <span className="text-[14px] font-bold text-white">{CHURCH_TEMPLATE.name}</span>
+              {imagesOff ? <span className="text-[11px] text-white/70">[Gracefields Chapel logo]</span> : <img src={OFFICIAL_LOGO} alt="Gracefields Chapel logo" className="h-9 w-auto rounded-md bg-white px-1.5 py-0.5" />}
+              <span className={imagesOff ? 'text-[14px] font-bold text-white' : 'sr-only'}>{CHURCH_TEMPLATE.name}</span>
             </div>
             <div className="space-y-3 p-4 text-[#363F48]">
               {blocks.map((b) => {

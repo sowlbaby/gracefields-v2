@@ -346,7 +346,7 @@ export function ReportDocument({ doc, church, comment, onComment, printing }: { 
       <div data-report-head className="space-y-4 border-b border-[#E3E7EE] pb-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            {church.logo ? <img src={church.logo} alt="" className="h-11 w-11 rounded-[10px] object-contain" /> : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#1B2A4E] text-[14px] font-extrabold text-white" aria-hidden="true">{(church.shortName || church.name).slice(0, 2).toUpperCase()}</span>}
+            {church.logo ? <img src={church.logo} alt="" className={`h-11 rounded-[10px] object-contain ${church.logoWide ? 'w-auto' : 'w-11'}`} /> : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#1B2A4E] text-[14px] font-extrabold text-white" aria-hidden="true">{(church.shortName || church.name).slice(0, 2).toUpperCase()}</span>}
             <div className="min-w-0">
               <p className="text-[12.5px] font-bold uppercase tracking-wide text-[#2E9C8F]">{church.name}</p>
               <h1 className="text-[22px] font-extrabold leading-tight text-[#1B2A4E]">{doc.def.title}</h1>

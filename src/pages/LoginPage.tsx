@@ -101,7 +101,7 @@ export function LoginPage() {
               <LogoBadge size={44} />
               <div>
                 <p className="text-lg font-bold tracking-tight text-white">
-                  {church.name} CMS
+                  {church.nameInLogo ? 'Church management' : `${church.name} CMS`}
                 </p>
                 <p className="text-xs text-white/70">
                   Ahodwo, Nhyiaeso, Kumasi
@@ -136,7 +136,7 @@ export function LoginPage() {
             <div className="mb-8 flex items-center justify-between lg:hidden">
               <div className="inline-flex items-center gap-2.5">
                 <LogoBadge size={36} />
-                <span className="text-base font-bold text-[#1B2A4E]">
+                <span className={church.nameInLogo ? 'sr-only' : 'text-base font-bold text-[#1B2A4E]'}>
                   {church.name}
                 </span>
               </div>

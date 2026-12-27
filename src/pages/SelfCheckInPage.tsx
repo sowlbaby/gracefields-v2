@@ -229,7 +229,7 @@ function SelfCheckInFlow() {
 
         <header className="gf-hero-gradient px-6 pt-8 pb-12 text-center text-white">
           <LogoBadge size={48} className="mx-auto" />
-          <h1 className="mt-3 text-[19px] font-bold text-white">{church.name}</h1>
+          <h1 className={church.nameInLogo ? 'sr-only' : 'mt-3 text-[19px] font-bold text-white'}>{church.name}</h1>
           <p className="mt-1 text-[12.5px] text-white/70">Self check in</p>
         </header>
 

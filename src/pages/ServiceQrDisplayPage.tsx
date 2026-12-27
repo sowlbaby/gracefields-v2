@@ -90,7 +90,7 @@ export function ServiceQrDisplayPage() {
         <div className="flex items-center gap-3">
           <LogoBadge size={44} />
           <div>
-            <p className="text-[18px] font-bold leading-tight">{church.name}</p>
+            <p className={church.nameInLogo ? 'sr-only' : 'text-[18px] font-bold leading-tight'}>{church.name}</p>
             <p className="text-[12px] font-medium text-white/60">Self check in</p>
           </div>
         </div>

@@ -16,6 +16,7 @@ import { DemoUser } from '../../settings/types';
 import { NotificationBell } from '../layout/NotificationBell';
 import { PinLock } from './PinLock';
 import { PreviewRolePicker } from './PreviewRolePicker';
+import { ChurchLogo } from './memberUi';
 import { SignOutSheet } from './SignOutSheet';
 import { useMemberCheckIn } from '../../member/useCheckIn';
 
@@ -152,8 +153,7 @@ export function MemberShell() {
       {/* Desktop: the same items in the dark blue sidebar. */}
       <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col bg-p-navy px-3 py-5 lg:flex" aria-label={t('nav.main')}>
         <div className="flex items-center gap-3 px-3 pb-6">
-          <span className="flex h-10 w-10 items-center justify-center rounded-p-ctl bg-white/10 text-p-body font-bold text-p-lemon" aria-hidden="true">GF</span>
-          <span className="text-p-body font-bold text-white">Gracefields</span>
+          <ChurchLogo height={52} />
         </div>
         <nav className="flex-1 space-y-1">
           {items.map((i) => (

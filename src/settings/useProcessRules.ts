@@ -73,6 +73,9 @@ export function useFinanceLists(ledger?: string) {
   );
 }
 
+/** The official Gracefields wordmark (dark blue and green on white). */
+export const OFFICIAL_LOGO = '/brand/gracefields-logo.webp';
+
 /** Church name, short name, logo and colours from Settings > Profile and branding. */
 export function useChurch() {
   const name = useSettingValue<string>('church.name');
@@ -80,7 +83,9 @@ export function useChurch() {
   const logo = useSettingValue<string>('church.logo');
   const primary = useSettingValue<string>('church.primary');
   const accent = useSettingValue<string>('church.accent');
-  return { name, shortName, logo: logo.startsWith('data:image') ? logo : null, primary, accent };
+  // 'official' is the Gracefields wordmark in public/brand; an upload is a data URL; 'none' shows the short name.
+  const official = logo === 'official';
+  return { name, shortName, logo: logo.startsWith('data:image') ? logo : official ? OFFICIAL_LOGO : null, logoWide: official, nameInLogo: official && name.trim().toLowerCase() === 'gracefields chapel', primary, accent };
 }
 
 /** Church terms from Settings > Words and lists. `term('Visitors')` returns the church's own word. */
