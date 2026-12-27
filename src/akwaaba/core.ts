@@ -68,6 +68,8 @@ export interface Draft {
   /** 13 to 17: the parent or guardian we contact instead (F7). */
   guardianName: string;
   guardianPhone: string;
+  /** F9: at camp, conventions and outreach the event is the source. */
+  event: string;
 }
 
 export const emptyDraft = (): Draft => ({
@@ -91,6 +93,7 @@ export const emptyDraft = (): Draft => ({
   parentKey: '',
   guardianName: '',
   guardianPhone: '',
+  event: '',
 });
 
 /** "Add family member" keeps phone, area and how they heard, links to the person just saved, and skips the number page. */
@@ -114,8 +117,11 @@ export function pageErrors(d: Draft, page: Page): Partial<Record<DraftField, AkK
     else if (d.ageGroup === 'youth' && !d.parentKey && !phoneComplete(d.guardianPhone)) e.guardian = 'err.youthPhone';
   }
   // A child is recorded through the parent and never contacted, so there is nothing to ask.
+  // F6: with no phone the only way to reach them is through the person who invited them, and only if they agree.
   if (page === 3 && d.ageGroup !== 'child') {
-    if (!d.contact) e.contact = 'err.contact';
+    if (d.noPhone && d.ageGroup === 'adult') {
+      if (d.invitedBy.trim() && !d.contact) e.contact = 'err.contact';
+    } else if (!d.contact) e.contact = 'err.contact';
     else if (d.contact === 'yes' && !d.channels.length) e.contact = 'err.channels';
   }
   return e;
@@ -198,6 +204,12 @@ export function chooseSession(open: AkSession[], storedId: string | null): AkSes
   return open.find((s) => s.id === storedId) ?? null;
 }
 
+/** "7:00 AM" from an ISO time, on this phone's clock. */
+export const clock = (iso: string) => {
+  const d = new Date(iso);
+  return time12(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
+};
+
 /** "4:00 PM" from "16:00". */
 export function time12(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
@@ -267,6 +279,17 @@ export interface AkRecord {
   familyOf?: string[];
   /** A similar name is already on file: the Church Secretary reviews it. Never merged here. */
   review?: string;
+  /** The contact choice as the visitor answered it: the wording, its version and the time (audit). */
+  consentText?: string;
+  consentVersion?: number;
+  /** F6: no phone, so they agreed to be reached through the person who invited them. */
+  viaInviter?: boolean;
+  /** When the welcome message goes (quiet hours move it to the morning). */
+  smsAt?: string;
+  /** The welcome message failed: the number is to be checked. */
+  checkNumber?: boolean;
+  /** F9: the camp, convention or outreach they came from. */
+  event?: string;
 }
 
 export const newKey = (now = new Date()) => `ak-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -311,7 +334,8 @@ export function welcomeSms(first: string, branch: string, phone: string): string
 
 /** No consent means no SMS, no WhatsApp and no call task. Children are never messaged. Quiet hours hold the message. */
 export function smsFor(r: Pick<AkRecord, 'contact' | 'channels' | 'ageGroup' | 'noPhone'>, hhmm: string, quiet: { start: string; end: string }): SmsState {
-  if (r.contact !== 'yes' || r.ageGroup === 'child' || r.noPhone) return 'none';
+  // One message, to an adult visitor only: never start messages with a young person (F7).
+  if (r.contact !== 'yes' || r.ageGroup !== 'adult' || r.noPhone) return 'none';
   if (!r.channels.some((c) => c === 'sms' || c === 'whatsapp')) return 'none';
   const inQuiet = quiet.start <= quiet.end ? hhmm >= quiet.start && hhmm < quiet.end : hhmm >= quiet.start || hhmm < quiet.end;
   return inQuiet ? 'held' : 'queued';
@@ -391,9 +415,9 @@ export function resultLines(o: Outcome, parentName?: string): string[] {
   if (r.status === 'waiting') return [...lines, t('done.offline')];
   if (r.ageGroup === 'child') return [...lines, parentName ? t('done.child', { parent: parentName }) : t('done.noContact')];
   if (r.contact === 'no') return [...lines, t('done.noContact')];
-  if (r.owner) lines.push(t(contactTarget(r) === 'parent' ? 'done.ownerParent' : 'done.owner', { owner: r.owner.split(' ')[0] }));
+  if (r.owner) lines.push(r.viaInviter ? t('done.ownerInviter', { owner: r.owner.split(' ')[0], inviter: r.invitedBy }) : t(contactTarget(r) === 'parent' ? 'done.ownerParent' : 'done.owner', { owner: r.owner.split(' ')[0] }));
   if (r.sms === 'queued') lines.push(t('done.message'));
-  if (r.sms === 'held') lines.push(t('done.quiet'));
+  if (r.sms === 'held') lines.push(t('done.quiet', { time: r.smsAt ? clock(r.smsAt) : '7:00 AM' }));
   if (r.review) lines.push(t('done.review'));
   return lines;
 }
@@ -475,4 +499,52 @@ export function contactTarget(r: Pick<AkRecord, 'contact' | 'ageGroup' | 'guardi
   if (r.ageGroup === 'child') return r.parentKey ? 'parent' : 'none';
   if (r.ageGroup === 'youth') return r.guardianPhone || r.parentKey ? 'parent' : 'none';
   return 'visitor';
+}
+
+/* ---------------- After save (Part 4) ---------------- */
+
+/** The morning end of quiet hours after `at`, so a late night service's message goes at 7:00 AM. */
+export function sendAt(atIso: string, quiet: { start: string; end: string }): string {
+  const at = new Date(atIso);
+  const hm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  const inQuiet = quiet.start <= quiet.end ? hm >= quiet.start && hm < quiet.end : hm >= quiet.start || hm < quiet.end;
+  if (!inQuiet) return atIso;
+  const [h, m] = quiet.end.split(':').map(Number);
+  const out = new Date(at);
+  out.setHours(h, m, 0, 0);
+  if (out <= at) out.setDate(out.getDate() + 1);
+  return out.toISOString();
+}
+
+export interface FollowRules {
+  firstContactHours: number;
+  attempts: number;
+  escalateTo: string;
+  escalateThen: string;
+}
+
+export interface NextSteps {
+  owner: string;
+  /** F3. No task when they said No (F5), or for a child who is followed up through the parent's record. */
+  task?: { dueAt: string; callBy: string; attempts: number; to: 'visitor' | 'parent' | 'inviter'; chain: string[] };
+  message: { state: SmsState; at?: string };
+  /** F4: what a regular visitor is offered next. */
+  pathway?: string[];
+}
+
+/**
+ * Everything that follows a save (F1 to F5, F10). SERVER: the server runs these steps; the phone shows
+ * the same plan so the usher can say what happens next.
+ */
+export function nextSteps(r: AkRecord, rules: FollowRules, opts: { regular?: boolean; homecell?: string } = {}): NextSteps {
+  const owner = r.owner;
+  const to = contactTarget(r);
+  const opened = Date.parse(r.at);
+  const hours = (h: number) => new Date(opened + h * 3_600_000).toISOString();
+  const reachable = r.contact === 'yes' || (r.contact === 'kept' && to !== 'none');
+  const task = reachable && (to !== 'none' || r.viaInviter)
+    ? { dueAt: hours(rules.firstContactHours), callBy: hours(Math.min(48, rules.firstContactHours)), attempts: rules.attempts, to: r.viaInviter ? 'inviter' as const : to === 'parent' ? 'parent' as const : 'visitor' as const, chain: [owner || rules.escalateTo, rules.escalateTo, rules.escalateThen] }
+    : undefined;
+  const pathway = opts.regular ? ['Sherfields told', 'Offer New Members Class', opts.homecell ? `Homecell: ${opts.homecell}` : 'Homecell by area'] : undefined;
+  return { owner, task, message: { state: r.visit > 1 ? 'none' : r.sms, at: r.smsAt }, pathway };
 }

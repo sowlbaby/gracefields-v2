@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
-  AkRecord, Known, attention, chooseSession, contactTarget, countVisit, dedupeKnown, duplicates, missingOf, recordable, returning, similarName, emptyDraft, familyDraft, firstInvalidPage, formatPhone, isRegular, loadDraft, localPhone, matchPhone,
+  AkRecord, Known, attention, nextSteps, sendAt, chooseSession, contactTarget, countVisit, dedupeKnown, duplicates, missingOf, recordable, returning, similarName, emptyDraft, familyDraft, firstInvalidPage, formatPhone, isRegular, loadDraft, localPhone, matchPhone,
   openSessions, pageErrors, phoneComplete, pickOwner, resultLines, saveDraft, sendOrder, smsFor, todayLine, welcomeSms,
 } from '../core';
 import { AK_BRANCH, AK_SESSIONS, KNOWN, OUTREACH, OUTREACH_LEAD, sampleRecords } from '../sample';
@@ -233,5 +233,66 @@ describe('Akwaaba young people (F7)', () => {
   it('the result tells a young person that we contact their parent or guardian', () => {
     const r = rec({ ageGroup: 'youth', guardianPhone: '050 118 2290', owner: 'Kofi Boateng', status: 'sent', sms: 'none', contact: 'yes' });
     assert.deepEqual(resultLines({ record: r, mode: 'new' }), ['Kofi from Outreach will contact your parent or guardian.']);
+  });
+});
+
+const RULES = { firstContactHours: 72, attempts: 3, escalateTo: 'Outreach lead', escalateThen: 'Resident Pastor' };
+const local = (h: number, m = 0, d = 27) => new Date(2026, 11, d, h, m).toISOString();
+
+describe('Akwaaba after save (Part 4)', () => {
+  it('a first time visitor gets an owner, a task due in 72 hours with a first call inside 48, and 3 contacts (F1, F3)', () => {
+    const s = nextSteps(rec({ at: local(9), owner: 'Kofi Boateng', contact: 'yes', channels: ['call'], sms: 'none' }), RULES);
+    assert.equal(s.owner, 'Kofi Boateng');
+    assert.equal(s.task?.attempts, 3);
+    assert.equal(s.task?.callBy, local(9, 0, 29));
+    assert.equal(s.task?.dueAt, local(9, 0, 30));
+    assert.deepEqual(s.task?.chain, ['Kofi Boateng', 'Outreach lead', 'Resident Pastor']);
+    assert.equal(s.task?.to, 'visitor');
+  });
+
+  it('a visitor who says No gets no message and no call task (check 4, F5)', () => {
+    const r = rec({ contact: 'no', channels: [], sms: smsFor({ contact: 'no', channels: [], ageGroup: 'adult', noPhone: false }, '10:00', { start: '21:00', end: '07:00' }) });
+    const s = nextSteps(r, RULES);
+    assert.equal(s.task, undefined);
+    assert.equal(s.message.state, 'none');
+  });
+
+  it('no visitor is left without an owner (check 5)', () => {
+    for (const area of ['', 'Kaase', 'Nowhere', 'Santasi']) assert.ok(pickOwner(area, OUTREACH, {}, OUTREACH_LEAD));
+    assert.equal(nextSteps(rec({ owner: '' }), RULES).task?.chain[0], 'Outreach lead', 'until the server picks, the lead holds it');
+  });
+
+  it('a young person is followed up through the parent and never gets a message (check 11, F7)', () => {
+    const youth = rec({ ageGroup: 'youth', guardianPhone: '050 118 2290', contact: 'yes', channels: ['sms'] });
+    assert.equal(smsFor(youth, '10:00', { start: '21:00', end: '07:00' }), 'none');
+    assert.equal(nextSteps(youth, RULES).task?.to, 'parent');
+    assert.equal(nextSteps(rec({ ageGroup: 'child', parentKey: 'p', contact: 'no', channels: [] }), RULES).task, undefined);
+  });
+
+  it('no phone: nothing to ask unless there is an inviter, and then only through them if they agree (F6)', () => {
+    const d = { ...emptyDraft(), noPhone: true, first: 'Nana' };
+    assert.equal(pageErrors(d, 3).contact, undefined);
+    assert.equal(pageErrors({ ...d, invitedBy: 'Sis. Akua Danso' }, 3).contact, 'err.contact');
+    const s = nextSteps(rec({ noPhone: true, phone: '', contact: 'yes', channels: [], viaInviter: true, invitedBy: 'Sis. Akua Danso' }), RULES);
+    assert.equal(s.task?.to, 'inviter');
+  });
+
+  it('quiet hours move the welcome message to 7:00 AM; one message, on the first visit only (F10)', () => {
+    const q = { start: '21:00', end: '07:00' };
+    assert.equal(sendAt(local(22, 30), q), local(7, 0, 28), 'a late night service sends next morning');
+    assert.equal(sendAt(local(5, 15), q), local(7, 0, 27), 'an early morning one waits until 7');
+    assert.equal(sendAt(local(10), q), local(10));
+    assert.equal(nextSteps(rec({ visit: 2, sms: 'queued' }), RULES).message.state, 'none');
+  });
+
+  it('a third visit offers the regular visitor steps with a homecell by area (F4)', () => {
+    const s = nextSteps(rec({ visit: 3 }), RULES, { regular: true, homecell: 'Santasi Homecell' });
+    assert.deepEqual(s.pathway, ['Sherfields told', 'Offer New Members Class', 'Homecell: Santasi Homecell']);
+  });
+
+  it('a failed welcome message marks the number to be checked in the sample', () => {
+    const failed = sampleRecords(DAY).filter((r) => r.sms === 'failed');
+    assert.equal(failed.length, 1);
+    assert.ok(failed.every((r) => r.checkNumber));
   });
 });

@@ -64,6 +64,8 @@ export interface VisitorRegistrationInput {
   owner?: { name: string; initials: string };
   /** Under 18: the parent or guardian who is contacted instead (F7). */
   guardian?: { name: string; phone: string };
+  /** F5: they said No, so no call task is made. The owner is still named on the person record. */
+  noContact?: boolean;
 }
 
 export interface VisitorRegistrationResult {
@@ -596,8 +598,8 @@ export function VisitorsProvider({ children }: { children: ReactNode }) {
       attempts: [],
     };
 
-    setTasks((prev) => [newTask, ...prev]);
-    setMetaByTaskId((prev) => ({
+    if (!input.noContact) setTasks((prev) => [newTask, ...prev]);
+    if (!input.noContact) setMetaByTaskId((prev) => ({
       ...prev,
       [taskId]: {
         taskId,

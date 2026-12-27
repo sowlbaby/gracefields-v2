@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Church, Home, Monitor, ScanLine, UserPlus, UserRound, Users } from 'lucide-react';
+import { BookOpen, ChevronRight, Church, Home, Monitor, ScanLine, UserPlus, UserRound, Users } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import { NotificationBell } from '../components/layout/NotificationBell';
 import { PreviewRolePicker } from '../components/member/PreviewRolePicker';
@@ -10,7 +10,7 @@ import {
 import { WORK, WorkRole } from '../work/roles';
 import { ShowQr, VisitorsList } from '../work/AkwaabaScreens';
 import { UsherDesk } from '../work/UsherDesk';
-import { attention, greeting, time12, todayLine } from './core';
+import { AkRecord, attention, clock, greeting, time12, todayLine } from './core';
 import { t } from './i18n';
 import { AK_BRANCH, AK_NEXT, USHERS } from './sample';
 import { Register } from './Register';
@@ -124,6 +124,15 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
   const { user } = useSettings();
   const ak = useAkwaaba();
   const [duty, setDuty] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [list, setList] = useState<{ title: string; id: string } | null>(null);
+  const opened = ak.records.find((r) => r.key === openKey) ?? null;
+  const LIST_OF: Record<string, (r: AkRecord) => boolean> = {
+    waiting: (r) => r.status === 'waiting',
+    owner: (r) => r.status !== 'waiting' && !r.owner,
+    pastor: (r) => r.prayer,
+    sms: (r) => r.sms === 'failed',
+  };
   const rows = ak.records;
   const need = attention(ak.records);
   const mine = USHERS.find((u) => u.name === user.name) ?? USHERS[0];
@@ -161,7 +170,14 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
         {lines.length > 0 && (
           <Section title={t('home.attention')}>
             <ul className="divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4" data-ak-attention>
-              {lines.map((l) => <li key={l.id} className="flex min-h-13 items-center py-2" data-ak-attention-row={l.id}><StatusPill tone={l.tone}>{l.text}</StatusPill></li>)}
+              {lines.map((l) => (
+                <li key={l.id}>
+                  <button type="button" onClick={() => setList({ title: l.text, id: l.id })} className={`p-press flex min-h-13 w-full items-center justify-between gap-2 py-2 text-left ${focusLight}`} data-ak-attention-row={l.id}>
+                    <StatusPill tone={l.tone}>{l.text}</StatusPill>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-p-quiet" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
             </ul>
           </Section>
         )}
@@ -180,20 +196,84 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
         {rows.length > 0 && (
           <Section title={t('home.justArrived')}>
             <div className="divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4">
-              {[...rows].reverse().slice(0, 3).map((r) => (
-                <PersonRow key={r.key} name={`${r.first} ${r.last}`.trim()} detail={`${r.visit > 1 ? `Visit ${r.visit}` : 'First visit'}${r.area ? ` · ${r.area}` : ''}`}
-                  action={r.status === 'waiting' ? <StatusPill tone="wait">Waiting</StatusPill> : undefined} />
-              ))}
+              {[...rows].reverse().slice(0, 3).map((r) => <VisitorButton key={r.key} r={r} onOpen={() => setOpenKey(r.key)} />)}
             </div>
           </Section>
         )}
         {!rows.length && <EmptyState art="welcome" title={t('home.empty')} />}
       </Sheet>
 
+      <BottomSheet open={!!list} title={list?.title ?? ''} onClose={() => setList(null)}>
+        <div className="divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4 mb-2" data-ak-list={list?.id}>
+          {list && ak.records.filter(LIST_OF[list.id]).map((r) => <VisitorButton key={r.key} r={r} onOpen={() => { setList(null); setOpenKey(r.key); }} />)}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet open={!!opened} title={opened ? `${opened.first} ${opened.last}`.trim() : ''} onClose={() => setOpenKey(null)}>
+        {opened && <StepsCard r={opened} />}
+      </BottomSheet>
+
       <BottomSheet open={duty} title={t('home.duty')} onClose={() => setDuty(false)}>
         <div className="pb-2"><DutyCard post={mine.post} from={mine.from} to={mine.to} /></div>
       </BottomSheet>
     </>
+  );
+}
+
+function VisitorButton({ r, onOpen }: { r: AkRecord; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className={`block w-full text-left ${focusLight}`} data-ak-visitor={r.key}>
+      <PersonRow name={`${r.first} ${r.last}`.trim()} detail={`${r.visit > 1 ? `Visit ${r.visit}` : 'First visit'}${r.area ? ` · ${r.area}` : ''}`}
+        action={r.status === 'waiting' ? <StatusPill tone="wait">Waiting</StatusPill> : <ChevronRight className="h-5 w-5 text-p-quiet" aria-hidden="true" />} />
+    </button>
+  );
+}
+
+/**
+ * What happens after a save (Part 4): the owner, the follow up task and its escalation, the welcome
+ * message (delivery shown to leads only), and what a new regular visitor is offered. No follow up notes.
+ */
+function StepsCard({ r }: { r: AkRecord }) {
+  const ak = useAkwaaba();
+  const s = ak.stepsFor(r);
+  // Within the week, so a weekday reads best: "Tuesday 9:12 AM".
+  const date = (iso: string) => `${new Date(iso).toLocaleDateString('en-GB', { weekday: 'long' })} ${clock(iso)}`;
+  const msg = s.message.state;
+  const msgText = msg === 'none' ? (r.visit > 1 ? t('msg.noneFirst') : r.contact === 'no' ? t('msg.noneNo') : t('msg.none')) : msg === 'held' ? t('msg.held', { time: s.message.at ? clock(s.message.at) : '7:00 AM' }) : t(`msg.${msg}`);
+  const tone = msg === 'failed' ? 'stop' : msg === 'sent' ? 'ok' : msg === 'none' ? 'info' : 'wait';
+  const row = 'py-3';
+  return (
+    <div className="mb-2 divide-y divide-p-line rounded-p-card border border-p-line bg-p-card px-4" data-ak-steps={r.key}>
+      <div className={row}>
+        <p className="text-p-label font-bold text-p-quiet">{t('next.owner')}</p>
+        <p className="text-p-body font-semibold text-p-navy" data-ak-step="owner">{s.owner || t('next.ownerPending')}</p>
+      </div>
+      <div className={row}>
+        <p className="text-p-label font-bold text-p-quiet">{t('next.followUp')}</p>
+        {s.task ? (
+          <div data-ak-step="task">
+            <p className="text-p-body text-p-navy">{t('next.followUpLine', { n: s.task.attempts, call: date(s.task.callBy), due: date(s.task.dueAt) })}</p>
+            {s.task.to === 'parent' && <p className="text-p-label font-medium text-p-quiet">{t('next.toParent')}</p>}
+            {s.task.to === 'inviter' && <p className="text-p-label font-medium text-p-quiet">{t('next.toInviter', { name: r.invitedBy })}</p>}
+            <p className="text-p-label font-medium text-p-quiet">{t('next.chain', { a: s.task.chain[1], b: s.task.chain[2] })}</p>
+          </div>
+        ) : (
+          <p className="text-p-body text-p-navy" data-ak-step="no-task">{r.ageGroup === 'child' ? t('next.childTask') : t('next.noTask')}</p>
+        )}
+      </div>
+      {ak.isLead && (
+        <div className={row} data-ak-step="message">
+          <p className="mb-1 text-p-label font-bold text-p-quiet">{t('next.message')}</p>
+          <StatusPill tone={tone}>{msgText}</StatusPill>
+        </div>
+      )}
+      {s.pathway && (
+        <div className={row} data-ak-step="pathway">
+          <p className="mb-1 text-p-label font-bold text-p-quiet">{t('next.pathway')}</p>
+          <ul className="space-y-1">{s.pathway.map((p) => <li key={p} className="text-p-body text-p-navy">{p}</li>)}</ul>
+        </div>
+      )}
+    </div>
   );
 }
 

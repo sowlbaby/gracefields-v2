@@ -4,8 +4,11 @@ import { useSettings } from '../context/SettingsContext';
 import { useSettingValue } from '../settings/useProcessRules';
 import { currentConsent } from '../settings/system';
 import { makeInitials } from '../data/akwaabaData';
+import { INITIAL_GROUPS } from '../data/groupsData';
+import { followUpRules } from '../settings/processes';
+import { isLive } from '../settings/access';
 import {
-  AkRecord, AkSession, Draft, Known, Outcome, chooseSession, dedupeKnown, duplicates, formatPhone, localPhone, newKey, openSessions, pickOwner, recordable, returning, sendOrder, smsFor,
+  AkRecord, AkSession, Draft, Known, NextSteps, Outcome, chooseSession, nextSteps, sendAt, dedupeKnown, duplicates, formatPhone, localPhone, newKey, openSessions, pickOwner, recordable, returning, sendOrder, smsFor,
   storeSessionId, storedSessionId,
 } from './core';
 import { AK_BRANCH, KNOWN, OUTREACH, OUTREACH_LEAD, sampleRecords, sampleSessions } from './sample';
@@ -28,6 +31,10 @@ interface AkwaabaValue {
   /** A member found by number checks in; no visitor record is made. */
   checkInMember: (k: Known) => Outcome;
   checkedIn: string[];
+  /** What happens after this save: owner, follow up, welcome message, pathway. */
+  stepsFor: (r: AkRecord) => NextSteps;
+  /** Akwaaba or Outreach lead: sees welcome message delivery. */
+  isLead: boolean;
 }
 
 const Ctx = createContext<AkwaabaValue | null>(null);
@@ -123,7 +130,8 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
         locality: r.area || 'Not given',
         branchName: AK_BRANCH,
         serviceAttended: sessions.find((s) => s.id === r.sessionId)?.name ?? 'Service',
-        howHeard: r.source || 'Not given',
+        howHeard: r.event ? `Event: ${r.event}` : r.source || 'Not given',
+        noContact: r.contact === 'no' && !r.viaInviter,
         invitedBy: r.invitedBy || undefined,
         consent: r.contact === 'yes',
         consentVersion: consent?.n,
@@ -150,6 +158,28 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     flushing.current = false;
   }, [online, records, send]);
 
+  // The provider reports back a moment after sending. SERVER: delivery reports from Mnotify; a test number
+  // ending 0000 fails so the "number to be checked" path can be seen.
+  useEffect(() => {
+    const due = records.filter((r) => !r.sample && r.status === 'sent' && r.sms === 'queued' && (!r.smsAt || r.smsAt <= new Date().toISOString()));
+    if (!due.length) return;
+    const id = window.setTimeout(() => {
+      setRecords((rows) => rows.map((r) => {
+        if (!due.some((x) => x.key === r.key)) return r;
+        const failed = localPhone(r.whatsapp || r.phone).endsWith('0000');
+        return { ...r, sms: failed ? 'failed' : 'sent', checkNumber: failed || undefined };
+      }));
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [records]);
+
+  const rules = followUpRules(state);
+  const stepsFor = (r: AkRecord) => {
+    const homecell = INITIAL_GROUPS.find((g) => g.type === 'Homecell' && g.locality === r.area && g.branch === AK_BRANCH) ?? INITIAL_GROUPS.find((g) => g.type === 'Homecell' && g.locality === r.area);
+    return nextSteps(r, rules, { regular: r.visit >= 3 && r.contact !== 'no', homecell: homecell?.name });
+  };
+  const isLead = user.assignments.some((a) => isLive(a) && (a.roleId === 'akwaaba-lead' || a.roleId === 'outreach-lead'));
+
   const known = useMemo<Known[]>(() => {
     const today = records.map((r): Known => ({
       id: r.key, first: r.first, name: `${r.first} ${r.last}`.trim(), phone: r.phone, kind: r.member ? 'member' : 'visitor', visits: r.visit, hereToday: true,
@@ -172,6 +202,10 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     const youth = d.ageGroup === 'youth' && !d.parentKey;
     const sms = smsFor({ contact: d.contact === 'yes' ? 'yes' : 'no', channels: d.channels, ageGroup: d.ageGroup, noPhone: d.noPhone && !youth }, hhmm(at), quiet);
     const dup = d.parentKey ? { family: [], review: [] } : duplicates(d, known);
+    const consent = currentConsent(state);
+    // F6: no phone and nobody to go through means nobody to contact; with an inviter, only if they agreed.
+    const viaInviter = d.noPhone && d.ageGroup === 'adult' && !!d.invitedBy.trim() && d.contact === 'yes';
+    const said = d.ageGroup === 'child' || d.contact !== 'yes' || (d.noPhone && d.ageGroup === 'adult' && !viaInviter) ? 'no' : 'yes';
     const record: AkRecord = {
       key: newKey(at),
       at: at.toISOString(),
@@ -187,8 +221,8 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
       source: d.source,
       invitedBy: d.invitedBy.trim(),
       // A child is recorded through the parent and is never contacted.
-      contact: d.ageGroup === 'child' || d.contact !== 'yes' ? 'no' : 'yes',
-      channels: d.ageGroup === 'child' || d.contact !== 'yes' ? [] : d.channels,
+      contact: said,
+      channels: said === 'no' || viaInviter ? [] : d.channels,
       introduce: d.introduce,
       prayer: d.prayer,
       owner: '',
@@ -201,6 +235,11 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
       guardianPhone: youth ? formatPhone(d.guardianPhone) : undefined,
       familyOf: dup.family.length ? dup.family.map((k) => k.id) : undefined,
       review: dup.review[0]?.name,
+      consentText: consent?.text,
+      consentVersion: consent?.n,
+      viaInviter: viaInviter || undefined,
+      smsAt: sms === 'queued' || sms === 'held' ? sendAt(at.toISOString(), quiet) : undefined,
+      event: d.source === 'Event' && d.event.trim() ? d.event.trim() : undefined,
     };
     if (online) record.owner = send(record);
     setRecords((rows) => [...rows, record]);
@@ -237,7 +276,7 @@ export function AkwaabaProvider({ children }: { children: ReactNode }) {
     return { record, mode: 'member' };
   };
 
-  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ day, records, online, sessions, open, session, pickSession, known, save, welcomeBack, checkInMember, checkedIn, stepsFor, isLead }}>{children}</Ctx.Provider>;
 }
 
 export function useAkwaaba(): AkwaabaValue {

@@ -7,7 +7,7 @@ import {
   firstInvalidPage, loadDraft, localPhone, matchPhone, missingOf, pageErrors, recordable, phoneComplete, resultLines, returning, saveDraft, time12,
 } from './core';
 import { AkKey, t } from './i18n';
-import { INVITERS } from './sample';
+import { AK_EVENTS, INVITERS } from './sample';
 import { Outcome, useAkwaaba } from './store';
 
 /* ---------------- Small controls, in the PWA look ---------------- */
@@ -375,7 +375,16 @@ function LastPage({ draft, set, err }: PageProps) {
         <div className="flex flex-wrap gap-2">
           {SOURCES.map((src) => <Chip key={src} on={draft.source === src} onClick={() => set({ source: draft.source === src ? '' : src })} data-ak-source={src}>{src}</Chip>)}
         </div>
-        {draft.source === 'Friend or family' && (
+        {draft.source === 'Event' && (
+          <div className="mt-4" data-ak-event>
+            <Question>{t('reg.p3.event')}</Question>
+            <div className="flex flex-wrap gap-2">
+              {AK_EVENTS.map((ev) => <Chip key={ev} on={draft.event === ev} onClick={() => set({ event: draft.event === ev ? '' : ev })} data-ak-event-pick={ev}>{ev}</Chip>)}
+            </div>
+            <TextField className="mt-3" label={t('reg.p3.eventOther')} value={AK_EVENTS.includes(draft.event) ? '' : draft.event} onChange={(e) => set({ event: e.target.value })} autoComplete="off" />
+          </div>
+        )}
+        {(draft.source === 'Friend or family' || (draft.noPhone && draft.ageGroup === 'adult')) && (
           <div className="mt-4 space-y-2">
             <TextField label={t('reg.p3.invited')} hint={t('reg.p3.invitedHint')} value={draft.invitedBy} onChange={(e) => set({ invitedBy: e.target.value })} autoComplete="off" data-ak-invited="" />
             {people.length > 0 && (
@@ -391,6 +400,16 @@ function LastPage({ draft, set, err }: PageProps) {
 
       {draft.ageGroup === 'child' ? (
         <p className="rounded-p-card border border-p-line bg-p-card p-4 text-p-body text-p-text">{t('reg.p3.childNote')}</p>
+      ) : draft.noPhone && draft.ageGroup === 'adult' ? (
+        draft.invitedBy.trim() ? (
+          <div data-ak-contact="inviter">
+            <Question>{t('reg.p3.viaInviter', { name: draft.invitedBy.trim() })}</Question>
+            <YesNo name="contact" value={draft.contact} onChange={(v) => set({ contact: v, channels: [] })} error={err('contact')} />
+            <p className="mt-2 text-p-label font-medium text-p-quiet">{t('reg.p3.viaInviterNote', { name: draft.invitedBy.trim() })}</p>
+          </div>
+        ) : (
+          <p className="rounded-p-card border border-p-line bg-p-card p-4 text-p-body text-p-text" data-ak-contact="none">{t('reg.p3.noPhoneNone')}</p>
+        )
       ) : (
         <div data-ak-contact>
           <Question>{t('reg.p3.contact')}</Question>
