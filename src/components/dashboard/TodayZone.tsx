@@ -102,8 +102,8 @@ export function TodayZone({
 
   return (
     <div className="space-y-6">
-      {/* Dark blue header band — no overlap clipping */}
-      <div className="gf-hero-gradient relative overflow-hidden rounded-[16px] border border-[#1B2A4E] p-6 text-white sm:px-8 sm:py-7">
+      {/* Dark blue header band; the figure cards overlap its bottom like every other module */}
+      <div className="gf-hero-gradient relative overflow-hidden rounded-[28px] px-6 pt-6 pb-16 text-white sm:px-8 sm:pt-7">
         <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -197,8 +197,8 @@ export function TodayZone({
         </div>
       </div>
 
-      {/* 4 separate bordered KPI cards sitting cleanly on #F4F6FA */}
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 4 figure cards, overlapping the hero by the same 40px as the module pages */}
+      <div className="gf-metric-row grid grid-cols-1 gap-4 px-1 sm:grid-cols-2 sm:px-4 xl:grid-cols-4">
         {loading || a.loading
           ? [1, 2, 3, 4].map((idx) => (
               <CardSkeleton key={idx} className="h-[172px]" />
