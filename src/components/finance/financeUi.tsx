@@ -49,8 +49,8 @@ const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Se
   { label: 'Collections', path: '/finance/collections', icon: ClipboardList, kind: 'collections' },
   { label: 'Income', path: '/finance/income', icon: ArrowDownRight, kind: 'ledgers' },
   { label: 'Expenses', path: '/finance/expenses', icon: ReceiptText, kind: 'ledgers' },
-  { label: 'Weekly', path: '/finance/reports', icon: FileBarChart, kind: 'reports' },
-  { label: 'Monthly', path: '/finance/monthly', icon: CalendarCheck, kind: 'monthly' },
+  // Weekly and monthly reports share one tab; the report pages switch between them (ReportsSwitch).
+  { label: 'Reports', path: '/finance/reports', icon: FileBarChart, kind: 'reports' },
   { label: 'Transfers', path: '/finance/transfers', icon: ArrowLeftRight, kind: 'money' },
   { label: 'Pledges', path: '/finance/pledges', icon: HandCoins, kind: 'pledges' },
   { label: 'Requisitions', path: '/finance/requisitions', icon: ClipboardCheck, kind: 'requisitions' },
@@ -81,13 +81,44 @@ export function sectionAllowed(roleId: UserRoleId, k: Section) {
 }
 
 const sectionActive = (path: string, pathname: string) =>
-  path === '/finance' ? pathname === '/finance' : pathname.startsWith(path) || (path === '/finance/transfers' && pathname.startsWith('/finance/remittances'));
+  path === '/finance'
+    ? pathname === '/finance'
+    : pathname.startsWith(path) || (path === '/finance/transfers' && pathname.startsWith('/finance/remittances')) || (path === '/finance/reports' && pathname.startsWith('/finance/monthly'));
+
+/** The Reports tab opens weekly reports, or monthly for roles that only see the consolidated report. */
+const sectionsFor = (roleId: UserRoleId) =>
+  SECTIONS.flatMap((s) => {
+    if (s.kind !== 'reports') return sectionAllowed(roleId, s.kind) ? [s] : [];
+    if (sectionAllowed(roleId, 'reports')) return [s];
+    return sectionAllowed(roleId, 'monthly') ? [{ ...s, path: '/finance/monthly' }] : [];
+  });
+
+/** "Weekly | Monthly" on the report pages, for roles that can open both. */
+function ReportsSwitch() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { roleId } = useAuthRole();
+  const onReports = pathname.startsWith('/finance/reports') || pathname.startsWith('/finance/monthly');
+  if (!onReports || !sectionAllowed(roleId, 'reports') || !sectionAllowed(roleId, 'monthly')) return null;
+  const monthly = pathname.startsWith('/finance/monthly');
+  const seg = (on: boolean) => `inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold transition-colors ${on ? 'bg-[#A6CE39] text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`;
+  return (
+    <div className="inline-flex rounded-full bg-white/10 p-1" role="group" aria-label="Report period">
+      <button type="button" aria-pressed={!monthly} onClick={() => navigate('/finance/reports')} className={seg(!monthly)}>
+        <FileBarChart className="h-4 w-4" aria-hidden="true" />Weekly
+      </button>
+      <button type="button" aria-pressed={monthly} onClick={() => navigate('/finance/monthly')} className={seg(monthly)}>
+        <CalendarCheck className="h-4 w-4" aria-hidden="true" />Monthly
+      </button>
+    </div>
+  );
+}
 
 function FinanceSubNav() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { roleId } = useAuthRole();
-  const shown = SECTIONS.filter((s) => sectionAllowed(roleId, s.kind));
+  const shown = sectionsFor(roleId);
   return (
     <SectionTabs
       label="Finance sections"
@@ -139,7 +170,10 @@ export function FinanceHeroCard({
             {tooltip && <InfoTooltip text={tooltip} />}
           </div>
           <p className="text-[13px] font-medium text-white/75">{subtitle}</p>
-          {toolbar && <div className="pt-3">{toolbar}</div>}
+          <div className="flex flex-wrap items-center gap-2.5 pt-3 empty:hidden">
+            <ReportsSwitch />
+            {toolbar}
+          </div>
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
       </div>
