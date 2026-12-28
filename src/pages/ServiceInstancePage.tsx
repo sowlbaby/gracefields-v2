@@ -8,6 +8,7 @@ import { financeAccess } from '../components/finance/financeAccess';
 import { ApprovalPill, AssignDutyModal, CategoryPill, ServicesHeroCard, ServicesToast, TypeIcon, heroGhostButtonClass, heroPrimaryButtonClass, useServicesToast } from '../components/services/servicesUi';
 import { ApprovalPanel, Initials, OrderBuilder, fmtStamp, shareWhatsApp } from '../components/services/orderOfService';
 import { SessionsManager } from '../components/services/sessionsManager';
+import { Timekeeper } from '../components/services/timekeeper';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { useServices } from '../context/ServicesContext';
 import { useFinance } from '../context/FinanceContext';
@@ -80,7 +81,7 @@ export default function ServiceInstancePage() {
     { id: 'finance', label: 'Finance' },
     { id: 'prayer', label: 'Prayer' },
     { id: 'media', label: 'Media', tag: 'Phase 2' },
-    { id: 'adherence', label: 'Time adherence', tag: 'Phase 2' },
+    { id: 'adherence', label: 'Time adherence' },
     { id: 'history', label: 'History' },
   ];
 
@@ -289,10 +290,12 @@ export default function ServiceInstancePage() {
         <LinkCard icon={HeartHandshake} title="Prayer requests" value="Send one" text="A request sent from here is linked to this service. Only the pastors caring for it can read it." action="New prayer request" onClick={() => navigate(`/care/new?service=${s.id}`)} />
       )}
 
-      {(tab === 'media' || tab === 'adherence') && (
+      {tab === 'adherence' && <Timekeeper service={s} />}
+
+      {tab === 'media' && (
         <section className={`${cardClass} text-center`}>
-          <p className="flex items-center justify-center gap-2 text-[15px] font-bold text-[#1B2A4E]">{tab === 'media' ? 'Media' : 'Time adherence'} <PhaseChip phase={2} /></p>
-          <p className="mx-auto mt-1 max-w-md text-[13px] text-[#5C636B]">{tab === 'media' ? 'Audio and video links for this service.' : 'Actual start and end per segment, compared with the order of service, with the variance.'}</p>
+          <p className="flex items-center justify-center gap-2 text-[15px] font-bold text-[#1B2A4E]">Media <PhaseChip phase={2} /></p>
+          <p className="mx-auto mt-1 max-w-md text-[13px] text-[#5C636B]">Audio and video links for this service.</p>
         </section>
       )}
 
