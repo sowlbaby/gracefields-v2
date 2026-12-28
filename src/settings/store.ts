@@ -1,9 +1,10 @@
 import { FEATURE_MAP } from './features';
 import { SETTING_MAP } from './registry';
 import { dependents, isFeatureOn, isOpenToBranches, missingRequirements, scopeAllowed } from './resolver';
-import { BRANCH_IDS, scopeName } from './branches';
+import { BRANCH_IDS, BRANCH_REGISTRY, BranchRecord, nextBranchId, registerBranch, scopeName } from './branches';
 import { BranchAccountRef } from './branches';
 import { BranchProfilePatch, branchView, OrgState, orgOf, posKey, PositionAssignment, ProfileField } from './org';
+import { goLiveChecks } from './issues';
 import { TemplateDef } from './templates';
 import { ACTION_LABELS, AccessState, accessOf, assignProblems, canReviewAccess, DEMO_TODAY, managesAll, grantProblems, isLive, MODULE_ACTIONS, narrowKey, quarterOf, reviewKey, roleOf, SENSITIVE_LABELS, superAdmins, userOf } from './access';
 import { ApprovalsState, approvalsOf, ChainDef, chainKey, chainProblems, positionLabel } from './approvals';
@@ -348,11 +349,53 @@ export function createSettingsStore(initial: StoreState, onChange?: Listener) {
       return changed.length;
     },
 
+    /**
+     * Add a branch (flow F1). It starts as "Setting up" on the chosen template and can be resumed any
+     * time; it goes live only once goLiveChecks pass. SERVER: create the branch and its ledger.
+     */
+    addBranch(d: Pick<BranchRecord, 'name' | 'code' | 'type' | 'location' | 'phone' | 'dateOpened'> & { template: string }, actor: Actor): BranchId {
+      const name = d.name.trim();
+      const code = d.code.trim().toUpperCase();
+      const errors: string[] = [];
+      if (!name) errors.push('Enter the branch name.');
+      if (!/^[A-Z0-9]{2,4}$/.test(code)) errors.push('The code is 2 to 4 letters or numbers, like B9.');
+      if (BRANCH_REGISTRY.some((b) => branchView(state, b.id).name.toLowerCase() === name.toLowerCase())) errors.push('Another branch already has that name.');
+      if (BRANCH_REGISTRY.some((b) => b.code === code)) errors.push('Another branch already uses that code.');
+      if (!d.location.trim()) errors.push('Enter where the branch meets.');
+      const org = orgOf(state);
+      const t = org.templates.find((x) => x.id === d.template);
+      if (!t) errors.push('Choose a template.');
+      if (errors.length) throw new ValidationError(errors);
+      const id = nextBranchId();
+      const rec: BranchRecord = {
+        id, code, name, type: d.type, status: 'Setting up', template: (['main', 'standard', 'small', 'plant', 'international'].includes(d.template) ? d.template : 'standard') as BranchRecord['template'],
+        location: d.location.trim(), address: '', ghanaPost: '', gps: '', phone: d.phone.trim(), dateOpened: d.dateOpened, zone: '', capacity: 0, members: 0, accounts: [],
+      };
+      registerBranch(rec);
+      writeOrg({ ...org, added: [...(org.added ?? []), rec], profiles: { ...org.profiles, [id]: { template: t!.id, templateVersion: 0 } } });
+      log('Branch added', id, '', `${name} (${code}), setting up on ${t!.name}`, 'New branch', actor);
+      emit();
+      return id;
+    },
+
+    /** Take a new branch live. Blocked until it has a Resident Pastor, an Admin and approval chains that can run. */
+    goLive(branchId: BranchId, actor: Actor) {
+      const b = branchView(state, branchId);
+      if (b.status !== 'Setting up') return;
+      const failing = goLiveChecks(state, branchId).filter((c) => !c.ok);
+      if (failing.length) throw new ValidationError(failing.map((c) => `${c.label}: not yet.`));
+      const org = orgOf(state);
+      writeOrg({ ...org, profiles: { ...org.profiles, [branchId]: { ...(org.profiles[branchId] ?? {}), status: 'Active' } } });
+      log('Branch status', branchId, 'Setting up', 'Active', 'Went live', actor);
+      emit();
+    },
+
     /** Deactivate or reactivate. Data is kept; the branch stops taking new records. */
     setBranchStatus(branchId: BranchId, status: 'Active' | 'Inactive', reason: string, actor: Actor) {
       if (!reason.trim()) throw new ValidationError(['A reason is required.']);
       const before = branchView(state, branchId);
       if (before.type === 'Main' && status === 'Inactive') throw new ValidationError(['The main church cannot be deactivated.']);
+      if (before.status === 'Setting up') throw new ValidationError(['A branch being set up goes live from its workspace once the checks pass.']);
       if (before.status === status) return;
       const org = orgOf(state);
       writeOrg({ ...org, profiles: { ...org.profiles, [branchId]: { ...(org.profiles[branchId] ?? {}), status } } });

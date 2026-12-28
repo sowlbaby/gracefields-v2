@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useUnsaved } from '../../components/settings/unsaved';
-import { AlertCircle, AlertTriangle, CircleCheck, CircleDashed, List, Network, PauseCircle } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CircleCheck, CircleDashed, Hammer, List, Network, PauseCircle } from 'lucide-react';
 import { SCard } from '../../components/settings/settingsUi';
 import { useSettings } from '../../context/SettingsContext';
 import { HQ, scopeName } from '../../settings/branches';
@@ -20,6 +20,7 @@ const STATUS_STYLE: Record<BranchState, { cls: string; Icon: typeof CircleCheck 
   'Needs attention': { cls: 'bg-[#F0A23B]/15 text-[#945B12]', Icon: AlertTriangle },
   'Not set up': { cls: 'bg-[#F2F4F8] text-[#5C636B]', Icon: CircleDashed },
   Inactive: { cls: 'bg-[#E8ECF5] text-[#5C636B]', Icon: PauseCircle },
+  'Setting up': { cls: 'bg-[#E8ECF5] text-[#2B4373]', Icon: Hammer },
 };
 
 export function StatusBadge({ status }: { status: BranchState }) {

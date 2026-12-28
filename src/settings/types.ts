@@ -4,7 +4,7 @@
  * sensitive_grants, audit_log) so the mock store can later be swapped for an API.
  */
 
-export type BranchId = 'ahodwo' | `branch-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
+export type BranchId = 'ahodwo' | `branch-${number}`;
 /** 'church' is the church default; 'hq' is HQ Central (finance settings only). */
 export type ScopeId = 'church' | 'hq' | BranchId;
 

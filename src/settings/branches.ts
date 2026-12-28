@@ -21,7 +21,8 @@ export interface BranchRecord {
   code: string;
   name: string;
   type: BranchType;
-  status: 'Active' | 'Inactive';
+  /** A new branch is 'Setting up' until it goes live (Settings > Branches > Add branch). */
+  status: 'Active' | 'Inactive' | 'Setting up';
   template: TemplateId;
   location: string;
   address: string;
@@ -60,6 +61,14 @@ export const TEMPLATE_NAMES: Record<TemplateId, string> = {
 };
 
 export const getBranch = (id: BranchId) => BRANCH_REGISTRY.find((b) => b.id === id)!;
+
+/** Branches added in Settings join the registry, so every module that reads it sees them. */
+export function registerBranch(b: BranchRecord) {
+  if (BRANCH_REGISTRY.some((x) => x.id === b.id)) return;
+  BRANCH_REGISTRY.push(b);
+  BRANCH_IDS.push(b.id);
+}
+export const nextBranchId = (): BranchId => `branch-${Math.max(0, ...BRANCH_REGISTRY.map((b) => Number(b.id.replace('branch-', '')) || 0)) + 1}`;
 
 export function scopeName(scope: ScopeId): string {
   if (scope === 'church') return 'Church default';

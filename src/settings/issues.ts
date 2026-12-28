@@ -4,6 +4,7 @@ import { branchesOf, positionsOf, WithOrg } from './org';
 import { getSetting, isFeatureOn, missingRequirements } from './resolver';
 import { SWITCHABLE_TOP } from './features';
 import { roleOf, WithAccess } from './access';
+import { approvalsOf, chainFor, chainProblems, WithApprovals } from './approvals';
 import { BranchId, DemoUser, Position } from './types';
 
 /**
@@ -81,7 +82,7 @@ export function branchStatus(branchId: BranchId, issues: SetupIssue[], positions
   return issues.some((i) => i.branchId === branchId) ? 'Needs attention' : 'Ready';
 }
 
-export type BranchState = SetupStatus | 'Inactive';
+export type BranchState = SetupStatus | 'Inactive' | 'Setting up';
 
 /** One line per branch for the Branches table and the church map. */
 export function branchSummaries(state: WithOrg, users: DemoUser[]) {
@@ -92,7 +93,21 @@ export function branchSummaries(state: WithOrg, users: DemoUser[]) {
     on: SWITCHABLE_TOP.filter((f) => isFeatureOn(state, f.id, b.id)).length,
     customised: Object.keys(state.branch[b.id] ?? {}).length,
     pastor: positions.find((p) => p.branchId === b.id && p.title === 'Resident Pastor')?.holder ?? null,
-    status: (b.status === 'Inactive' ? 'Inactive' : branchStatus(b.id, issues, positions)) as BranchState,
+    status: (b.status !== 'Active' ? b.status : branchStatus(b.id, issues, positions)) as BranchState,
     issues: issues.filter((i) => i.branchId === b.id),
   }));
+}
+
+/** What a new branch needs before it can go live (flow F1): a Resident Pastor, an Admin and approval chains that can run. */
+export function goLiveChecks(state: WithOrg & WithApprovals, b: BranchId): { label: string; ok: boolean; detail?: string; tab: string }[] {
+  const positions = positionsOf(state).filter((p) => p.branchId === b);
+  const holder = (title: string) => positions.find((p) => p.title === title)?.holder ?? null;
+  const broken = approvalsOf(state)
+    .chains.map((c) => ({ c, problems: chainProblems(state, chainFor(state, c.id, b).chain, b) }))
+    .filter((x) => x.problems.length);
+  return [
+    { label: 'Resident Pastor assigned', ok: !!holder('Resident Pastor'), detail: holder('Resident Pastor') ?? undefined, tab: 'team' },
+    { label: 'Church Secretary (Admin) assigned', ok: !!holder('Church Secretary'), detail: holder('Church Secretary') ?? undefined, tab: 'team' },
+    { label: 'Approval chains can run', ok: !broken.length, detail: broken.length ? `${broken.length} ${broken.length === 1 ? 'chain needs' : 'chains need'} someone: ${broken.slice(0, 3).map((x) => x.c.name).join(', ')}` : undefined, tab: 'approvals' },
+  ];
 }

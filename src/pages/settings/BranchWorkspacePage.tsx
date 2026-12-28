@@ -1,6 +1,6 @@
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, CircleDashed, Eye, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Eye, Plus, Rocket, Sparkles, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/ui';
 import { ApplyTemplateModal } from '../../components/settings/ApplyTemplateModal';
 import { FeaturesPanel } from '../../components/settings/FeaturesPanel';
@@ -11,7 +11,7 @@ import { useServices } from '../../context/ServicesContext';
 import { ALL_NAV_ITEMS, getNavItemsForRole } from '../../config/roles';
 import { BranchAccountRef, isBranchId, scopeName } from '../../settings/branches';
 import { FEATURES } from '../../settings/features';
-import { branchSummaries } from '../../settings/issues';
+import { branchSummaries, goLiveChecks } from '../../settings/issues';
 import { BRANCH_TYPES, BranchView, positionDetail, positionsOf, ProfileField, templateById, templateUpdate } from '../../settings/org';
 import { accessOf, isLive, narrowKey, plainSummary, roleOf } from '../../settings/access';
 import { approvalsOf, chainFor, holdersOf as positionHolders, positionLabel } from '../../settings/approvals';
@@ -138,6 +138,7 @@ export default function BranchWorkspacePage() {
             ))}
           </ul>
         </div>
+        {b.status === 'Setting up' && <GoLivePanel id={id} canEdit={canEdit} onTab={setTab} />}
       </section>
 
       <div role="tablist" aria-label={`${b.name} workspace`} className="flex w-full flex-wrap gap-1 rounded-2xl border border-[#D3D8E0] bg-white p-1.5">
@@ -683,5 +684,53 @@ function PreviewAsModal({ id, onClose }: { id: BranchId; onClose: () => void }) 
         {off.length > 0 && <p className="text-[12.5px] text-[#5C636B]">Hidden because the feature is off here: {off.map((f) => f.name).join(', ')}.</p>}
       </div>
     </Modal>
+  );
+}
+
+/** A new branch goes live only once it has a Resident Pastor, an Admin and approval chains that can run (flow F1). */
+function GoLivePanel({ id, canEdit, onTab }: { id: BranchId; canEdit: boolean; onTab: (t: TabId) => void }) {
+  const { state, store, actor } = useSettings();
+  const checks = goLiveChecks(state, id);
+  const ready = checks.every((c) => c.ok);
+  const [error, setError] = useState('');
+  const goLive = () => {
+    setError('');
+    try {
+      store.goLive(id, actor);
+    } catch (e) {
+      if (e instanceof ValidationError) setError(e.problems.join(' '));
+      else throw e;
+    }
+  };
+  return (
+    <div className="mt-5 rounded-[14px] border border-[#C9D3E6] bg-[#F4F6FA] p-4" data-go-live>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[14px] font-bold text-[#1B2A4E]">This branch is still being set up</p>
+          <p className="text-[12.5px] text-[#5C636B]">Members and records can be added once it goes live. You can leave and come back.</p>
+        </div>
+        {canEdit && (
+          <button type="button" onClick={goLive} disabled={!ready} className={btnPrimary}>
+            <Rocket className="h-4 w-4" />
+            Go live
+          </button>
+        )}
+      </div>
+      <ul className="mt-3 grid gap-2 text-[12.5px] font-semibold sm:grid-cols-3">
+        {checks.map((c) => (
+          <li key={c.label}>
+            <button type="button" onClick={() => onTab(c.tab as TabId)} className={`flex min-h-10 w-full items-start gap-2 rounded-[12px] border px-3 py-2 text-left ${c.ok ? 'border-[#CFE3B0] bg-[#F6FAEE] text-[#246E4C]' : 'border-[#F0D3A8] bg-[#FFF8EC] text-[#945B12] hover:underline'}`}>
+              {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <CircleDashed className="mt-0.5 h-4 w-4 shrink-0" />}
+              <span className="min-w-0">
+                {c.label}
+                {c.detail && <span className="block font-medium text-[#5C636B]">{c.detail}</span>}
+              </span>
+              <span className="sr-only">{c.ok ? ' done' : ' to do'}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-[#A42E27]">{error}</p>}
+    </div>
   );
 }

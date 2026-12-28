@@ -40,7 +40,8 @@ const CATEGORY_INTRO: Record<CategoryId, string> = {
   system: 'Security, privacy, integrations and the full change history.',
 };
 
-const ALL_SCOPES: ScopeId[] = ['church', 'hq', ...BRANCH_IDS];
+/** Read each time: branches added in Settings join BRANCH_IDS. */
+const allScopes = (): ScopeId[] => ['church', 'hq', ...BRANCH_IDS];
 const LAST_KEY = 'gf_settings_last_page';
 
 function readLast(): Partial<Record<CategoryId, string>> {
@@ -199,7 +200,7 @@ function SettingsFrame() {
   const { page, item } = locate(location.pathname);
   const category = categoryOf(page);
 
-  const reachable = useMemo(() => reachableScopes(user, ALL_SCOPES).filter((s) => can(state, user, 'view', 'settings', s).allowed), [user, state]);
+  const reachable = useMemo(() => reachableScopes(user, allScopes()).filter((s) => can(state, user, 'view', 'settings', s).allowed), [user, state]);
   const churchWide = reachable.includes('church');
 
   // Hide what the user cannot open. Branch-only users see pages that hold settings open to their branch.

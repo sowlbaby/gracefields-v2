@@ -5,6 +5,8 @@ import { INITIAL_GROUPS } from '../../data/groupsData';
 import { accessOf } from '../access';
 import { expenseSteps, testPath } from '../approvals';
 import { groupShown } from '../impact';
+import { goLiveChecks } from '../issues';
+import { branchesOf, branchView } from '../org';
 import { can, getSetting, hiddenNavIds } from '../resolver';
 import { SEED_STATE } from '../seed';
 import { createSettingsStore } from '../store';
@@ -96,5 +98,26 @@ describe('Part 8 check 7: published changes are in history and can be restored',
     const v = store.restore(v0.id, 'Back', actor);
     assert.equal(v.kind, 'restore');
     assert.equal(getSetting(store.get(), 'church.name', 'church').value, 'Gracefields Chapel');
+  });
+});
+
+describe('Flow F1: add a branch', () => {
+  it('starts as Setting up and goes live only with a pastor, an admin and working approvals', () => {
+    const store = fresh();
+    const d = { name: 'Branch Test', code: 'BT', type: 'Branch' as const, location: 'Ejisu', phone: '', dateOpened: '2026-12-28', template: 'standard' };
+    assert.throws(() => store.addBranch({ ...d, code: 'B3' }, actor), /already uses that code/);
+    const id = store.addBranch(d, actor);
+    assert.equal(branchView(store.get(), id).status, 'Setting up');
+    assert.ok(branchesOf(store.get()).some((b) => b.id === id));
+    assert.throws(() => store.goLive(id, actor), /Resident Pastor/);
+    assert.throws(() => store.setBranchStatus(id, 'Active', 'Skip', actor), /goes live/);
+    store.assignPosition(id, 'Resident Pastor', { holder: 'Rev. Test', start: '2026-12-28' }, actor, null);
+    store.assignPosition(id, 'Church Secretary', { holder: 'Sis. Test', start: '2026-12-28' }, actor, null);
+    store.assignPosition(id, 'Treasurer', { holder: 'Bro. Test', start: '2026-12-28' }, actor, null);
+    const failing = goLiveChecks(store.get(), id).filter((c) => !c.ok);
+    assert.deepEqual(failing, [], failing.map((c) => c.detail).join('; '));
+    store.goLive(id, actor);
+    assert.equal(branchView(store.get(), id).status, 'Active');
+    assert.equal(store.get().audit[0].to, 'Active');
   });
 });

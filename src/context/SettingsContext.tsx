@@ -4,6 +4,7 @@ import { accessOf, SEED_ACCESS } from '../settings/access';
 import { accountOf, memberUser } from '../member/accounts';
 import { useMember } from '../member/session';
 import { LEGACY_USER } from '../settings/people';
+import { syncBranches } from '../settings/org';
 import { AccessDecision, can, getSetting, hiddenNavIds, isFeatureOn, RecordContext, Resource } from '../settings/resolver';
 import { SEED_STATE } from '../settings/seed';
 import { Actor, createSettingsStore, SettingsStore, StoreState } from '../settings/store';
@@ -45,7 +46,10 @@ function loadInitial(): StoreState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as StoreState;
-      if (typeof parsed.rev === 'number' && Array.isArray(parsed.versions)) return withPersonas(parsed);
+      if (typeof parsed.rev === 'number' && Array.isArray(parsed.versions)) {
+        syncBranches(parsed);
+        return withPersonas(parsed);
+      }
     }
   } catch {
     // Storage blocked or corrupt: start from the seed.

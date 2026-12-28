@@ -1,4 +1,4 @@
-import { BRANCH_REGISTRY, BranchAccountRef, BranchRecord, BranchType } from './branches';
+import { BRANCH_REGISTRY, BranchAccountRef, BranchRecord, BranchType, registerBranch } from './branches';
 import { POSITIONS } from './people';
 import { DEFAULT_TEMPLATES, TemplateDef } from './templates';
 import { BranchId, Position, Snapshot } from './types';
@@ -32,6 +32,8 @@ export interface OrgState {
   positions: Record<string, PositionAssignment>;
   accounts: Partial<Record<BranchId, BranchAccountRef[]>>;
   templates: TemplateDef[];
+  /** Branches added in Settings (the nine seeded ones live in the registry). */
+  added?: BranchRecord[];
 }
 
 export type WithOrg = Snapshot & { org?: OrgState };
@@ -62,6 +64,8 @@ export const SEED_ORG: OrgState = {
 };
 
 export const orgOf = (s: WithOrg): OrgState => s.org ?? SEED_ORG;
+/** Puts branches added in Settings into the registry. Safe to call often. */
+export const syncBranches = (s: WithOrg) => orgOf(s).added?.forEach(registerBranch);
 export const posKey = (b: BranchId, title: string) => `${b}|${title}`;
 
 export interface BranchView extends Omit<BranchRecord, 'template'> {
@@ -72,6 +76,7 @@ export interface BranchView extends Omit<BranchRecord, 'template'> {
 
 /** The branch as the system uses it: registry record plus admin edits. */
 export function branchView(s: WithOrg, id: BranchId): BranchView {
+  syncBranches(s);
   const base = BRANCH_REGISTRY.find((b) => b.id === id)!;
   const org = orgOf(s);
   const patch = org.profiles[id] ?? {};
@@ -86,10 +91,14 @@ export function branchView(s: WithOrg, id: BranchId): BranchView {
   };
 }
 
-export const branchesOf = (s: WithOrg) => BRANCH_REGISTRY.map((b) => branchView(s, b.id));
+export const branchesOf = (s: WithOrg) => {
+  syncBranches(s);
+  return BRANCH_REGISTRY.map((b) => branchView(s, b.id));
+};
 
 /** Every position for every branch, with admin assignments applied. */
 export function positionsOf(s: WithOrg): Position[] {
+  syncBranches(s);
   const org = orgOf(s);
   const out: Position[] = [];
   BRANCH_REGISTRY.forEach((b) => {

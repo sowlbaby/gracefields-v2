@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Columns3, Copy, PauseCircle, PlayCircle, Sparkles } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Columns3, Copy, PauseCircle, PlayCircle, Plus, Sparkles } from 'lucide-react';
 import { Modal } from '../../components/ui';
-import { btnDark, btnGhost, btnPrimary, SCard } from '../../components/settings/settingsUi';
+import { btnDark, btnGhost, btnPrimary, controlBase, SCard } from '../../components/settings/settingsUi';
 import { useSettings } from '../../context/SettingsContext';
 import { scopeName } from '../../settings/branches';
 import { branchSummaries } from '../../settings/issues';
-import { templateById, templateUpdate } from '../../settings/org';
+import { BRANCH_TYPES, orgOf, templateById, templateUpdate } from '../../settings/org';
+import { templateDiff } from '../../settings/templates';
+import { BranchType } from '../../settings/branches';
 import { accessOf } from '../../settings/access';
 import { SETTING_MAP, SETTINGS } from '../../settings/registry';
 import { getSetting, isOpenToBranches } from '../../settings/resolver';
@@ -23,6 +25,7 @@ export default function BranchesPage() {
   const [params, setParams] = useSearchParams();
   const [copyFrom, setCopyFrom] = useState<BranchId | null>(null);
   const [statusFor, setStatusFor] = useState<BranchId | null>(null);
+  const [adding, setAdding] = useState(false);
   const visible = scopeOptions('branches');
   const rows = useMemo(() => branchSummaries(state, accessOf(state).users).filter(({ b }) => visible.includes(b.id)), [state, visible]);
 
@@ -40,7 +43,12 @@ export default function BranchesPage() {
       <SettingsPageHeader
         title="Branches"
         intro={churchWide ? 'Every branch, the template it started from and how far its setup has come.' : 'Your branch and how far its setup has come.'}
-        actions={churchWide && <Link to="/settings/templates" className={btnGhost}>Branch templates</Link>}
+        actions={churchWide && (
+          <>
+            <Link to="/settings/templates" className={btnGhost}>Branch templates</Link>
+            <button type="button" onClick={() => setAdding(true)} className={btnPrimary}><Plus className="h-4 w-4" />Add branch</button>
+          </>
+        )}
       />
 
       <SCard>
@@ -105,7 +113,7 @@ export default function BranchesPage() {
                             <button type="button" onClick={() => setCopyFrom(b.id)} aria-label={`Copy settings from ${b.name}`} title="Copy settings to another branch" className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-[#2B4373] hover:bg-[#F4F6FA]">
                               <Copy className="h-4 w-4" />
                             </button>
-                            {b.type !== 'Main' && (
+                            {b.type !== 'Main' && b.status !== 'Setting up' && (
                               <button type="button" onClick={() => setStatusFor(b.id)} aria-label={`${b.status === 'Active' ? 'Deactivate' : 'Reactivate'} ${b.name}`} title={b.status === 'Active' ? 'Deactivate' : 'Reactivate'} className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-[#2B4373] hover:bg-[#F4F6FA]">
                                 {b.status === 'Active' ? <PauseCircle className="h-4 w-4" /> : <PlayCircle className="h-4 w-4" />}
                               </button>
@@ -147,6 +155,7 @@ export default function BranchesPage() {
 
       {copyFrom && <CopySettingsModal from={copyFrom} onClose={() => setCopyFrom(null)} />}
       {statusFor && <StatusModal id={statusFor} onClose={() => setStatusFor(null)} />}
+      {adding && <AddBranchModal onClose={() => setAdding(false)} />}
     </>
   );
 }
@@ -347,6 +356,53 @@ function StatusModal({ id, onClose }: { id: BranchId; onClose: () => void }) {
         <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className="mt-2 w-full rounded-[12px] border border-[#D3D8E0] p-3 text-[14px] focus:outline-none focus:ring-2 focus:ring-[#A6CE39]" />
       </label>
       {error && <p className="mt-2 text-[13px] font-semibold text-[#A42E27]" role="alert">{error}</p>}
+    </Modal>
+  );
+}
+
+/**
+ * Add a branch (flow F1): name, code, type and place, then a template. The branch opens in its
+ * workspace as "Setting up" and goes live from there once it has a pastor, an admin and working approvals.
+ */
+function AddBranchModal({ onClose }: { onClose: () => void }) {
+  const { state, store, actor } = useSettings();
+  const go = useNavigate();
+  const templates = orgOf(state).templates;
+  const [f, setF] = useState({ name: '', code: '', type: 'Branch' as BranchType, location: '', phone: '', dateOpened: new Date().toISOString().slice(0, 10), template: 'standard' });
+  const [errors, setErrors] = useState<string[]>([]);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const t = templates.find((x) => x.id === f.template);
+  const save = () => {
+    try {
+      const id = store.addBranch(f, actor);
+      // Start from the template: its features and rules, the same way Apply template does.
+      const rows = templateDiff(store.get(), t!, id);
+      rows.forEach((r) => store.stage(r.key, id, getSetting(store.get(), r.key, 'church').value === r.proposed ? undefined : r.proposed, actor));
+      store.markTemplate(id, t!.id, t!.version, `Started from ${t!.name}: ${rows.length} settings`, actor);
+      onClose();
+      go(`/settings/branches/${id}?tab=team`);
+    } catch (e) {
+      if (e instanceof ValidationError) setErrors(e.problems);
+      else throw e;
+    }
+  };
+  const field = 'grid gap-1 text-[12.5px] font-bold text-[#363F48]';
+  return (
+    <Modal open onClose={onClose} title="Add a branch" description="It starts as Setting up. You can leave and come back; it goes live once the checks pass." size="lg"
+      footer={<><button type="button" onClick={onClose} className={btnGhost}>Cancel</button><button type="button" onClick={save} className={btnDark}>Add and continue setup</button></>}>
+      <div className="grid gap-4 sm:grid-cols-2" data-add-branch>
+        <label className={`${field} sm:col-span-2`}>Branch name<input value={f.name} onChange={set('name')} placeholder="Branch 9" className={controlBase} /></label>
+        <label className={field}>Code<input value={f.code} onChange={set('code')} placeholder="B9" maxLength={4} className={controlBase} /></label>
+        <label className={field}>Type<select value={f.type} onChange={set('type')} className={controlBase}>{BRANCH_TYPES.filter((x) => x !== 'Main').map((x) => <option key={x}>{x}</option>)}</select></label>
+        <label className={field}>Where it meets<input value={f.location} onChange={set('location')} placeholder="Town, area" className={controlBase} /></label>
+        <label className={field}>Phone<input value={f.phone} onChange={set('phone')} inputMode="tel" className={controlBase} /></label>
+        <label className={field}>Date opened<input type="date" value={f.dateOpened} onChange={set('dateOpened')} className={controlBase} /></label>
+        <label className={field}>Start from template<select value={f.template} onChange={set('template')} className={controlBase}>{templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        {t && <p className="text-[12.5px] text-[#5C636B] sm:col-span-2">{t.description}</p>}
+        {errors.length > 0 && (
+          <ul role="alert" className="space-y-1 rounded-[12px] bg-[#FDECEA] p-3 text-[12.5px] font-semibold text-[#A42E27] sm:col-span-2">{errors.map((x) => <li key={x}>{x}</li>)}</ul>
+        )}
+      </div>
     </Modal>
   );
 }
