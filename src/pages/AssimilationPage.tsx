@@ -36,6 +36,7 @@ import { PersonJourneyView } from '../components/assimilation/PersonJourneyView'
 import { AkwaabaHub } from '../components/assimilation/AkwaabaHub';
 import { FollowUpHub } from '../components/assimilation/FollowUpHub';
 import { InfoTooltip } from '../components/ui/InfoTooltip';
+import { SectionTabs } from '../components/ui/SectionTabs';
 import { Modal, SampleDataBadge } from '../components/ui';
 import { useSettings } from '../context/SettingsContext';
 import { usePathway } from '../settings/useProcessRules';
@@ -341,7 +342,7 @@ export function AssimilationPage() {
           activeTab === 'overview' ? 'pt-7 pb-16' : 'py-7'
         }`}
       >
-        <div className="gf-hero-art-row flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
+        <div className="gf-hero-art-row flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <HeroArt />
           {/* Left: Title, Role context */}
           <div className="min-w-0">
@@ -359,6 +360,17 @@ export function AssimilationPage() {
               <span className="font-medium text-white/80">
                 {activeRole.persona} — {activeRole.focus}
               </span>
+              {activeRole.canApproveExceptions && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A6CE39]/18 px-3 py-1 text-[11.5px] font-bold text-[#D9F097]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Exceptions: {pendingExceptionsCount} pending
+                </span>
+              )}
+              {roleId === 'outreach-member' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[11.5px] font-semibold text-white">
+                  Filtered: My assigned
+                </span>
+              )}
             </div>
           </div>
 
@@ -407,26 +419,6 @@ export function AssimilationPage() {
               </select>
             </label>
 
-            {/* Period Toggle (Overview only) */}
-            {activeTab === 'overview' && (
-              <div className="inline-flex rounded-full bg-white/10 p-1">
-                {PERIOD_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setPeriod(opt.id)}
-                    className={`h-8 rounded-full px-3 text-[12px] font-bold transition-colors ${
-                      period === opt.id
-                        ? 'bg-[#A6CE39] text-[#1B2A4E]'
-                        : 'text-white/80 hover:text-white'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
             {/* Pathway Settings Gear */}
             <button
               type="button"
@@ -440,94 +432,44 @@ export function AssimilationPage() {
           </div>
         </div>
 
-        {/* === Tab Bar & Role Signal === */}
+        {/* === Sections, with the period beside them on the overview === */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-full bg-white/10 p-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab('overview')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
-                activeTab === 'overview'
-                  ? 'bg-white text-[#1B2A4E]'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              <LayoutDashboard className="h-4 w-4" />
-              Overview
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('board')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
-                activeTab === 'board'
-                  ? 'bg-white text-[#1B2A4E]'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              <Kanban className="h-4 w-4" />
-              Pipeline board
-              {stalledCount > 0 && (
-                <span className="rounded-full bg-[#E5534B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white tabular-nums">
-                  {stalledCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('journey')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
-                activeTab === 'journey'
-                  ? 'bg-white text-[#1B2A4E]'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              <Route className="h-4 w-4" />
-              Journey
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('akwaaba')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
-                activeTab === 'akwaaba'
-                  ? 'bg-white text-[#1B2A4E]'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              <UserPlus className="h-4 w-4" />
-              Akwaaba
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('followup')}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
-                activeTab === 'followup'
-                  ? 'bg-white text-[#1B2A4E]'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              <PhoneCall className="h-4 w-4" />
-              Follow up
-              {overdueFollowUpsCount > 0 && (
-                <span className="rounded-full bg-[#E5534B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white tabular-nums">
-                  {overdueFollowUpsCount}
-                </span>
-              )}
-            </button>
+          <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+            <SectionTabs
+              label="Pathway sections"
+              variant="hero"
+              role="tabs"
+              tabs={[
+                { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+                { id: 'board', label: 'Pipeline board', icon: Kanban, count: stalledCount },
+                { id: 'journey', label: 'Journey', icon: Route },
+                { id: 'akwaaba', label: 'Akwaaba', icon: UserPlus },
+                { id: 'followup', label: 'Follow up', icon: PhoneCall, count: overdueFollowUpsCount },
+              ]}
+              active={activeTab}
+              onSelect={(id) => setActiveTab(id as typeof activeTab)}
+            />
           </div>
+          {/* Period (overview only) */}
+          {activeTab === 'overview' && (
+            <div className="inline-flex rounded-full bg-white/10 p-1">
+              {PERIOD_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPeriod(opt.id)}
+                  className={`h-8 rounded-full px-3 text-[12px] font-bold transition-colors ${
+                    period === opt.id
+                      ? 'bg-[#A6CE39] text-[#1B2A4E]'
+                      : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {activeRole.canApproveExceptions && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A6CE39]/18 px-3 py-1 text-[11.5px] font-bold text-[#D9F097]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Exceptions: {pendingExceptionsCount} pending
-              </span>
-            )}
-            {roleId === 'outreach-member' && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[11.5px] font-semibold text-white">
-                Filtered: My assigned
-              </span>
-            )}
-          </div>
         </div>
       </section>
 

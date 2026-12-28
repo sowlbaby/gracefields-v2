@@ -1,6 +1,6 @@
-import { ComponentType, KeyboardEvent, ReactNode, useState } from 'react';
+import { ComponentType, KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { BottomSheet } from '../pwa';
 
 export interface SectionTab {
@@ -47,7 +47,7 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
 /**
  * Module sections that never hide off the side of the screen.
  * Phone: up to 4 share the row equally; more show the current one as a button that opens a sheet listing all.
- * Tablet and computer: the pills wrap onto a second line instead of scrolling.
+ * Tablet and computer: one row of pills; those that do not fit go under "More" instead of wrapping.
  */
 export function SectionTabs({ tabs, active, onSelect, label, variant = 'light', role = 'nav', className = '' }: SectionTabsProps) {
   const [open, setOpen] = useState(false);
@@ -78,8 +78,81 @@ export function SectionTabs({ tabs, active, onSelect, label, variant = 'light', 
 
   const few = tabs.length <= PHONE_ROW;
 
+  // Tablet and computer: measure every pill off screen, then show as many as fit beside "More".
+  const navRef = useRef<HTMLElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const [shown, setShown] = useState<string[] | null>(null);
+  const [menu, setMenu] = useState<{ top: number; right: number } | null>(null);
+  const tabsKey = tabs.map((t) => `${t.id}:${t.label}:${t.count ?? ''}`).join('|');
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const box = nav?.parentElement;
+    const m = measureRef.current;
+    if (!nav || !box || !m) return;
+    const fit = () => {
+      const cs = getComputedStyle(box);
+      const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8; // track padding
+      const els = [...m.children] as HTMLElement[];
+      const moreW = els.pop()!.offsetWidth;
+      const widths = els.map((el) => el.offsetWidth);
+      const GAP = 4;
+      const all = widths.reduce((n, w) => n + w, 0) + GAP * (widths.length - 1);
+      if (all <= avail) return setShown(null);
+      const at = Math.max(0, tabs.findIndex((t) => t.id === active));
+      // The current section always stays in the row; the others fill what is left in order.
+      let used = moreW + widths[at];
+      const keep = new Set([tabs[at].id]);
+      tabs.forEach((t, i) => {
+        if (i === at || used + GAP + widths[i] > avail) return;
+        used += GAP + widths[i];
+        keep.add(t.id);
+      });
+      setShown(tabs.filter((t) => keep.has(t.id)).map((t) => t.id));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabsKey, active]);
+  const rowTabs = shown ? tabs.filter((t) => shown.includes(t.id)) : tabs;
+  const hidden = shown ? tabs.filter((t) => !shown.includes(t.id)) : [];
+  const hiddenCount = hidden.reduce((n, t) => n + (t.count ?? 0), 0);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => {
+      if (e.type === 'keydown' ? (e as globalThis.KeyboardEvent).key === 'Escape' : !(e.target as Element).closest?.('[data-tabs-more-menu]')) setMenu(null);
+    };
+    const shut = () => setMenu(null);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    window.addEventListener('resize', shut);
+    window.addEventListener('scroll', shut, true);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+      window.removeEventListener('resize', shut);
+      window.removeEventListener('scroll', shut, true);
+    };
+  }, [menu]);
+  const openMenu = () => {
+    const b = moreRef.current?.getBoundingClientRect();
+    if (b) setMenu(menu ? null : { top: b.bottom + 8, right: window.innerWidth - b.right });
+  };
+  const pillBody = (t: SectionTab, on: boolean) => (
+    <>
+      {t.icon && <t.icon className="h-4 w-4" aria-hidden="true" />}
+      {t.label}
+      {t.extra}
+      <Count t={t} on={on} />
+    </>
+  );
+  const pillCls = 'inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[12.5px] font-bold transition-colors';
+
   return (
-    <nav aria-label={label} className={`max-w-full ${className}`}>
+    <nav ref={navRef} aria-label={label} className={`max-w-full ${className}`}>
       {/* Phone, few sections: one row, equal parts, icon above a short label. */}
       {few && (
         <div className={`grid gap-1 rounded-[18px] p-1 sm:hidden ${track}`} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} role={asTabs ? 'tablist' : undefined} onKeyDown={moveFocus}>
@@ -154,20 +227,53 @@ export function SectionTabs({ tabs, active, onSelect, label, variant = 'light', 
         </>
       )}
 
-      {/* Tablet and computer: pills that wrap. */}
-      <div className={`hidden flex-wrap gap-1 rounded-[22px] p-1 sm:inline-flex ${track}`} role={asTabs ? 'tablist' : undefined} onKeyDown={moveFocus}>
-        {tabs.map((t) => {
-          const on = t.id === current?.id;
-          const Icon = t.icon;
-          return (
-            <button key={t.id} type="button" onClick={() => onSelect(t.id)} {...tabProps(t)} className={`inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[12.5px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${pill(on)}`}>
-              {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
-              {t.label}
-              {t.extra}
-              <Count t={t} on={on} />
+      {/* Tablet and computer: one row of pills, the rest under More. */}
+      <div className="relative hidden sm:block">
+        {/* Clipped to nothing so the full-length copy cannot widen the page. */}
+        <div aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden">
+        <div ref={measureRef} className="flex w-max gap-1 whitespace-nowrap">
+          {tabs.map((t) => (
+            <span key={t.id} className={pillCls}>{pillBody(t, true)}</span>
+          ))}
+          <span className={pillCls}><MoreHorizontal className="h-4 w-4" />More<span className="px-1.5 text-[10.5px]">00</span></span>
+        </div>
+        </div>
+        <div className={`inline-flex max-w-full flex-nowrap gap-1 rounded-[22px] p-1 ${track}`} role={asTabs ? 'tablist' : undefined} onKeyDown={moveFocus}>
+          {rowTabs.map((t) => {
+            const on = t.id === current?.id;
+            return (
+              <button key={t.id} type="button" onClick={() => onSelect(t.id)} {...tabProps(t)} className={`${pillCls} disabled:cursor-not-allowed disabled:opacity-50 ${pill(on)}`}>
+                {pillBody(t, on)}
+              </button>
+            );
+          })}
+          {hidden.length > 0 && (
+            <button ref={moreRef} type="button" onClick={openMenu} aria-haspopup="menu" aria-expanded={!!menu} title={`${hidden.length} more`} data-tabs-more-menu className={`${pillCls} ${pill(false)}`}>
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              More
+              {hiddenCount > 0 && <span className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-extrabold leading-none tabular-nums ${badge(false)}`}>{hiddenCount}</span>}
             </button>
-          );
-        })}
+          )}
+        </div>
+        {menu && createPortal(
+          <div role="menu" aria-label={`More ${label.toLowerCase()}`} data-tabs-more-menu style={{ top: menu.top, right: menu.right }}
+            className="fixed z-[60] max-h-[70vh] w-64 overflow-y-auto rounded-[16px] border border-[#DDE0E6] bg-white p-1.5 shadow-[0_16px_40px_rgba(27,42,78,0.18)]">
+            {hidden.map((t) => {
+              const Icon = t.icon;
+              return (
+                <button key={t.id} type="button" role="menuitem" disabled={t.disabled} title={t.title}
+                  onClick={() => { setMenu(null); onSelect(t.id); }}
+                  className="flex min-h-[42px] w-full items-center gap-2.5 rounded-[11px] px-3 text-left text-[13px] font-semibold text-[#363F48] hover:bg-[#F2F4F8] disabled:cursor-not-allowed disabled:opacity-50">
+                  {Icon && <Icon className="h-4 w-4 shrink-0 text-[#2B4373]" aria-hidden="true" />}
+                  <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                  {t.extra}
+                  <Count t={t} on={false} />
+                </button>
+              );
+            })}
+          </div>,
+          document.body,
+        )}
       </div>
     </nav>
   );
