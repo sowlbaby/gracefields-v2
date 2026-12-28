@@ -152,6 +152,12 @@ export function AssimilationPage() {
     setActiveTab('board');
   };
 
+  const [focusStage, setFocusStage] = useState<AssimStageId | null>(null);
+  const handleOpenStage = (stageId: AssimStageId) => {
+    setFocusStage(stageId);
+    setActiveTab('board');
+  };
+
   const handleSelectPerson = (personId: string) => {
     setSelectedPersonId(personId);
     setActiveTab('journey');
@@ -481,11 +487,14 @@ export function AssimilationPage() {
           people={cards}
           onReviewStalled={handleReviewStalled}
           onSelectPerson={handleSelectPerson}
+          onOpenStage={handleOpenStage}
         />
       ) : activeTab === 'board' ? (
         <AssimilationPipelineBoard
           key={roleId}
           people={cards}
+          focusStage={focusStage}
+          onFocused={() => setFocusStage(null)}
           onMovePerson={handleMovePerson}
           onRequestException={handleRequestException}
           onSelectPerson={handleSelectPerson}

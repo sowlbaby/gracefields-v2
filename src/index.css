@@ -1048,3 +1048,13 @@ button:not(:disabled):active {
   opacity: 1;
   transform: none;
 }
+
+/* Pathway funnel: the people lost since the stage before, as a light hatch behind the bar. */
+.gf-funnel-lost {
+  background: repeating-linear-gradient(135deg, rgb(229 83 75 / 0.16) 0 4px, rgb(229 83 75 / 0.05) 4px 8px);
+}
+/* A bar cut to fit the zoomed scale: a white zig-zag break. */
+.gf-funnel-cut {
+  background:
+    linear-gradient(135deg, transparent 33%, #fff 33% 66%, transparent 66%) 0 0 / 10px 10px repeat-x;
+}

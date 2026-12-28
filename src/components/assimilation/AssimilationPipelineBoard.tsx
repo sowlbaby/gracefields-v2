@@ -1,4 +1,4 @@
-import { DragEvent, useMemo, useState } from 'react';
+import { DragEvent, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -31,6 +31,9 @@ interface AssimilationPipelineBoardProps {
   onlyStalled: boolean;
   onToggleStalled: (val: boolean) => void;
   defaultAssignee?: string;
+  /** A stage chosen on the funnel: scrolled to and briefly highlighted. */
+  focusStage?: AssimStageId | null;
+  onFocused?: () => void;
 }
 
 export function AssimilationPipelineBoard({
@@ -42,9 +45,23 @@ export function AssimilationPipelineBoard({
   onlyStalled,
   onToggleStalled,
   defaultAssignee = 'All',
+  focusStage,
+  onFocused,
 }: AssimilationPipelineBoardProps) {
   const { state: settingsState } = useSettings();
   const liveStages = pathwayStages(settingsState, scopeOfName(globalBranch));
+  const [flash, setFlash] = useState<AssimStageId | null>(null);
+  useEffect(() => {
+    if (!focusStage) return;
+    setFlash(focusStage);
+    document.querySelector(`[data-stage-col="${focusStage}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    onFocused?.();
+  }, [focusStage, onFocused]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), 1800);
+    return () => window.clearTimeout(t);
+  }, [flash]);
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(globalBranch);
   const [assigneeFilter, setAssigneeFilter] = useState(defaultAssignee);
@@ -242,6 +259,7 @@ export function AssimilationPipelineBoard({
             return (
               <section
                 key={stage.id}
+                data-stage-col={stage.id}
                 onDragOver={(e: DragEvent<HTMLElement>) => {
                   e.preventDefault();
                   setHoverStageId(stage.id);
@@ -253,7 +271,7 @@ export function AssimilationPipelineBoard({
                   setHoverStageId(null);
                 }}
                 className={`relative flex min-w-0 flex-col overflow-hidden rounded-[20px] border p-2.5 pt-3.5 transition-all ${
-                  isDropHover ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]' : 'border-[#C9D2E0] bg-[#F5F7FB]'
+                  isDropHover || flash === stage.id ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]' : 'border-[#C9D2E0] bg-[#F5F7FB]'
                 }`}
               >
                 <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: stage.color }} />

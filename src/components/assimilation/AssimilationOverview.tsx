@@ -21,11 +21,12 @@ import { InfoTooltip } from '../ui/InfoTooltip';
 import { StatusPill } from '../ui';
 import {
   AutomationStrip,
-  STAGE_ICON_MAP,
   StageIconTile,
 } from './AssimilationPrimitives';
 import { useSettings } from '../../context/SettingsContext';
-import { processesOf } from '../../settings/processes';
+import { pathwayStages, scopeOfName } from '../../settings/processes';
+import { AssimStageId } from '../../data/assimilationData';
+import { PathwayFunnelChart } from './PathwayFunnelChart';
 
 interface AssimilationOverviewProps {
   period: 'month' | 'quarter' | 'year';
@@ -33,6 +34,7 @@ interface AssimilationOverviewProps {
   people: AssimPersonCard[];
   onReviewStalled: () => void;
   onSelectPerson?: (personId: string) => void;
+  onOpenStage?: (stageId: AssimStageId) => void;
 }
 
 export function AssimilationOverview({
@@ -41,9 +43,10 @@ export function AssimilationOverview({
   people,
   onReviewStalled,
   onSelectPerson,
+  onOpenStage,
 }: AssimilationOverviewProps) {
   const { state: settingsState } = useSettings();
-  const ownerOf: Partial<Record<string, string>> = Object.fromEntries(Object.entries(processesOf(settingsState).stages).map(([id, d]) => [id, d.owner]));
+  const liveStages = pathwayStages(settingsState, scopeOfName(branch));
   const periodData = FUNNEL_METRICS_BY_PERIOD[period];
 
   // Scale overview numbers softly when a single branch is chosen
@@ -83,11 +86,6 @@ export function AssimilationOverview({
       tint: 'bg-[#3BA776]/14 text-[#1F6B4A]',
     },
   ];
-
-  const maxFunnel = Math.max(
-    1,
-    Math.round(periodData.funnel[0].count * scale)
-  );
 
   // Group stalled people by stage
   const stalledGroups = useMemo(() => {
@@ -140,77 +138,13 @@ export function AssimilationOverview({
       {/* === Automation Status Chips === */}
       <AutomationStrip />
 
-      {/* === Large Horizontal 8-Stage Funnel === */}
-      <section className="gf-card p-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h3 className="text-[17px] font-bold text-[#1B2A4E]">
-              Assimilation funnel
-            </h3>
-            <InfoTooltip text="Counts and conversion rates from one stage to the next." />
-          </div>
-          <span className="rounded-full bg-[#E8ECF5] px-3 py-1 text-[11.5px] font-bold text-[#2B4373]">
-            {branch === 'All branches' ? 'All 9 locations' : branch}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto pb-2 gf-scroll">
-          <div className="flex min-w-[920px] items-end gap-2">
-            {periodData.funnel.map((metric, idx) => {
-              const stage = ASSIM_STAGE_MAP[metric.stageId];
-              const Icon = STAGE_ICON_MAP[stage.icon];
-              const count = Math.max(0, Math.round(metric.count * scale));
-              const pctHeight = Math.max(20, Math.round((count / maxFunnel) * 100));
-
-              return (
-                <div key={stage.id} className="flex flex-1 items-end gap-2">
-                  {/* Stage Column */}
-                  <div className="flex flex-1 flex-col items-center">
-                    <span className="mb-2 text-[19px] font-extrabold tabular-nums text-[#1B2A4E]">
-                      {count}
-                    </span>
-
-                    <div className="relative flex h-[170px] w-full items-end rounded-[16px] bg-[#F4F6FA] p-1.5">
-                      <div
-                        className="flex w-full items-start justify-center rounded-[12px] pt-2.5 transition-all duration-300"
-                        style={{
-                          height: `${pctHeight}%`,
-                          backgroundColor: stage.color,
-                        }}
-                      >
-                        <Icon
-                          className={`h-4 w-4 ${
-                            stage.id === 'threshing'
-                              ? 'text-[#1B2A4E]'
-                              : 'text-white'
-                          }`}
-                        />
-                      </div>
-                    </div>
-
-                    <p className="mt-2.5 text-center text-[11.5px] font-bold leading-tight text-[#1B2A4E]">
-                      {stage.shortLabel}
-                    </p>
-                    <p className="mt-0.5 text-center text-[10px] font-medium text-[#8A919A]">
-                      {(ownerOf[stage.id] ?? stage.owner).split('/')[0].trim()}
-                    </p>
-                  </div>
-
-                  {/* Conversion % Pill between stages */}
-                  {idx < periodData.funnel.length - 1 && (
-                    <div className="mb-[76px] hidden shrink-0 flex-col items-center sm:flex">
-                      <span className="rounded-full bg-[#F1F8E0] px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-[#1B2A4E]">
-                        {periodData.funnel[idx + 1].conversionPct}%
-                      </span>
-                      <ArrowRight className="mt-0.5 h-3 w-3 text-[#8A919A]" />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      <PathwayFunnelChart
+        funnel={periodData.funnel}
+        stages={liveStages}
+        scale={scale}
+        scopeLabel={branch === 'All branches' ? 'All 9 locations' : branch}
+        onOpenStage={onOpenStage}
+      />
 
       {/* === Stalled & Upcoming Cards === */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
