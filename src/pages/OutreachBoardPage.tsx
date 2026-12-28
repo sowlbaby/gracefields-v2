@@ -42,7 +42,7 @@ export function OutreachBoardPage() {
 
       {/* Team leaderboard: best on-time first, then most closed. */}
       <section className="gf-card p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="-mx-5 mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#D6DCE8] px-5 pb-4">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#F1F8E0] text-[#3F5D0A]">
               <Trophy className="h-4 w-4" />
@@ -61,7 +61,7 @@ export function OutreachBoardPage() {
               <li
                 key={m.name}
                 className={`relative flex flex-col gap-3 rounded-[18px] border p-4 ${
-                  top ? 'border-[#A6CE39] bg-[#F6FAEC] ring-1 ring-[#A6CE39]' : 'border-[#E3E8F1] bg-[#F5F7FB]'
+                  top ? 'border-[#A6CE39] bg-[#F6FAEC] ring-1 ring-[#A6CE39]' : 'border-[#C9D2E0] bg-[#F5F7FB]'
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -93,13 +93,13 @@ export function OutreachBoardPage() {
                     label={`${m.name} on time`}
                   />
                 </div>
-                <dl className="grid grid-cols-3 gap-1.5 text-center">
+                <dl className="grid grid-cols-3 gap-1.5 border-t border-[#DDE3EC] pt-3 text-center">
                   {[
                     { label: 'Open', value: open, tone: 'text-[#1B2A4E]' },
                     { label: 'Overdue', value: m.overdue, tone: m.overdue > 0 ? 'text-[#A42E27]' : 'text-[#1B2A4E]' },
                     { label: 'Closed', value: m.closed, tone: 'text-[#1F6B4A]' },
                   ].map((x) => (
-                    <div key={x.label} className="rounded-[12px] bg-white px-1 py-1.5 ring-1 ring-[#E8EBF1]">
+                    <div key={x.label} className="rounded-[12px] border border-[#D3DAE6] bg-white px-1 py-1.5">
                       <dt className="sr-only">{x.label}</dt>
                       <dd className={`text-[14px] font-extrabold leading-tight tabular-nums ${x.tone}`}>{x.value}</dd>
                       <dd aria-hidden="true" className="text-[10.5px] font-medium text-[#5C636B]">{x.label}</dd>
