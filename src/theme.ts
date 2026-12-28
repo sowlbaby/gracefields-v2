@@ -17,9 +17,14 @@ export function readTheme(): ThemeChoice {
   }
 }
 
-function apply() {
+/** Whether the page is dark right now, whatever the choice. */
+export const isDarkNow = () => {
   const choice = readTheme();
-  const dark = choice === 'dark' || (choice === 'system' && media().matches);
+  return choice === 'dark' || (choice === 'system' && media().matches);
+};
+
+function apply() {
+  const dark = isDarkNow();
   document.documentElement.classList.toggle('dark', dark);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111827' : '#1B2A4E');
   setInlineDark(dark);
@@ -30,6 +35,8 @@ export function startTheme() {
   apply();
   media().addEventListener('change', apply);
   window.addEventListener(EVENT, apply);
+  // Another tab changed it: follow, and let the switches here update too.
+  window.addEventListener('storage', (e) => e.key === KEY && window.dispatchEvent(new Event(EVENT)));
 }
 
 export function setTheme(next: ThemeChoice) {
@@ -50,4 +57,20 @@ export function useTheme(): [ThemeChoice, (next: ThemeChoice) => void] {
     return () => window.removeEventListener(EVENT, sync);
   }, []);
   return [choice, setTheme];
+}
+
+/** The switch: flips between light and dark from whatever shows now. */
+export function useDarkSwitch(): [boolean, () => void] {
+  const [dark, setDark] = useState(isDarkNow);
+  useEffect(() => {
+    const sync = () => setDark(isDarkNow());
+    const m = media();
+    window.addEventListener(EVENT, sync);
+    m.addEventListener('change', sync);
+    return () => {
+      window.removeEventListener(EVENT, sync);
+      m.removeEventListener('change', sync);
+    };
+  }, []);
+  return [dark, () => setTheme(isDarkNow() ? 'light' : 'dark')];
 }

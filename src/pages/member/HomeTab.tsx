@@ -1,4 +1,5 @@
 import { lazy, ReactNode, Suspense } from 'react';
+import { ThemeSwitch } from '../../components/ui/ThemeSwitch';
 import { ChevronRight, Gift, GraduationCap, IdCard, ScanLine, CalendarPlus, Ticket, UserCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useServices } from '../../context/ServicesContext';
@@ -197,6 +198,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
         right={
           <div className="flex shrink-0 items-center gap-2">
             <PreviewRolePicker />
+            <ThemeSwitch />
             <NotificationBell phone />
           </div>
         }

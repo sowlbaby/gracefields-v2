@@ -1027,3 +1027,101 @@ button:not(:disabled):active {
   #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > :is(td, th):is(:not([data-label]), [data-label=""]) { justify-content: flex-start; flex-wrap: wrap; text-align: left !important; }
   #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > [colspan] { justify-content: flex-start; text-align: left !important; }
 }
+
+/* Sun and moon switch (ThemeSwitch). Day sky with a sun and a cloud; night sky with a moon and stars.
+   The dark mode build step leaves these rules alone, so the switch looks the same in both themes. */
+.gf-theme-switch {
+  position: relative;
+  width: 60px;
+  height: 32px;
+  border-radius: 9999px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  isolation: isolate;
+  box-shadow: inset 0 1px 3px rgba(9, 20, 48, 0.25), 0 2px 8px rgba(27, 42, 78, 0.15);
+  -webkit-tap-highlight-color: transparent;
+}
+/* A bigger area to tap than the switch itself. */
+.gf-theme-switch::after { content: ""; position: absolute; inset: -6px -2px; }
+.gf-theme-switch:focus-visible { outline: 3px solid #A6CE39; outline-offset: 2px; }
+.gf-theme-switch__sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #7CC4FF 0%, #BFE3FF 100%);
+  transition: background 400ms ease;
+}
+.gf-theme-switch[data-dark] .gf-theme-switch__sky { background: linear-gradient(180deg, #0B1330 0%, #26346A 100%); }
+.gf-theme-switch__cloud {
+  position: absolute;
+  right: 7px;
+  top: 13px;
+  width: 18px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  box-shadow: 5px -4px 0 1px #FFFFFF, -4px -2px 0 -1px #FFFFFF;
+  transition: transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 300ms ease;
+}
+.gf-theme-switch[data-dark] .gf-theme-switch__cloud { transform: translateY(18px); opacity: 0; }
+.gf-theme-switch__stars {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  width: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  box-shadow: 8px 9px 0 0 #FFFFFF, 15px 1px 0 -0.5px #FFFFFF, 4px 15px 0 -0.5px #FFF6C9, 19px 13px 0 0 #FFFFFF;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 300ms ease;
+}
+.gf-theme-switch[data-dark] .gf-theme-switch__stars { opacity: 1; transform: translateY(0); animation: gf-twinkle 2.4s ease-in-out 450ms infinite; }
+.gf-theme-switch__knob {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #FFF3B0 0%, #FFD23F 55%, #F7B500 100%);
+  box-shadow: 0 0 0 3px rgba(255, 214, 64, 0.35), 0 2px 6px rgba(180, 120, 0, 0.35);
+  transition: transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1), background 400ms ease, box-shadow 400ms ease;
+}
+.gf-theme-switch[data-dark] .gf-theme-switch__knob {
+  transform: translateX(28px) rotate(-30deg);
+  background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #E4E9F5 60%, #C5CDE0 100%);
+  box-shadow: 0 0 0 3px rgba(228, 233, 245, 0.18), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.gf-theme-switch__crater {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #B7C0D6;
+  box-shadow: 8px 7px 0 -1px #B7C0D6, 2px 11px 0 -2px #B7C0D6;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.gf-theme-switch[data-dark] .gf-theme-switch__crater { opacity: 1; }
+.gf-theme-switch:active .gf-theme-switch__knob { width: 30px; }
+.gf-theme-switch[data-dark]:active .gf-theme-switch__knob { transform: translateX(24px) rotate(-30deg); }
+/* Phones: a little smaller, so the header still fits on a 360px screen. */
+@media (max-width: 639px) {
+  .gf-theme-switch { width: 50px; height: 28px; }
+  .gf-theme-switch__knob { width: 22px; height: 22px; }
+  .gf-theme-switch__crater { left: 5px; top: 5px; width: 5px; height: 5px; box-shadow: 7px 6px 0 -1px #B7C0D6, 2px 9px 0 -1.5px #B7C0D6; }
+  .gf-theme-switch__cloud { right: 5px; top: 12px; transform: scale(0.85); }
+  .gf-theme-switch[data-dark] .gf-theme-switch__knob { transform: translateX(22px) rotate(-30deg); }
+  .gf-theme-switch:active .gf-theme-switch__knob { width: 25px; }
+  .gf-theme-switch[data-dark]:active .gf-theme-switch__knob { transform: translateX(19px) rotate(-30deg); }
+}
+@keyframes gf-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .gf-theme-switch *, .gf-theme-switch *::before { transition: none !important; animation: none !important; }
+}

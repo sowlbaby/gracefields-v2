@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
+import { ThemeSwitch } from '../components/ui/ThemeSwitch';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, ChevronRight, Church, Home, LogOut, Monitor, ScanLine, Tablet, ClipboardList, FileText, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
 import { endSession } from '../settings/session';
@@ -189,7 +190,7 @@ function HomeScreen({ go, onPick, offline }: { go: (tab: string) => void; onPick
       {/* Above the header: the sheet below overlaps the header's foot and would hide it. */}
       {offline}
       <AppHeader greeting={`${greeting()},`} name={first} branch={AK_BRANCH} initials={user.initials} page={t('home.page')}
-        right={<div className="flex items-center gap-1"><PreviewRolePicker /><NotificationBell phone /></div>}>
+        right={<div className="flex items-center gap-1"><PreviewRolePicker /><ThemeSwitch /><NotificationBell phone /></div>}>
         <div className="mt-5 px-4 p-sm:px-5"><ServiceLine dark onPick={onPick} /></div>
       </AppHeader>
       <Sheet>
