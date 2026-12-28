@@ -66,7 +66,7 @@ export interface ClassTemplate {
 export const AUDIENCES = ['Everyone', 'A group', 'A class', 'Registered attendees', 'Leaders only'] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
-export const SEGMENT_NAMES = ['Call to worship', 'Praise & worship', 'Prayer', 'Scripture reading', 'Announcements', 'Offering', 'Sermon', 'Altar call', 'Benediction', 'Opening prayer', 'Lesson', 'Discussion', 'Testimonies', 'Communion'];
+export const SEGMENT_NAMES = ['Bible study', 'Call to worship', 'Praise & worship', 'Prayer', 'Scripture reading', 'Announcements', 'Offering', 'Sermon', 'Altar call', 'Benediction', 'Opening prayer', 'Lesson', 'Discussion', 'Testimonies', 'Communion'];
 export interface SegmentTemplate {
   name: string;
   minutes: number;
@@ -290,7 +290,8 @@ const MAIN_180: [string, number][] = [['Call to worship', 10], ['Praise & worshi
 function defaultOrder(t: RawType): SegmentTemplate[] {
   return t.sessions.flatMap((ses, i): SegmentTemplate[] => {
     const seg = (list: [string, number][]) => list.map(([name, minutes]) => ({ name, minutes, session: i }));
-    if (ses.type === 'Bible study') return seg([['Opening prayer', 5], ['Lesson', 35], ['Discussion', 10]]);
+    // Bible study runs in classes at once, so it is one item on the order of service and is timed as one.
+    if (ses.type === 'Bible study') return seg([['Bible study', ses.duration]]);
     if (ses.duration >= 180) return seg(MAIN_180);
     if (t.subType === 'Prayer' || ses.type === 'Prayer') return seg([['Call to worship', 10], ['Praise & worship', 20], ['Prayer', ses.duration - 40], ['Benediction', 10]]);
     if (ses.duration < 100) return seg([['Opening prayer', 10], ['Lesson', ses.duration - 30], ['Discussion', 15], ['Benediction', 5]]);

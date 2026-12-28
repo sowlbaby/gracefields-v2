@@ -178,7 +178,7 @@ export function reportText(s: Pick<ServiceOccurrence, 'name' | 'date' | 'branch'
 /** Last Sunday at Ahodwo comes with a finished log so the report can be seen before a live service. */
 export const SAMPLE_SERVICE_ID = 'mgs-ahodwo-main-2026-12-20';
 /** Minutes over (or under) plan for each item in the sample. */
-const SAMPLE_DRIFT: Record<string, number> = { 'Opening prayer': 0.4, Lesson: 1.6, Discussion: -2.5, 'Call to worship': 0.3, 'Praise & worship': 4.5, Prayer: 0.2, 'Scripture reading': -1.5, Announcements: 2.4, Offering: 0.6, Sermon: 11.2, 'Altar call': -4, Benediction: 0.1 };
+const SAMPLE_DRIFT: Record<string, number> = { 'Bible study': 2.1, 'Call to worship': 0.3, 'Praise & worship': 4.5, Prayer: 0.2, 'Scripture reading': -1.5, Announcements: 2.4, Offering: 0.6, Sermon: 11.2, 'Altar call': -4, Benediction: 0.1 };
 const SAMPLE_NOTES: Record<string, string> = { 'Praise & worship': 'Extra song added by the worship leader.', Announcements: 'Too many announcements; some could go on the screen.', Sermon: 'Ran over; the altar call was shortened to recover time.', Offering: 'Second offering for the building fund.' };
 
 export function sampleRun(s: Pick<ServiceOccurrence, 'id' | 'date' | 'start' | 'order'>): ServiceRun {
