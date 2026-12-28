@@ -166,7 +166,7 @@ export function TodayZone({
               <div
                 role="group"
                 aria-label="Period"
-                className="gf-no-scrollbar flex max-w-full items-center overflow-x-auto rounded-full bg-white/12 p-1"
+                className="flex max-w-full flex-wrap items-center rounded-[18px] bg-white/12 p-1"
               >
                 {DATE_RANGE_OPTIONS.map((p) => {
                   const active = periodId === p.id;

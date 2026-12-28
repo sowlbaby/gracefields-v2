@@ -167,7 +167,7 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
             <Menu className="h-5 w-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="truncate text-[20px] font-bold tracking-tight text-[#1B2A4E] sm:text-[24px]">
+            <h1 className="sr-only truncate text-[20px] font-bold tracking-tight text-[#1B2A4E] sm:not-sr-only sm:text-[24px]">
               {pageTitle}
             </h1>
             {isDashboard && (

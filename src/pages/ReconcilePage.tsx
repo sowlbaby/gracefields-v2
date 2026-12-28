@@ -267,7 +267,7 @@ function Wizard({ account, month, by, entries, isLocked, onExit }: { account: Ac
         }
       />
 
-      <ol className="mt-6 flex gap-2 overflow-x-auto gf-no-scrollbar" aria-label="Steps">
+      <ol className="mt-6 flex flex-wrap gap-2" aria-label="Steps">
         {STEPS.map((s, i) => (
           <li key={s} className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-bold ${i === step ? 'bg-[#1B2A4E] text-white' : i < step ? 'bg-[#3BA776]/12 text-[#23704C]' : 'bg-white text-[#8A919A] ring-1 ring-[#DDE0E6]'}`} aria-current={i === step ? 'step' : undefined}>
             <span className="tabular-nums">{i + 1}</span>

@@ -232,8 +232,8 @@ export function AssimilationPipelineBoard({
         </div>
       ) : viewMode === 'board' ? (
         /* === 8-Column Kanban Board === */
-        <div className="overflow-x-auto pb-4 gf-scroll">
-          <div className="flex min-w-max gap-4">
+        <div className="pb-4 gf-scroll sm:overflow-x-auto">
+          <div className="flex flex-col gap-4 sm:min-w-max sm:flex-row">
             {ASSIM_STAGES.map((stage, stageIdx) => {
               const items = filteredPeople.filter((p) => p.stage === stage.id);
               const isDropHover = hoverStageId === stage.id;
@@ -250,7 +250,7 @@ export function AssimilationPipelineBoard({
                     setDraggedId(null);
                     setHoverStageId(null);
                   }}
-                  className={`flex w-[274px] shrink-0 flex-col rounded-[22px] p-3 transition-all ${
+                  className={`flex w-full flex-col rounded-[22px] p-3 sm:w-[274px] sm:shrink-0 transition-all ${
                     isDropHover
                       ? 'bg-[#F1F8E0] ring-2 ring-[#A6CE39]'
                       : 'bg-[#ECEFF5]/75'

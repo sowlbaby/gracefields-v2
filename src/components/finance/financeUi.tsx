@@ -395,7 +395,7 @@ export function EntryTypePill({ e }: { e: Pick<FinanceEntry, 'type' | 'direction
 export function KpiRow({ children, float = true }: { children: ReactNode; float?: boolean }) {
   return (
     <div
-      className={`relative z-10 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3 [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 xl:grid-cols-4 [&>*]:w-[76%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto ${float ? 'gf-metric-row sm:px-4' : ''}`}
+      className={`relative z-10 grid grid-cols-2 gap-3 px-1 sm:gap-4 xl:grid-cols-4 [&>*]:min-w-0 ${float ? 'gf-metric-row sm:px-4' : ''}`}
       aria-label="Key figures"
     >
       {children}

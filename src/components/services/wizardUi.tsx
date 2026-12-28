@@ -5,7 +5,7 @@ import { Check, Minus, Plus } from 'lucide-react';
 export function StepRail<S extends string>({ steps, labels, step, problems, onStep }: { steps: S[]; labels: Record<S, string>; step: S; problems: Partial<Record<S, string>>; onStep: (s: S) => void }) {
   const index = steps.indexOf(step);
   return (
-    <ol className="gf-no-scrollbar flex gap-1 overflow-x-auto rounded-full bg-white p-1.5 ring-1 ring-[#E6EAF2]" aria-label="Wizard steps">
+    <ol className="flex flex-wrap gap-1 rounded-[26px] bg-white p-1.5 ring-1 ring-[#E6EAF2]" aria-label={`Wizard steps, step ${index + 1} of ${steps.length}`}>
       {steps.map((s, i) => {
         const isDone = i < index;
         const reachable = i <= index || !steps.slice(0, i).some((p) => problems[p]);
@@ -16,12 +16,12 @@ export function StepRail<S extends string>({ steps, labels, step, problems, onSt
               aria-current={s === step ? 'step' : undefined}
               disabled={!reachable}
               onClick={() => onStep(s)}
-              className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors disabled:opacity-40 ${s === step ? 'bg-[#1B2A4E] text-white' : 'text-[#5C636B] hover:bg-[#F2F4F8]'}`}
+              className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full px-2 text-[13px] sm:px-4 font-bold transition-colors disabled:opacity-40 ${s === step ? 'bg-[#1B2A4E] text-white' : 'text-[#5C636B] hover:bg-[#F2F4F8]'}`}
             >
               <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] ${isDone ? 'bg-[#A6CE39] text-[#1B2A4E]' : s === step ? 'bg-white/20' : 'bg-[#F2F4F8]'}`}>
                 {isDone ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
               </span>
-              {labels[s]}
+              <span className={s === step ? '' : 'sr-only sm:not-sr-only'}>{labels[s]}</span>
             </button>
           </li>
         );

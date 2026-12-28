@@ -133,7 +133,7 @@ export function OverviewZone({
                   <div
                     role="tablist"
                     aria-label="Attendance breakdown"
-                    className="gf-no-scrollbar flex max-w-full items-center overflow-x-auto rounded-full border border-[#C9D2E0] bg-[#F7F8FB] p-0.5"
+                    className="flex max-w-full flex-wrap items-center rounded-[16px] border border-[#C9D2E0] bg-[#F7F8FB] p-0.5"
                   >
                     {ATTENDANCE_SEGMENTS.map((seg) => {
                       const active = segment === seg.id;

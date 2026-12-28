@@ -333,13 +333,13 @@ export function PeopleZone({
               No new members in this branch yet
             </p>
           ) : (
-            <div className="gf-no-scrollbar flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
               {recent.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => onNavigate('/people')}
-                  className="gf-dash-tile flex min-w-[150px] shrink-0 items-center gap-3 p-3 text-left transition-colors hover:border-[#93A3BC] hover:bg-[#EFF2F8] sm:min-w-0"
+                  className="gf-dash-tile flex min-w-0 items-center gap-3 p-3 text-left transition-colors hover:border-[#93A3BC] hover:bg-[#EFF2F8]"
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1B2A4E] text-[11px] font-bold text-[#A6CE39]">
                     {m.initials}

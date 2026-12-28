@@ -364,7 +364,7 @@ export function UsherDeskPage() {
       {/* Recent check ins strip */}
       <section className="gf-card p-6">
         <CardHeader title="Recent check ins" />
-        <ul className="flex gap-3 overflow-x-auto pb-1 gf-no-scrollbar">
+        <ul className="flex flex-wrap gap-2">
           {checkIns.slice(0, 14).map((c) => {
             const Icon = METHOD_ICONS[c.method];
             return (

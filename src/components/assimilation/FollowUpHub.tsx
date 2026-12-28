@@ -319,8 +319,8 @@ export function FollowUpHub({
           </div>
 
           {/* 5 Columns */}
-          <div className="overflow-x-auto pb-4 gf-scroll">
-            <div className="flex min-w-max gap-4">
+          <div className="pb-4 gf-scroll sm:overflow-x-auto">
+            <div className="flex flex-col gap-4 sm:min-w-max sm:flex-row">
               {LEAD_BOARD_COLUMNS.map((col) => {
                 const items = visibleTasks.filter((t) => t.column === col.id);
                 const isDropHover = hoverCol === col.id;
@@ -337,7 +337,7 @@ export function FollowUpHub({
                       setDraggedTaskId(null);
                       setHoverCol(null);
                     }}
-                    className={`flex w-[264px] shrink-0 flex-col rounded-[22px] border p-3 transition-all ${
+                    className={`flex w-full flex-col rounded-[22px] border p-3 sm:w-[264px] sm:shrink-0 transition-all ${
                       isDropHover
                         ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]'
                         : 'border-[#DCE3EF] bg-[#ECEFF5]/85 shadow-[inset_0_1px_2px_rgba(27,42,78,0.04)]'

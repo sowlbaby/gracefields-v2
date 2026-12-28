@@ -198,7 +198,7 @@ export function AssimilationOverview({
 
                   {/* Conversion % Pill between stages */}
                   {idx < periodData.funnel.length - 1 && (
-                    <div className="mb-[76px] flex shrink-0 flex-col items-center">
+                    <div className="mb-[76px] hidden shrink-0 flex-col items-center sm:flex">
                       <span className="rounded-full bg-[#F1F8E0] px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-[#1B2A4E]">
                         {periodData.funnel[idx + 1].conversionPct}%
                       </span>

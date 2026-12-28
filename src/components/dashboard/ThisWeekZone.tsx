@@ -218,11 +218,11 @@ export function ThisWeekZone({
                   )}
                 </div>
               ) : (
-                <ul className="gf-no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:block sm:divide-y sm:divide-[#D6DCE8] sm:overflow-visible sm:pb-0">
+                <ul className="flex flex-col gap-2.5 sm:block sm:divide-y sm:divide-[#D6DCE8] sm:overflow-visible sm:pb-0">
                   {filteredUpcoming.map((item) => (
                     <li
                       key={item.id}
-                      className="w-[272px] shrink-0 snap-start rounded-[12px] border border-[#C9D2E0] bg-[#F7F8FB] p-3 sm:w-auto sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+                      className="rounded-[12px] border border-[#C9D2E0] bg-[#F7F8FB] p-3 sm:w-auto sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
                     >
                       <button
                         type="button"

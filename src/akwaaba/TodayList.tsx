@@ -40,7 +40,7 @@ export function TodayList() {
         <input id="ak-list-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('list.search')} autoComplete="off"
           className={`min-h-13 w-full rounded-p-ctl border border-p-field bg-p-card pl-12 pr-4 text-p-body text-p-text placeholder:text-p-quiet ${focusLight}`} data-ak-list-q />
       </div>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label={t('list.search')}>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('list.search')}>
         {chips.map((c) => <div key={c} className="shrink-0"><Chip on={chip === c} onClick={() => setChip(c)} data-ak-chip={c}>{t(CHIP_LABEL[c])}</Chip></div>)}
       </div>
       {rows.length ? (

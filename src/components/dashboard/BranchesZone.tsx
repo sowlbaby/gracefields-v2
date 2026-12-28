@@ -52,6 +52,9 @@ const AVATAR_TONES = [
   'bg-[#5B6B8C] text-white',
 ];
 
+/** Branch cards a phone shows before "Show all". */
+const PHONE_BRANCHES = 3;
+
 function formatGhs(amount: number): string {
   return `GHS ${amount.toLocaleString('en-GH', { maximumFractionDigits: 0 })}`;
 }
@@ -201,6 +204,7 @@ export function BranchesZone({
   const [sortKey, setSortKey] = useState<SortKey>('members');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [rankMetric, setRankMetric] = useState<RankingMetric>('attendance');
+  const [allBranches, setAllBranches] = useState(false);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -309,8 +313,8 @@ export function BranchesZone({
 
   return (
     <div className="space-y-6">
-      {/* Row 1: Horizontally scrollable branch cards with 8-week sparkline */}
-      <div className="gf-no-scrollbar -mx-1 flex snap-x snap-mandatory gap-6 overflow-x-auto px-1 pb-2">
+      {/* Row 1: branch cards with 8-week sparkline. Phones show the first three, then "Show all". */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 wide:grid-cols-4">
         {filteredBranches.map((br, idx) => {
           const isMain = br.id === 'ahodwo';
           const isSelected = selectedBranchId === br.id;
@@ -330,9 +334,9 @@ export function BranchesZone({
               key={br.id}
               type="button"
               onClick={() => openBranchDashboard(br.id)}
-              className={`gf-dash-card gf-dash-card-hover flex w-[280px] shrink-0 snap-start flex-col justify-between gap-4 p-5 text-left transition-all ${
+              className={`gf-dash-card gf-dash-card-hover flex-col justify-between gap-4 p-5 text-left transition-all ${
                 isSelected ? 'ring-2 ring-[#1B2A4E]' : ''
-              }`}
+              } ${idx >= PHONE_BRANCHES && !allBranches ? 'hidden sm:flex' : 'flex'}`}
             >
               {/* Top: Branch name, Main badge, Report status */}
               <div className="flex items-start justify-between gap-2">
@@ -447,6 +451,16 @@ export function BranchesZone({
           );
         })}
       </div>
+      {filteredBranches.length > PHONE_BRANCHES && (
+        <button
+          type="button"
+          onClick={() => setAllBranches((v) => !v)}
+          aria-expanded={allBranches}
+          className="-mt-3 w-full rounded-full border border-[#DDE0E6] bg-white py-2.5 text-[13px] font-bold text-[#1B2A4E] sm:hidden"
+        >
+          {allBranches ? 'Show fewer' : `Show all ${filteredBranches.length} branches`}
+        </button>
+      )}
 
       {/* Row 2: Branch comparison sortable table (8/12) + Ranking card (4/12) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

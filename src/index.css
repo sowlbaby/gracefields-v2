@@ -1027,3 +1027,10 @@ button:not(:disabled):active {
   #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > :is(td, th):is(:not([data-label]), [data-label=""]) { justify-content: flex-start; flex-wrap: wrap; text-align: left !important; }
   #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > [colspan] { justify-content: flex-start; text-align: left !important; }
 }
+
+/* Phones: a neater, lighter look. Text sizes get phone twins from vite-phone-sizes.ts; here the spacing
+   (rem based) tightens a touch and icons shrink to match. */
+@media (max-width: 639px) {
+  html { font-size: 15px; }
+  #root svg.lucide { zoom: 0.875; }
+}

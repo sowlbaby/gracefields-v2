@@ -318,7 +318,7 @@ export function GroupWizardPage() {
       />
 
       {/* Stepper */}
-      <ol className="gf-no-scrollbar flex gap-1 overflow-x-auto rounded-full bg-white p-1.5 ring-1 ring-[#E6EAF2]" aria-label="Wizard steps">
+      <ol className="flex flex-wrap gap-1 rounded-[26px] bg-white p-1.5 ring-1 ring-[#E6EAF2]" aria-label={`Wizard steps, step ${index + 1} of ${steps.length}`}>
         {steps.map((s, i) => {
           const done = i < index;
           const reachable = i <= index || !steps.slice(0, i).some((p) => problems[p]);
@@ -329,7 +329,7 @@ export function GroupWizardPage() {
                 aria-current={s === step ? 'step' : undefined}
                 disabled={!reachable}
                 onClick={() => setStep(s)}
-                className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors disabled:opacity-40 ${
+                className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-full px-2 text-[13px] sm:px-4 font-bold transition-colors disabled:opacity-40 ${
                   s === step ? 'bg-[#1B2A4E] text-white' : 'text-[#5C636B] hover:bg-[#F2F4F8]'
                 }`}
               >
@@ -340,7 +340,7 @@ export function GroupWizardPage() {
                 >
                   {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
                 </span>
-                {STEP_LABEL[s]}
+                <span className={s === step ? '' : 'sr-only sm:not-sr-only'}>{STEP_LABEL[s]}</span>
               </button>
             </li>
           );

@@ -122,11 +122,11 @@ export function RequisitionsPage() {
         <KpiTile float icon={<Paperclip className="h-5 w-5" />} value={String(visible.filter((r) => r.status === 'Approved').length)} label="Approved, to pay" />
       </KpiRow>
 
-      <section aria-label="Requisition board" className="mt-8 -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3 gf-no-scrollbar">
+      <section aria-label="Requisition board" className="mt-8 grid gap-4 sm:-mx-1 sm:flex sm:overflow-x-auto sm:px-1 sm:pb-3">
         {REQUISITION_COLUMNS.map((col) => {
           const cards = visible.filter((r) => r.status === col).sort((a, b) => a.movedAt.localeCompare(b.movedAt));
           return (
-            <div key={col} className="flex w-[78%] shrink-0 snap-start flex-col rounded-2xl bg-[#EEF1F6] p-3 sm:w-[280px]" aria-label={col}>
+            <div key={col} className="flex flex-col rounded-2xl bg-[#EEF1F6] p-3 sm:w-[280px] sm:shrink-0" aria-label={col}>
               <div className="flex items-center justify-between px-1 pb-3">
                 <h3 className="text-[13px] font-bold text-[#1B2A4E]">{col}</h3>
                 <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#5C636B]">{cards.length}</span>

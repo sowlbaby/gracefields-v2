@@ -119,8 +119,8 @@ export function GrowthZone({
                 }
               />
 
-              <div className="gf-no-scrollbar overflow-x-auto pb-2">
-                <div className="flex min-w-[660px] items-end gap-1.5">
+              <div className="pb-2">
+                <div className="flex items-end gap-1 sm:gap-1.5">
                   {stages.map((stage, idx) => {
                     const pctHeight = Math.max(
                       26,
@@ -134,7 +134,7 @@ export function GrowthZone({
                     return (
                       <div key={stage.id} className="flex flex-1 items-end gap-1.5">
                         {conversion !== null && (
-                          <div className="flex shrink-0 flex-col items-center pb-14">
+                          <div className="hidden shrink-0 flex-col items-center pb-14 sm:flex">
                             <span className="rounded-full border border-[#C9D2E0] bg-[#F7F8FB] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-[#2B4373]">
                               {conversion}%
                             </span>
@@ -148,7 +148,7 @@ export function GrowthZone({
                         <button
                           type="button"
                           onClick={() => onNavigate(stage.path)}
-                          className="group flex flex-1 flex-col items-center gap-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B2A4E]"
+                          className="group flex min-w-0 flex-1 flex-col items-center gap-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B2A4E]"
                         >
                           <span className="text-[18px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
                             {stage.count}
@@ -162,7 +162,7 @@ export function GrowthZone({
                               }}
                             />
                           </div>
-                          <span className="min-h-[28px] text-[10.5px] font-semibold leading-tight text-[#5C636B] group-hover:text-[#1B2A4E]">
+                          <span className="min-h-[28px] max-w-full text-[10.5px] font-semibold leading-tight text-[#5C636B] hyphens-auto [overflow-wrap:anywhere] group-hover:text-[#1B2A4E]">
                             {stage.shortLabel}
                           </span>
                         </button>

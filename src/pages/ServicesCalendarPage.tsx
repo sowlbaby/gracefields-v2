@@ -276,7 +276,7 @@ export default function ServicesCalendarPage() {
                 {sortDesc ? 'Latest first' : 'Earliest first'}
               </button>
             )}
-            <div className="gf-no-scrollbar flex max-w-full overflow-x-auto rounded-full bg-[#F2F4F8] p-1" role="group" aria-label="Calendar view">
+            <div className="flex max-w-full flex-wrap rounded-[20px] bg-[#F2F4F8] p-1" role="group" aria-label="Calendar view">
               {VIEWS.map((v) => (
                 <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)} className={`h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-bold transition-colors ${view === v.id ? 'bg-white text-[#1B2A4E] shadow-sm' : 'text-[#5C636B] hover:text-[#1B2A4E]'}`}>
                   {v.label}
