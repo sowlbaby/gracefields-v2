@@ -48,7 +48,7 @@ export default function UsersPage() {
   return (
     <>
       <SettingsPageHeader title="Users" intro="Who can sign in, with which roles and where. Every change is logged." />
-      <div role="tablist" aria-label="Users" className="gf-no-scrollbar flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#D3D8E0] bg-white p-1.5">
+      <div role="tablist" aria-label="Users" className="flex w-full flex-wrap gap-1 rounded-2xl border border-[#D3D8E0] bg-white p-1.5">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`h-10 min-w-max flex-1 rounded-[12px] px-4 text-[13px] font-semibold transition-colors ${tab === t.id ? 'bg-[#1B2A4E] text-white' : 'text-[#1B2A4E] hover:bg-[#EEF1F6]'}`}>
             {t.label}

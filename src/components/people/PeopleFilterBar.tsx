@@ -148,7 +148,7 @@ export function PeopleFilterBar({
   return (
     <div className="space-y-4">
       {/* Row 1: Summary clickable chips */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 gf-no-scrollbar">
+      <div className="flex flex-wrap items-center gap-2">
         {chips.map((chip) => {
           const active = filters.summaryChip === chip.id;
           const count = summaryCounts[chip.id];
@@ -333,7 +333,7 @@ export function PeopleFilterBar({
 
       {/* Saved views strip */}
       {savedViews.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 gf-no-scrollbar">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="shrink-0 text-[11.5px] font-bold text-[#8A919A]">
             Saved views:
           </span>

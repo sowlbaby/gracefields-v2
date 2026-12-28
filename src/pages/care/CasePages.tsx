@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { SectionTabs } from '../../components/ui/SectionTabs';
 import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Plus } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
@@ -446,15 +447,7 @@ export function CaseWorkspace({ refId }: { refId: string }) {
         </div>
       </CCard>
 
-      <nav aria-label="Case sections" className="gf-no-scrollbar -mx-1 overflow-x-auto px-1">
-        <div className="inline-flex gap-2" role="tablist">
-          {SECTIONS.map((x) => (
-            <button key={x} type="button" role="tab" aria-selected={section === x} onClick={() => setSection(x)} className={`${chip(section === x)} whitespace-nowrap`} data-case-section={x}>
-              {x}
-            </button>
-          ))}
-        </div>
-      </nav>
+      <SectionTabs label="Case sections" role="tabs" tabs={SECTIONS.map((x) => ({ id: x, label: x }))} active={section} onSelect={(id) => setSection(id as typeof section)} />
 
       {section === 'Summary' && <Summary c={c} run={run} />}
       {section === 'Notes' && <Notes c={c} run={run} />}

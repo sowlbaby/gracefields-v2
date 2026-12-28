@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SectionTabs } from '../components/ui/SectionTabs';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CalendarCheck, CheckCircle2, Clock, Globe, Layers, MapPin, MessageSquare, Pencil, UserPlus } from 'lucide-react';
 import { AddMembersModal } from '../components/groups/AddMembersModal';
@@ -164,35 +165,13 @@ export function GroupDetailPage() {
         </div>
       </section>
 
-      {/* Group tabs */}
-      <div className="gf-no-scrollbar overflow-x-auto">
-        <div className="inline-flex gap-1 rounded-full bg-white p-1.5 ring-1 ring-[#E6EAF2]" role="tablist" aria-label="Group sections">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors ${
-                tab === t.id ? 'bg-[#1B2A4E] text-white' : 'text-[#5C636B] hover:bg-[#F2F4F8]'
-              }`}
-            >
-              {t.label}
-              {!!t.count && (
-                <span
-                  className={`rounded-full px-1.5 text-[11px] tabular-nums ${
-                    t.id === 'requests' ? 'bg-[#F0A23B] text-[#1B2A4E]' : tab === t.id ? 'bg-white/20' : 'bg-[#F2F4F8]'
-                  }`}
-                >
-                  {t.count}
-                </span>
-              )}
-              {t.tag && <span className={`text-[10px] font-bold ${tab === t.id ? 'text-[#A6CE39]' : 'text-[#945B12]'}`}>{t.tag}</span>}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SectionTabs
+        label="Group sections"
+        role="tabs"
+        tabs={tabs.map((t) => ({ id: t.id, label: t.label, count: t.count, extra: t.tag ? <span className="text-[10px] font-bold opacity-80">{t.tag}</span> : undefined }))}
+        active={tab}
+        onSelect={(id) => setTab(id as typeof tab)}
+      />
 
       {tab === 'overview' && <OverviewTab {...tabProps} onTab={setTab} />}
       {tab === 'members' && <MembersTab {...tabProps} onAdd={() => setAdding(true)} />}

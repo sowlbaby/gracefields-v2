@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SectionTabs } from '../components/ui/SectionTabs';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -469,29 +470,14 @@ export function MemberProfilePage() {
             </div>
           </div>
 
-          {/* Horizontal-scrolling tab bar (mobile friendly) */}
-          <nav
-            aria-label="Person profile sections"
-            className="mt-6 flex items-center gap-2 overflow-x-auto border-t border-[#F2F4F8] pt-5 pb-1 gf-no-scrollbar"
-          >
-            {TABS.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`min-h-[38px] shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-[#1B2A4E] text-white'
-                      : 'bg-[#F2F4F8] text-[#363F48] hover:bg-[#E8ECF5]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
+          <SectionTabs
+            className="mt-6 border-t border-[#F2F4F8] pt-5"
+            label="Profile sections"
+            role="tabs"
+            tabs={TABS.map((t) => ({ id: t.id, label: t.label }))}
+            active={activeTab}
+            onSelect={(id) => setActiveTab(id as typeof activeTab)}
+          />
         </div>
       </section>
 

@@ -1,4 +1,5 @@
 import { HeroTitle } from '../layout/HeroTitle';
+import { SectionTabs } from '../ui/SectionTabs';
 import { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Home, LayoutGrid, Plus, Smartphone, Sparkles, Upload, UserPlus } from 'lucide-react';
@@ -25,39 +26,18 @@ function GroupsSubNav() {
     { label: 'Skills', path: '/groups/skills', icon: Sparkles, count: 0 },
     { label: 'Reports', path: '/groups/reports', icon: BarChart3, count: 0 },
   ];
-  const sectionPaths = items.slice(1).map((i) => i.path);
+
+  // "All groups" also covers group detail pages.
+  const active = items.slice(1).find((i) => location.pathname.startsWith(i.path))?.path ?? '/groups';
 
   return (
-    <nav aria-label="Groups module sections" className="max-w-full overflow-x-auto gf-no-scrollbar">
-      <div className="inline-flex rounded-full bg-white/10 p-1">
-        {items.map((item) => {
-          const Icon = item.icon;
-          // "All groups" also covers group detail pages.
-          const active =
-            item.path === '/groups'
-              ? location.pathname.startsWith('/groups') && !sectionPaths.some((p) => location.pathname.startsWith(p))
-              : location.pathname.startsWith(item.path);
-          return (
-            <button
-              key={item.path}
-              type="button"
-              onClick={() => navigate(item.path)}
-              className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${
-                active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {item.label}
-              {item.count > 0 && (
-                <span className="rounded-full bg-[#F0A23B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#1B2A4E] tabular-nums">
-                  {item.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+    <SectionTabs
+      label="Groups sections"
+      variant="hero"
+      tabs={items.map((i) => ({ id: i.path, label: i.label, icon: i.icon, count: i.count }))}
+      active={active}
+      onSelect={navigate}
+    />
   );
 }
 

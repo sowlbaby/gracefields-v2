@@ -143,7 +143,7 @@ export function VisitorsPage() {
       {/* Tabs + Search + Filter pills */}
       <section className="gf-card space-y-4 p-5">
         <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 gf-no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 ['all', 'All visitors'],

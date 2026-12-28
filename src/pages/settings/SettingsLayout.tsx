@@ -1,6 +1,7 @@
 import { HeroTitle } from '../../components/layout/HeroTitle';
 import { KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType, useOutletContext } from 'react-router-dom';
+import { SectionTabs } from '../../components/ui/SectionTabs';
 import { ClipboardCheck, History, Lock, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { heroGhostButtonClass } from '../../components/people/PeopleHeroCard';
 import { InfoTooltip, SampleDataBadge } from '../../components/ui';
@@ -195,7 +196,6 @@ function SettingsFrame() {
       return !c;
     });
   const scrollRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { page, item } = locate(location.pathname);
   const category = categoryOf(page);
 
@@ -260,18 +260,7 @@ function SettingsFrame() {
     go(lastOk ? last! : pagePath(cat.pages[0].id));
   };
 
-  // Keep the selected tab visible when the tab row scrolls sideways (tablet and phone).
-  useEffect(() => {
-    tabRefs.current[categories.findIndex((c) => c.id === category)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [category]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    const n = categories.length;
-    const to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    tabRefs.current[to]?.focus();
-  };
 
   if (reachable.length === 0) {
     return (
@@ -345,38 +334,15 @@ function SettingsFrame() {
           </div>
         </div>
 
-        <div className="mt-4 max-w-full overflow-x-auto sm:mt-6 overscroll-x-contain gf-no-scrollbar">
-          <div role="tablist" aria-label="Settings categories" className="inline-flex rounded-full bg-white/10 p-1">
-            {categories.map((c, i) => {
-              const selected = c.id === category;
-              const issues = issueCounts.get(c.id) ?? 0;
-              return (
-                <button
-                  key={c.id}
-                  ref={(el) => { tabRefs.current[i] = el; }}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => openCategory(c.id)}
-                  onKeyDown={(e) => onTabKey(e, i)}
-                  className={`relative inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] ${
-                    selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'
-                  }`}
-                >
-                  <SettingsIcon name={c.icon} className="h-4 w-4" />
-                  {c.label}
-                  {issues > 0 && (
-                    <span className="rounded-full bg-[#F0A23B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#1B2A4E] tabular-nums">
-                      {issues}
-                      <span className="sr-only"> setup {issues === 1 ? 'issue' : 'issues'}</span>
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <SectionTabs
+          className="mt-4 sm:mt-6"
+          label="Settings categories"
+          variant="hero"
+          role="tabs"
+          tabs={categories.map((c) => ({ id: c.id, label: c.label, icon: (p: { className?: string }) => <SettingsIcon name={c.icon} {...p} />, count: issueCounts.get(c.id) ?? 0 }))}
+          active={category}
+          onSelect={(id) => openCategory(id as typeof category)}
+        />
       </section>
 
       <div className="flex items-start gap-6">

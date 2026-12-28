@@ -979,3 +979,51 @@ button:not(:disabled):active {
 @media (max-width: 1023px) {
   .gf-hero-gradient.gf-hero-has-art { background-size: 140% 140%, 140% 140%, 140% 140%, auto 52%, 100% 100%; }
 }
+
+/* Tables on phones: each row becomes a card, each cell a "Heading: value" line, so nothing needs a sideways swipe.
+   The column headings come from src/stackTables.ts (data-label). A table that must stay a grid opts out with .gf-keep-table.
+   Tables with their own phone cards are hidden on phones already, so this does not touch them. */
+@media (max-width: 639px) {
+  #root table:not(.gf-keep-table) { display: block; width: 100% !important; min-width: 0 !important; border: 0; }
+  #root table:not(.gf-keep-table) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) { display: block; border: 0; }
+  /* The box around a wide table drops away; the cards are the boxes now. */
+  #root :has(> table:not(.gf-keep-table)):is([class*="overflow-x-auto"], [class*="overflow-hidden"]) { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr {
+    display: block;
+    height: auto !important;
+    margin: 0 0 10px;
+    padding: 10px 14px;
+    border: 1px solid #DDE0E6;
+    border-radius: 14px;
+    background-color: #FFFFFF;
+  }
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > :is(td, th):not(.hidden) {
+    position: static;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 4px 0 !important;
+    border: 0 !important;
+    text-align: right !important;
+    white-space: normal !important;
+  }
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > :is(td, th)[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 45%;
+    color: #5C636B;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+  }
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > :is(td, th):empty { display: none; }
+  /* The first cell is the card's title; cells without a heading (buttons) sit on the left. */
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > :is(td, th):first-child { justify-content: flex-start; font-size: 14px; font-weight: 700; text-align: left !important; }
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > :is(td, th):first-child::before { content: none !important; }
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > :is(td, th):is(:not([data-label]), [data-label=""]) { justify-content: flex-start; flex-wrap: wrap; text-align: left !important; }
+  #root table:not(.gf-keep-table) > :is(tbody, tfoot) > tr > [colspan] { justify-content: flex-start; text-align: left !important; }
+}

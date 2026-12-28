@@ -656,7 +656,7 @@ export function PersonProfileTabs({
     return (
       <section className="gf-card p-6">
         <CardTitle icon={Clock} title="Timeline" />
-        <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1 gf-no-scrollbar">
+        <div className="mb-5 flex flex-wrap items-center gap-2">
           {TIMELINE_TYPES.map((t) => (
             <button
               key={t}

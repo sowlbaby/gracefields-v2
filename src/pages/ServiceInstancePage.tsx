@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SectionTabs } from '../components/ui/SectionTabs';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CalendarCheck, Clock, ExternalLink, HandCoins, HeartHandshake, MapPin, Send, Share2, UserPlus, UserX, Users, Video, Wallet } from 'lucide-react';
 import { ProgressRing } from '../components/ui';
@@ -145,17 +146,13 @@ export default function ServiceInstancePage() {
         </div>
       </section>
 
-      <div className="gf-no-scrollbar overflow-x-auto">
-        <div className="inline-flex gap-1 rounded-full bg-white p-1.5 ring-1 ring-[#E6EAF2]" role="tablist" aria-label="Service sections">
-          {tabs.map((x) => (
-            <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors ${tab === x.id ? 'bg-[#1B2A4E] text-white' : 'text-[#5C636B] hover:bg-[#F2F4F8]'}`}>
-              {x.label}
-              {!!x.count && <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${x.id === 'roster' ? 'bg-[#F0A23B] text-[#1B2A4E]' : tab === x.id ? 'bg-white/20' : 'bg-[#F2F4F8]'}`}>{x.count}</span>}
-              {x.tag && <span className={`text-[10px] font-bold ${tab === x.id ? 'text-[#A6CE39]' : 'text-[#8A919A]'}`}>{x.tag}</span>}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SectionTabs
+        label="Service sections"
+        role="tabs"
+        tabs={tabs.map((t) => ({ id: t.id, label: t.label, count: t.count, extra: t.tag ? <span className="text-[10px] font-bold opacity-80">{t.tag}</span> : undefined }))}
+        active={tab}
+        onSelect={(id) => setTab(id as typeof tab)}
+      />
 
       {tab === 'overview' && (
         <div className="grid grid-cols-12 gap-6">

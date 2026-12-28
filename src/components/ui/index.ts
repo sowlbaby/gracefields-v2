@@ -10,3 +10,5 @@ export { LoadingRows, LoadingCards } from './LoadingState';
 export { ErrorState } from './ErrorState';
 export { ProgressRing } from './ProgressRing';
 export { InfoTooltip } from './InfoTooltip';
+export { SectionTabs } from './SectionTabs';
+export type { SectionTab } from './SectionTabs';

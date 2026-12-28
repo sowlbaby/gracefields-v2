@@ -138,7 +138,7 @@ export default function BranchWorkspacePage() {
         </div>
       </section>
 
-      <div role="tablist" aria-label={`${b.name} workspace`} className="gf-no-scrollbar flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#D3D8E0] bg-white p-1.5">
+      <div role="tablist" aria-label={`${b.name} workspace`} className="flex w-full flex-wrap gap-1 rounded-2xl border border-[#D3D8E0] bg-white p-1.5">
         {TABS.map((t, i) => (
           <button
             key={t.id}

@@ -90,7 +90,7 @@ export default function ServicesPlanningPage() {
         ))}
       </section>
 
-      <div className="gf-no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Planning">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Planning">
         {(Object.keys(TAB_LABEL) as Tab[]).filter((t) => t !== 'compare' || !myBranch).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-bold ${tab === t ? 'bg-[#1B2A4E] text-white' : 'bg-white text-[#363F48] ring-1 ring-[#E6EAF2]'}`}>
             {t === 'compare' && <Columns2 className="h-4 w-4" />}

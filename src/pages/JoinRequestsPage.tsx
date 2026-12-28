@@ -171,7 +171,7 @@ export function JoinRequestsPage() {
         </section>
       ) : (
         <>
-          <div className="gf-no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Group type">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Group type">
             {(['All', ...groupTypes.filter((t) => counts[t])]).map((t) => (
               <button
                 key={t}

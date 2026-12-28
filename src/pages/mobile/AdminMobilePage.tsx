@@ -501,7 +501,7 @@ export function AdminMobilePage() {
                   className="min-h-12 w-full rounded-p-ctl border border-p-field bg-p-card pl-10 pr-3 text-p-body text-p-text placeholder:text-p-quiet focus:border-p-navy focus:outline-none"
                 />
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-1 gf-no-scrollbar">
+              <div className="flex flex-wrap gap-2">
                 {(['all', 'Everyone', 'Internal', 'Confidential', 'Restricted'] as const).map((lvl) => (
                   <button
                     key={lvl}

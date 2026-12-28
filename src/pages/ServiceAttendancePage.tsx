@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { SectionTabs } from '../components/ui/SectionTabs';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Clock,
@@ -279,37 +280,13 @@ export function ServiceAttendancePage() {
 
       {/* Session tabs + desk tools */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav
-          aria-label="Service attendance sections"
-          className="max-w-full overflow-x-auto gf-no-scrollbar"
-        >
-          <div className="inline-flex rounded-full bg-white p-1 gf-soft-shadow">
-            {tabs.map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-bold transition-colors ${
-                    active ? 'bg-[#1B2A4E] text-white' : 'text-[#5C636B] hover:text-[#1B2A4E]'
-                  }`}
-                >
-                  {t.label}
-                  {t.count !== undefined && t.count > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums ${
-                        active ? 'bg-white/20 text-white' : 'bg-[#F2F4F8] text-[#5C636B]'
-                      }`}
-                    >
-                      {t.count.toLocaleString('en-GH')}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        <SectionTabs
+          label="Service attendance sections"
+          role="tabs"
+          tabs={tabs.map((t) => ({ id: t.id, label: t.label, count: t.count }))}
+          active={tab}
+          onSelect={(id) => setTab(id as typeof tab)}
+        />
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"

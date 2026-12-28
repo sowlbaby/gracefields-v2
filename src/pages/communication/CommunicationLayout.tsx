@@ -1,6 +1,7 @@
 import { HeroTitle } from '../../components/layout/HeroTitle';
-import { KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { SectionTabs } from '../../components/ui/SectionTabs';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { FlaskConical, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { InfoTooltip, SampleDataBadge } from '../../components/ui';
 import { TopBar } from '../../components/layout/TopBar';
@@ -43,7 +44,7 @@ export function CommunicationLayout() {
     return () => window.clearInterval(t);
   }, [env, write]);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const navigate = useNavigate();
   const [menuCollapsed, setMenuCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem(MENU_COLLAPSED_KEY) === '1';
@@ -75,13 +76,6 @@ export function CommunicationLayout() {
   if (!tab) return <Navigate to={`/communication/${tabs[0].id}`} replace />;
   if (!page) return <Navigate to={`/communication/${tab.id}`} replace />;
 
-  const onTabKey = (e: KeyboardEvent<HTMLAnchorElement>, i: number) => {
-    const n = tabs.length;
-    const to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    tabRefs.current[to]?.focus();
-  };
   const pagePath = (id: string) => `/communication/${tab.id}${id === tab.pages[0].id ? '' : `/${id}`}`;
   // Chat has no side menu: its conversation list takes that place.
   const sideMenu = tab.id !== 'chat';
@@ -107,29 +101,14 @@ export function CommunicationLayout() {
               </div>
               <p className="hidden text-[13px] font-medium text-white/75 sm:block">{tab.intro}</p>
             </div>
-            <nav aria-label="Communication sections" className="mt-4 max-w-full overflow-x-auto overscroll-x-contain sm:mt-6 gf-no-scrollbar">
-              <div className="inline-flex rounded-full bg-white/10 p-1">
-                {tabs.map((t, i) => {
-                  const selected = t.id === tab.id;
-                  const Icon = t.icon;
-                  return (
-                    <Link
-                      key={t.id}
-                      ref={(el) => {
-                        tabRefs.current[i] = el;
-                      }}
-                      to={`/communication/${t.id}`}
-                      aria-current={selected ? 'page' : undefined}
-                      onKeyDown={(e) => onTabKey(e, i)}
-                      className={`inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] sm:h-9 ${selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
-                    >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                      {t.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            </nav>
+            <SectionTabs
+              className="mt-4 sm:mt-6"
+              label="Communication sections"
+              variant="hero"
+              tabs={tabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))}
+              active={tab.id}
+              onSelect={(id) => navigate(`/communication/${id}`)}
+            />
           </section>
 
           <div className="flex items-start gap-6">

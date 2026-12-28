@@ -156,7 +156,7 @@ export default function RosterPlannerPage() {
         ))}
       </section>
 
-      <div className="gf-no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Duty status">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Duty status">
         {(Object.keys(CHIP_LABEL) as Chip[]).map((c) => (
           <button key={c} type="button" role="tab" aria-selected={chip === c} onClick={() => setChip(c)} className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-bold ${chip === c ? 'bg-[#1B2A4E] text-white' : 'bg-white text-[#363F48] ring-1 ring-[#E6EAF2]'}`}>
             {CHIP_LABEL[c]}
@@ -198,7 +198,7 @@ export default function RosterPlannerPage() {
           <section className="col-span-12 rounded-[16px] border border-[#DDE0E6] bg-white p-4 sm:p-6 xl:col-span-9" aria-label={view === 'grid' ? 'Month grid' : 'Service roster'}>
             {view === 'grid' ? (
               <div className="relative -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-                <table className="w-full border-separate border-spacing-0 text-[12.5px]" style={{ minWidth: 190 + columns.length * 150 }}>
+                <table className="gf-keep-table w-full border-separate border-spacing-0 text-[12.5px]" style={{ minWidth: 190 + columns.length * 150 }}>
                   <thead>
                     <tr>
                       <th className="sticky left-0 z-10 w-[190px] bg-white pb-3 text-left text-[11.5px] font-bold uppercase text-[#8A919A]">Role</th>

@@ -1,4 +1,5 @@
 import { HeroTitle } from '../../components/layout/HeroTitle';
+import { SectionTabs } from '../../components/ui/SectionTabs';
 import { useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -116,28 +117,14 @@ export function AdminLayout() {
               <p className="hidden text-[13px] font-medium text-white/75 sm:block">Documents, assets, bookings, meetings, requests, records and compliance.</p>
             </div>
 
-            <div className="mt-4 max-w-full overflow-x-auto gf-no-scrollbar sm:mt-6">
-              <div role="tablist" aria-label="Administration sections" className="inline-flex rounded-full bg-white/10 p-1">
-                {tabs.map((tab) => {
-                  const selected = currentTab?.id === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => navigate(tab.basePath)}
-                      className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A6CE39] ${
-                        selected ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'
-                      }`}
-                    >
-                      <AdminIcon name={tab.icon} className="h-4 w-4" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <SectionTabs
+              className="mt-4 sm:mt-6"
+              label="Administration sections"
+              variant="hero"
+              tabs={tabs.map((tab) => ({ id: tab.id, label: tab.label, icon: (p: { className?: string }) => <AdminIcon name={tab.icon} {...p} /> }))}
+              active={currentTab?.id ?? ''}
+              onSelect={(id) => navigate(tabs.find((t) => t.id === id)!.basePath)}
+            />
           </section>
 
           {/* Body row */}

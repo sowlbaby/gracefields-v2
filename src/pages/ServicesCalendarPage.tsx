@@ -241,7 +241,7 @@ export default function ServicesCalendarPage() {
       />
 
       {/* Category chips */}
-      <div className="gf-no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Category">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Category">
         {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => {
           const on = category === c;
           return (

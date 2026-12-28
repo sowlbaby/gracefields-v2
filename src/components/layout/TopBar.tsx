@@ -11,9 +11,12 @@ import {
   KeyRound,
   LogIn,
   Menu,
+  Monitor,
+  Moon,
   Plus,
   Search,
   ShieldCheck,
+  Sun,
   UserPlus,
   Users,
   Wallet,
@@ -27,6 +30,13 @@ import { Modal } from '../ui';
 import { ChangePasswordForm } from '../settings/SystemPanels';
 import { endSession } from '../../settings/session';
 import { UserRoleId } from '../../types';
+import { ThemeChoice, useTheme } from '../../theme';
+
+const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
+  { id: 'light', label: 'Light', icon: Sun },
+  { id: 'dark', label: 'Dark', icon: Moon },
+  { id: 'system', label: 'Auto', icon: Monitor },
+];
 
 const QUICK_ADD_ITEMS = [
   { label: 'Register visitor', path: '/visitors', icon: UserPlus, tileBg: 'bg-[#F1F8E0]', tileColor: 'text-[#1B2A4E]' },
@@ -83,6 +93,7 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [theme, setTheme] = useTheme();
   const [passwordOpen, setPasswordOpen] = useState(false);
   // "Used in" links from Settings > Security open the change password box directly.
   useEffect(() => {
@@ -160,7 +171,7 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
               {pageTitle}
             </h1>
             {isDashboard && (
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#8A919A]">
+              <div className="mt-1 hidden flex-wrap items-center gap-2 text-[12px] font-medium text-[#8A919A] sm:flex">
                 <span>{dateLabel}</span>
                 <span className="hidden text-[#CBD4E4] sm:inline">·</span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8ECF5] px-2.5 py-0.5 text-[11px] font-bold text-[#1B2A4E]">
@@ -372,6 +383,23 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
                     </span>
                   )}
                   {finance?.badge && <p className="mt-1 text-[11.5px] font-semibold text-[#2B4373] xl:hidden">{finance.badge.label}</p>}
+                </div>
+                <div role="radiogroup" aria-label="Appearance" className="mx-1.5 mb-1 grid grid-cols-3 gap-1 rounded-[14px] bg-[#F2F4F8] p-1">
+                  {THEMES.map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={theme === id}
+                      onClick={() => setTheme(id)}
+                      className={`flex flex-col items-center gap-0.5 rounded-[10px] py-1.5 text-[11.5px] font-semibold ${
+                        theme === id ? 'bg-white text-[#1B2A4E] shadow-sm' : 'text-[#5C636B] hover:text-[#1B2A4E]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {label}
+                    </button>
+                  ))}
                 </div>
                 <button
                   type="button"

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { SectionTabs } from '../components/ui/SectionTabs';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BedDouble, CheckCircle2, Download, ExternalLink, FileText, ListOrdered, MessageSquare, Pencil, QrCode, Ticket, Users, Wallet } from 'lucide-react';
@@ -107,16 +108,20 @@ export default function EventDashboardPage() {
         ))}
       </section>
 
-      <div className="gf-no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Event sections">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} disabled={!!t.soon} title={t.soon} onClick={() => setParams(t.id === 'overview' ? {} : { tab: t.id }, { replace: true })} className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-bold disabled:cursor-not-allowed ${tab === t.id ? 'bg-[#1B2A4E] text-white' : t.soon ? 'bg-white text-[#8A919A] ring-1 ring-[#E6EAF2]' : 'bg-white text-[#363F48] ring-1 ring-[#E6EAF2]'}`}>
-            {t.label}
-            {t.id === 'registrations' && <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${tab === t.id ? 'bg-white/20' : 'bg-[#F2F4F8] text-[#5C636B]'}`}>{live.length}</span>}
-            {t.id === 'waitlist' && waitlist > 0 && <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${tab === t.id ? 'bg-white/20' : 'bg-[#EEEBFA] text-[#4F45A8]'}`}>{waitlist}</span>}
-            {t.soon && <span className="text-[10px] font-bold">Soon</span>}
-          </button>
-        ))}
-      </div>
+      <SectionTabs
+        label="Event sections"
+        role="tabs"
+        tabs={TABS.map((t) => ({
+          id: t.id,
+          label: t.label,
+          count: t.id === 'registrations' ? live.length : t.id === 'waitlist' ? waitlist : 0,
+          disabled: !!t.soon,
+          title: t.soon,
+          extra: t.soon ? <span className="text-[10px] font-bold">Soon</span> : undefined,
+        }))}
+        active={tab}
+        onSelect={(id) => setParams(id === 'overview' ? {} : { tab: id }, { replace: true })}
+      />
 
       {tab === 'overview' && <Overview e={e} list={list} onToast={showToast} onSms={setSms} financeView={FINANCE_VIEW.includes(roleId)} />}
       {tab === 'registrations' && <RegistrationsTable e={e} regs={list} onToast={showToast} onSms={(ids, audience) => setSms({ ids, audience })} />}

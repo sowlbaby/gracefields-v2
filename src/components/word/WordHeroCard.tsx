@@ -1,4 +1,5 @@
 import { HeroTitle } from '../layout/HeroTitle';
+import { SectionTabs } from '../ui/SectionTabs';
 import { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, BookMarked, CalendarDays, CalendarRange, LucideIcon, MessageCircleQuestion, PenLine, Sparkles } from 'lucide-react';
@@ -27,29 +28,15 @@ const SECTIONS: { label: string; path: string; icon: LucideIcon; end?: boolean; 
 function WordSubNav({ badges }: { badges: Partial<Record<WordBadge, number>> }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const active = SECTIONS.find((s) => (s.end ? pathname === s.path : pathname.startsWith(s.path)))?.path ?? '/word';
   return (
-    <nav aria-label="Daily Word sections" className="max-w-full overflow-x-auto gf-no-scrollbar">
-      <div className="inline-flex rounded-full bg-white/10 p-1">
-        {SECTIONS.map((s) => {
-          const active = s.end ? pathname === s.path : pathname.startsWith(s.path);
-          const n = s.badge ? badges[s.badge] ?? 0 : 0;
-          return (
-            <button
-              key={s.path}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => navigate(s.path)}
-              className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
-              data-word-nav={s.path}
-            >
-              <s.icon className="h-4 w-4" />
-              {s.label}
-              {n > 0 && <span className="rounded-full bg-[#F0A23B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#1B2A4E] tabular-nums" aria-label={s.badge === 'questions' ? `${n} new` : `${n} waiting for approval`}>{n}</span>}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+    <SectionTabs
+      label="Daily Word sections"
+      variant="hero"
+      tabs={SECTIONS.map((s) => ({ id: s.path, label: s.label, icon: s.icon, count: s.badge ? badges[s.badge] ?? 0 : 0 }))}
+      active={active}
+      onSelect={navigate}
+    />
   );
 }
 

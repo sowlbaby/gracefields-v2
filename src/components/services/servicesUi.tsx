@@ -1,4 +1,5 @@
 import { HeroTitle } from '../layout/HeroTitle';
+import { SectionTabs } from '../ui/SectionTabs';
 import { ReactNode, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Briefcase, CalendarDays, CheckCircle2, Church, ClipboardList, Clock, Cross, ExternalLink, Flame, Globe, Hash, HeartHandshake, Home, Layers, LucideIcon, MapPin, Moon, Music, PartyPopper, Plus, QrCode, Star, Sunrise, UserCheck, Users, Video } from 'lucide-react';
@@ -65,28 +66,17 @@ function ServicesSubNav() {
     approvals: instances.filter((s) => s.approval.status === 'In review' && canAct({ kind: 'service', id: s.id }, roleId)).length + plans.filter((p) => canAct({ kind: 'plan', id: p.id }, roleId)).length,
     duties: instances.filter((s) => s.date >= SVC_TODAY && s.roster.some((r) => r.person === role.personaName && r.status === 'Pending')).length,
   };
+  const shown = SECTIONS.filter((s) => s.roles === 'all' || s.roles.includes(roleId));
+  // Home also covers service pages (/services/s/...).
+  const active = shown.find((s) => s.path !== '/services' && pathname.startsWith(s.path))?.path ?? '/services';
   return (
-    <nav aria-label="Services module sections" className="max-w-full overflow-x-auto gf-no-scrollbar">
-      <div className="inline-flex rounded-full bg-white/10 p-1">
-        {SECTIONS.filter((s) => s.roles === 'all' || s.roles.includes(roleId)).map((s) => {
-          // Home also covers service pages (/services/s/...).
-          const active = s.path === '/services' ? pathname === '/services' || pathname.startsWith('/services/s/') : pathname.startsWith(s.path);
-          return (
-            <button
-              key={s.path}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => navigate(s.path)}
-              className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`}
-            >
-              <s.icon className="h-4 w-4" />
-              {s.label}
-              {s.badge && badges[s.badge] > 0 && <span className="rounded-full bg-[#F0A23B] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#1B2A4E] tabular-nums">{badges[s.badge]}</span>}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+    <SectionTabs
+      label="Services sections"
+      variant="hero"
+      tabs={shown.map((s) => ({ id: s.path, label: s.label, icon: s.icon, count: s.badge ? badges[s.badge] : 0 }))}
+      active={active}
+      onSelect={navigate}
+    />
   );
 }
 

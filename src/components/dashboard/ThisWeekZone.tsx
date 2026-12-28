@@ -150,7 +150,7 @@ export function ThisWeekZone({
               />
 
               {/* Week strip */}
-              <div className="gf-no-scrollbar mb-5 flex items-center gap-2 overflow-x-auto pb-1">
+              <div className="mb-5 flex flex-wrap items-center gap-2">
                 {WEEK_STRIP_DAYS.map((d) => {
                   const isSelected = selectedDay === d.date;
                   return (

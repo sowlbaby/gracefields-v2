@@ -134,7 +134,7 @@ export default function ServiceTypesPage() {
         ))}
       </section>
 
-      <div className="gf-no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Category">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Category">
         {(Object.keys(TAB_LABEL) as Tab[]).map((t) => {
           const on = tab === t;
           return (

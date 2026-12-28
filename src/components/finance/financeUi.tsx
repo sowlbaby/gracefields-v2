@@ -1,4 +1,5 @@
 import { HeroTitle } from '../layout/HeroTitle';
+import { SectionTabs } from '../ui/SectionTabs';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -22,7 +23,6 @@ import {
   ClipboardCheck,
   ListChecks,
   MessageSquareText,
-  MoreHorizontal,
   Gauge,
   Building,
   WifiOff,
@@ -44,7 +44,7 @@ import { HeroArt } from '../layout/HeroArt';
 
 type Section = 'overview' | 'collections' | 'ledgers' | 'pledges' | 'requisitions' | 'reports' | 'monthly' | 'money' | 'reconcile' | 'periods' | 'reversals' | 'library' | 'receipts' | 'budgets' | 'projects';
 /** Everyday sections sit in the bar; less frequent ones go under More so the bar fits on one row. */
-const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Section; more?: boolean }[] = [
+const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Section }[] = [
   { label: 'Overview', path: '/finance', icon: LayoutGrid, kind: 'overview' },
   { label: 'Collections', path: '/finance/collections', icon: ClipboardList, kind: 'collections' },
   { label: 'Income', path: '/finance/income', icon: ArrowDownRight, kind: 'ledgers' },
@@ -54,13 +54,13 @@ const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Se
   { label: 'Transfers', path: '/finance/transfers', icon: ArrowLeftRight, kind: 'money' },
   { label: 'Pledges', path: '/finance/pledges', icon: HandCoins, kind: 'pledges' },
   { label: 'Requisitions', path: '/finance/requisitions', icon: ClipboardCheck, kind: 'requisitions' },
-  { label: 'Reconcile', path: '/finance/reconcile', icon: ListChecks, kind: 'reconcile', more: true },
-  { label: 'Periods', path: '/finance/periods', icon: CalendarRange, kind: 'periods', more: true },
-  { label: 'Reversals', path: '/finance/reversals', icon: RotateCcw, kind: 'reversals', more: true },
-  { label: 'Library', path: '/finance/library', icon: Library, kind: 'library', more: true },
-  { label: 'Receipts', path: '/finance/receipts', icon: MessageSquareText, kind: 'receipts', more: true },
-  { label: 'Budgets', path: '/finance/budgets', icon: Gauge, kind: 'budgets', more: true },
-  { label: 'Projects', path: '/finance/projects', icon: Building, kind: 'projects', more: true },
+  { label: 'Reconcile', path: '/finance/reconcile', icon: ListChecks, kind: 'reconcile' },
+  { label: 'Periods', path: '/finance/periods', icon: CalendarRange, kind: 'periods' },
+  { label: 'Reversals', path: '/finance/reversals', icon: RotateCcw, kind: 'reversals' },
+  { label: 'Library', path: '/finance/library', icon: Library, kind: 'library' },
+  { label: 'Receipts', path: '/finance/receipts', icon: MessageSquareText, kind: 'receipts' },
+  { label: 'Budgets', path: '/finance/budgets', icon: Gauge, kind: 'budgets' },
+  { label: 'Projects', path: '/finance/projects', icon: Building, kind: 'projects' },
 ];
 
 /** Which finance sections a role can open; the pages enforce the same rules. */
@@ -87,67 +87,15 @@ function FinanceSubNav() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { roleId } = useAuthRole();
-  const [open, setOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
   const shown = SECTIONS.filter((s) => sectionAllowed(roleId, s.kind));
-  // Few sections: show them all in the bar.
-  const main = shown.length <= 9 ? shown : shown.filter((s) => !s.more);
-  const extra = shown.filter((s) => !main.includes(s));
-  const activeExtra = extra.find((s) => sectionActive(s.path, pathname));
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => moreRef.current && !moreRef.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-
-  const pill = (active: boolean) =>
-    `inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold transition-colors ${active ? 'bg-white text-[#1B2A4E]' : 'text-white/80 hover:text-white'}`;
   return (
-    <nav aria-label="Finance module sections" className="flex max-w-full items-center gap-1 rounded-full bg-white/10 p-1 sm:inline-flex">
-      <div className="flex min-w-0 overflow-x-auto gf-no-scrollbar">
-        {main.map((s) => (
-          <button key={s.path} type="button" onClick={() => navigate(s.path)} className={pill(sectionActive(s.path, pathname))} aria-current={sectionActive(s.path, pathname) ? 'page' : undefined}>
-            <s.icon className="h-4 w-4" />
-            {s.label}
-          </button>
-        ))}
-      </div>
-      {extra.length > 0 && (
-        <div className="relative shrink-0" ref={moreRef}>
-          <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={pill(!!activeExtra)}>
-            {activeExtra ? <activeExtra.icon className="h-4 w-4" /> : <MoreHorizontal className="h-4 w-4" />}
-            {activeExtra ? activeExtra.label : 'More'}
-            <ChevronDown className="h-3.5 w-3.5" />
-          </button>
-          {open && (
-            <div role="menu" aria-label="More finance sections" className="absolute right-0 z-40 mt-2 w-52 rounded-2xl bg-white p-1.5 shadow-[0_14px_36px_rgba(27,42,78,0.18)]">
-              {extra.map((s) => (
-                <button
-                  key={s.path}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setOpen(false);
-                    navigate(s.path);
-                  }}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold ${sectionActive(s.path, pathname) ? 'bg-[#EEF1F6] text-[#1B2A4E]' : 'text-[#363F48] hover:bg-[#F7F8FB]'}`}
-                >
-                  <s.icon className="h-4 w-4 text-[#2B4373]" />
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </nav>
+    <SectionTabs
+      label="Finance sections"
+      variant="hero"
+      tabs={shown.map((s) => ({ id: s.path, label: s.label, icon: s.icon }))}
+      active={shown.find((s) => sectionActive(s.path, pathname))?.path ?? shown[0]?.path ?? ''}
+      onSelect={navigate}
+    />
   );
 }
 
