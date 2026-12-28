@@ -1034,3 +1034,17 @@ button:not(:disabled):active {
   html { font-size: 15px; }
   #root svg.lucide { zoom: 0.875; }
 }
+
+/* Dashboard branch map: names appear on hover, focus or selection, so close branches stay readable. */
+.gf-branch-map .gf-pin-chip {
+  opacity: 0;
+  transform: translateY(-3px);
+  pointer-events: none;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+.gf-branch-map .gf-pin-wrap:hover .gf-pin-chip,
+.gf-branch-map .gf-pin-selected .gf-pin-chip,
+.gf-branch-map .leaflet-marker-icon:focus .gf-pin-chip {
+  opacity: 1;
+  transform: none;
+}

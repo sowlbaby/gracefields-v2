@@ -1,6 +1,6 @@
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, CircleDashed, Eye, Plus, Sparkles, Trash2, UserX } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Eye, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/ui';
 import { ApplyTemplateModal } from '../../components/settings/ApplyTemplateModal';
 import { FeaturesPanel } from '../../components/settings/FeaturesPanel';
@@ -12,10 +12,12 @@ import { ALL_NAV_ITEMS, getNavItemsForRole } from '../../config/roles';
 import { BranchAccountRef, isBranchId, scopeName } from '../../settings/branches';
 import { FEATURES } from '../../settings/features';
 import { branchSummaries } from '../../settings/issues';
-import { BRANCH_TYPES, BranchView, positionDetail, positionsOf, ProfileField, TEAM_POSITIONS, templateById, templateUpdate } from '../../settings/org';
+import { BRANCH_TYPES, BranchView, positionDetail, positionsOf, ProfileField, templateById, templateUpdate } from '../../settings/org';
 import { accessOf, isLive, narrowKey, plainSummary, roleOf } from '../../settings/access';
 import { approvalsOf, chainFor, holdersOf as positionHolders, positionLabel } from '../../settings/approvals';
 import { LeavePositionPrompt } from '../../components/settings/LeavePositionPrompt';
+import { Organogram } from '../../components/org/Organogram';
+import { branchOrg } from '../../components/org/orgCharts';
 import { SETTINGS } from '../../settings/registry';
 import { can, hiddenNavIds, isFeatureOn } from '../../settings/resolver';
 import { ValidationError } from '../../settings/store';
@@ -294,47 +296,12 @@ function TeamTab({ id, canEdit }: { id: BranchId; canEdit: boolean }) {
   const { state } = useSettings();
   const [editing, setEditing] = useState<string | null>(null);
   const [left, setLeft] = useState<{ userId: string; title: string; newHolder: string | null } | null>(null);
-  const positions = positionsOf(state).filter((p) => p.branchId === id);
-  const tiers = [0, 1, 2].map((tier) => TEAM_POSITIONS.filter((t) => t.tier === tier).map((t) => positions.find((p) => p.title === t.title)!).filter(Boolean));
-
-  const card = (p: (typeof positions)[number]) => {
-    const detail = positionDetail(state, id, p.title);
-    return (
-      <div key={p.title} className={`relative rounded-[14px] border p-4 ${!p.holder && p.required ? 'border-[#E5534B]/50 bg-[#FFF5F4]' : 'border-[#D3D8E0] bg-white'}`}>
-        <p className="text-[12px] font-bold text-[#8A919A]">{p.title}{p.required ? '' : ' · optional'}</p>
-        {p.holder ? (
-          <p className="mt-1 text-[14px] font-bold text-[#1B2A4E]">{p.holder}</p>
-        ) : p.required ? (
-          <p className="mt-1 inline-flex items-center gap-1 text-[13.5px] font-bold text-[#A42E27]"><UserX className="h-4 w-4" />Vacant</p>
-        ) : (
-          <p className="mt-1 text-[13.5px] font-semibold text-[#5C636B]">Not filled</p>
-        )}
-        <p className="mt-0.5 text-[12px] text-[#5C636B]">
-          {p.start ? `Since ${fmtDate(p.start)}` : ''}
-          {detail?.end ? ` · until ${fmtDate(detail.end)}` : ''}
-        </p>
-        {detail?.acting && <p className="mt-1 inline-flex rounded-full bg-[#FFF4E5] px-2 py-0.5 text-[11px] font-bold text-[#945B12]">Acting: {detail.acting}</p>}
-        {canEdit && (
-          <button type="button" onClick={() => setEditing(p.title)} className="mt-3 text-[12.5px] font-bold text-[#2B4373] hover:underline">
-            {p.holder ? 'Change' : 'Assign'}<span className="sr-only"> {p.title}</span>
-          </button>
-        )}
-      </div>
-    );
-  };
+  const chart = branchOrg(state, id, canEdit ? (title) => setEditing(title) : undefined);
 
   return (
     <SCard title="Team">
-      <p className="mb-5 text-[13px] text-[#5C636B]">Approvals and reports point at positions, not people, so they follow whoever holds the position.</p>
-      <ol className="space-y-6" aria-label="Organisation chart">
-        {tiers.map((list, i) => (
-          <li key={i}>
-            <p className="sr-only">{i === 0 ? 'Leads the branch' : i === 1 ? 'Reports to the Resident Pastor' : 'Heads of department and coordinators'}</p>
-            <div className={`grid gap-4 ${i === 0 ? 'mx-auto max-w-[280px]' : i === 1 ? 'sm:grid-cols-3' : 'sm:grid-cols-2 xl:grid-cols-4'}`}>{list.map(card)}</div>
-            {i < 2 && <div className="mx-auto mt-6 h-4 w-px bg-[#C3CCD9]" aria-hidden="true" />}
-          </li>
-        ))}
-      </ol>
+      <p className="mb-6 text-[13px] text-[#5C636B]">Approvals and reports point at positions, not people, so they follow whoever holds the position.{canEdit ? ' Tap the arrow on a position to assign or change who holds it, and the camera to add their photo.' : ''}</p>
+      <Organogram label="Organisation chart" top={chart.top} levels={chart.levels} canEdit={canEdit} />
       {editing && <AssignModal id={id} title={editing} onClose={() => setEditing(null)} onLeft={setLeft} />}
       {left && <LeavePositionPrompt branchId={id} {...left} onClose={() => setLeft(null)} />}
     </SCard>

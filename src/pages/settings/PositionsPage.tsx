@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UserX } from 'lucide-react';
 import { SCard } from '../../components/settings/settingsUi';
@@ -5,11 +6,23 @@ import { useSettings } from '../../context/SettingsContext';
 import { approvalsOf, APPROVER_POSITIONS, holdersOf, PositionRef } from '../../settings/approvals';
 import { branchesOf, positionsOf, TEAM_POSITIONS } from '../../settings/org';
 import { SettingsPageHeader } from './SettingsLayout';
+import { Organogram } from '../../components/org/Organogram';
+import { branchOrg, churchOrg } from '../../components/org/orgCharts';
+import { can } from '../../settings/resolver';
+import type { BranchId } from '../../settings/types';
 
 /** Offices that approvals point to. People change; positions and the chains that use them stay. */
 export default function PositionsPage() {
-  const { state } = useSettings();
+  const { state, user } = useSettings();
   const branches = branchesOf(state).filter((b) => b.status === 'Active');
+  const canEdit = can(state, user, 'edit', 'settings', 'church').allowed;
+  const [orgBranch, setOrgBranch] = useState<BranchId>(branches[0]?.id);
+  const branchChartRef = useRef<HTMLDivElement>(null);
+  const church = churchOrg(state, (id) => {
+    setOrgBranch(id);
+    window.setTimeout(() => branchChartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  });
+  const branchChart = orgBranch ? branchOrg(state, orgBranch) : null;
   const positions = positionsOf(state);
   const chains = approvalsOf(state).chains;
   const usedBy = (p: PositionRef) => chains.filter((c) => c.submitter === p || c.steps.some((x) => x.position === p || x.backup === p));
@@ -18,6 +31,34 @@ export default function PositionsPage() {
   return (
     <>
       <SettingsPageHeader title="Positions" intro="Offices that approvals and reports point to. When the holder changes, their chains follow the new person." />
+
+      <SCard title="Church organogram">
+        <p className="mb-6 text-[13px] text-[#5C636B]">
+          Who leads the church, with each branch's Resident Pastor. {canEdit ? 'Tap the camera on a leader to add their photo.' : ''} Tap the arrow on a branch to see its own organogram.
+        </p>
+        <Organogram label="Church organogram" top={church.top} levels={church.levels} canEdit={canEdit} />
+      </SCard>
+
+      <div ref={branchChartRef} className="scroll-mt-24">
+        <SCard title="Branch organogram">
+          <label className="mb-6 flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#363F48]">
+            Branch
+            <select
+              value={orgBranch}
+              onChange={(e) => setOrgBranch(e.target.value as BranchId)}
+              className="min-h-[38px] rounded-full border border-[#C9D2E0] bg-white px-4 pr-9 text-[13px] font-bold text-[#1B2A4E]"
+            >
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+            <Link to={`/settings/branches/${orgBranch}?tab=team`} className="text-[12.5px] font-bold text-[#2B4373] hover:underline">
+              Change who holds these
+            </Link>
+          </label>
+          {branchChart && <Organogram label={`${branches.find((b) => b.id === orgBranch)?.name} organogram`} top={branchChart.top} levels={branchChart.levels} canEdit={canEdit} />}
+        </SCard>
+      </div>
 
       <SCard title="Church positions">
         <div className="relative overflow-x-auto">

@@ -145,7 +145,7 @@ function BranchMiniMap({
       if (coords) bounds.push(coords);
     });
     if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [38, 38], animate: false });
+      map.fitBounds(bounds, { padding: [24, 24], animate: false });
     }
 
     return () => {
@@ -181,7 +181,8 @@ function BranchMiniMap({
         iconAnchor: [48, 20],
       });
 
-      L.marker(coords, { icon })
+      // Names show on hover or when selected (index.css), so close branches no longer pile up labels.
+      L.marker(coords, { icon, riseOnHover: true, zIndexOffset: isSelected ? 1000 : isHq ? 500 : 0, title: br.name, alt: br.name })
         .addTo(layer)
         .on('click', () => onSelectRef.current(br.id));
     });
