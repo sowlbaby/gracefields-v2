@@ -231,15 +231,46 @@ export function AssimilationPipelineBoard({
           </button>
         </div>
       ) : viewMode === 'board' ? (
-        /* === 8-Column Kanban Board === */
-        <div className="pb-4 gf-scroll sm:overflow-x-auto">
-          <div className="flex flex-col gap-4 sm:min-w-max sm:flex-row">
+        /* === Pipeline board: a stage strip, then columns that wrap (no sideways scroll) === */
+        <div className="space-y-4">
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8" aria-label="Stages">
+            {ASSIM_STAGES.map((stage) => {
+              const items = filteredPeople.filter((p) => p.stage === stage.id);
+              const stalled = items.filter((p) => p.daysInStage > (p.stallLimit ?? stage.stallLimitDays)).length;
+              return (
+                <li key={stage.id}>
+                  <a
+                    href={`#stage-${stage.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document.getElementById(`stage-${stage.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="relative flex items-center gap-2 overflow-hidden rounded-[14px] border border-[#E3E8F1] bg-white px-2.5 py-2 transition-colors hover:border-[#C9D2E0] hover:bg-[#F7F8FB]"
+                  >
+                    <span className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: stage.color }} />
+                    <StageIconTile stageId={stage.id} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[11.5px] font-bold text-[#1B2A4E]">{stage.shortLabel}</span>
+                      <span className={`block text-[10.5px] font-semibold ${stalled ? 'text-[#B42318]' : 'text-[#8A919A]'}`}>
+                        {stalled ? `${stalled} stalled` : 'On track'}
+                      </span>
+                    </span>
+                    <span className="text-[16px] font-extrabold tabular-nums text-[#1B2A4E]">{items.length}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {ASSIM_STAGES.map((stage, stageIdx) => {
               const items = filteredPeople.filter((p) => p.stage === stage.id);
               const isDropHover = hoverStageId === stage.id;
+              const next = ASSIM_STAGES[stageIdx + 1];
               return (
                 <section
                   key={stage.id}
+                  id={`stage-${stage.id}`}
                   onDragOver={(e: DragEvent<HTMLElement>) => {
                     e.preventDefault();
                     setHoverStageId(stage.id);
@@ -250,50 +281,33 @@ export function AssimilationPipelineBoard({
                     setDraggedId(null);
                     setHoverStageId(null);
                   }}
-                  className={`flex w-full flex-col rounded-[22px] p-3 sm:w-[274px] sm:shrink-0 transition-all ${
-                    isDropHover
-                      ? 'bg-[#F1F8E0] ring-2 ring-[#A6CE39]'
-                      : 'bg-[#ECEFF5]/75'
+                  className={`relative flex min-w-0 scroll-mt-24 flex-col overflow-hidden rounded-[20px] border p-2.5 pt-3.5 transition-all ${
+                    isDropHover ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]' : 'border-[#DDE0E6] bg-[#F5F7FB]'
                   }`}
                 >
-                  {/* Column colour strip */}
-                  <div
-                    className="mb-3 h-1.5 w-full rounded-full"
-                    style={{ backgroundColor: stage.color }}
-                  />
-
-                  <div className="mb-3 flex items-center justify-between gap-2 px-1">
+                  <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: stage.color }} />
+                  <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
                     <div className="flex min-w-0 items-center gap-2">
                       <StageIconTile stageId={stage.id} size="sm" />
                       <div className="min-w-0">
-                        <h3 className="truncate text-[13px] font-bold text-[#1B2A4E]">
-                          {stage.label}
-                        </h3>
-                        <p className="text-[10.5px] font-medium text-[#8A919A]">
-                          Limit {liveStages[stageIdx].stallLimitDays}d
-                        </p>
+                        <h3 className="truncate text-[13px] font-bold leading-tight text-[#1B2A4E]">{stage.label}</h3>
+                        <p className="text-[10.5px] font-medium text-[#8A919A]">Time limit {liveStages[stageIdx].stallLimitDays} days</p>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-extrabold tabular-nums text-[#1B2A4E] shadow-sm">
+                    <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[#1B2A4E] ring-1 ring-[#E3E8F1]">
                       {items.length}
                     </span>
                   </div>
 
-                  {/* Cards */}
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {items.length === 0 ? (
-                      <div className="rounded-[16px] border border-dashed border-[#CBD4E4] py-8 text-center text-[11.5px] font-semibold text-[#8A919A]">
-                        Drop here
+                      <div className="rounded-[14px] border border-dashed border-[#CBD4E4] py-5 text-center text-[11.5px] font-semibold text-[#8A919A]">
+                        Drop someone here
                       </div>
                     ) : (
                       items.map((person) => {
-                        const isStalled =
-                          person.daysInStage > (person.stallLimit ?? stage.stallLimitDays);
-                        const pct = Math.round(
-                          (person.progressDone /
-                            Math.max(1, person.progressTotal)) *
-                            100
-                        );
+                        const isStalled = person.daysInStage > (person.stallLimit ?? stage.stallLimitDays);
+                        const pct = Math.round((person.progressDone / Math.max(1, person.progressTotal)) * 100);
                         return (
                           <article
                             key={person.id}
@@ -303,95 +317,77 @@ export function AssimilationPipelineBoard({
                               setDraggedId(null);
                               setHoverStageId(null);
                             }}
-                            className={`gf-card gf-card-hover cursor-grab space-y-3 p-4 active:cursor-grabbing ${
-                              draggedId === person.id ? 'opacity-45' : ''
-                            }`}
+                            className={`group relative cursor-grab overflow-hidden rounded-[16px] border bg-white p-3 shadow-[0_1px_2px_rgba(27,42,78,0.05)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(27,42,78,0.10)] active:cursor-grabbing ${
+                              isStalled ? 'border-[#F4C7C3]' : 'border-[#E3E8F1]'
+                            } ${draggedId === person.id ? 'opacity-45' : ''}`}
                           >
-                            <div className="flex items-start justify-between gap-2">
+                            {isStalled && <span className="absolute inset-y-0 left-0 w-[3px] bg-[#E5534B]" />}
+                            <div className="flex items-start gap-2.5">
                               <button
                                 type="button"
                                 onClick={() => onSelectPerson?.(person.id)}
-                                className="flex min-w-0 items-center gap-2.5 text-left group"
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                               >
-                                <span
-                                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white"
-                                  style={{ backgroundColor: '#1B2A4E' }}
-                                >
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF4CC] text-[10.5px] font-bold text-[#3F5D0A]">
                                   {person.initials}
                                 </span>
-                                <div className="min-w-0">
-                                  <p className="truncate text-[13.5px] font-bold text-[#1B2A4E] group-hover:text-[#2B4373] group-hover:underline">
-                                    {person.name}
-                                  </p>
-                                  <p className="truncate text-[11px] font-medium text-[#8A919A]">
-                                    {person.branch}
-                                  </p>
-                                </div>
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[13px] font-bold leading-tight text-[#1B2A4E] group-hover:underline">{person.name}</span>
+                                  <span className="mt-0.5 block truncate text-[11px] text-[#5C636B]">{person.branch}</span>
+                                </span>
                               </button>
-
-                              <ProgressRing
-                                value={pct}
-                                size={40}
-                                strokeWidth={4}
-                                progressColor={stage.color}
-                                label={person.progressLabel}
-                              />
-                            </div>
-
-                            {/* Chips row */}
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {isStalled ? (
-                                <span className="rounded-full bg-[#E5534B]/12 px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#B42318]">
-                                  Stalled {person.daysInStage}d
-                                </span>
-                              ) : (
-                                <span className="rounded-full bg-[#F2F4F8] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-[#5C636B]">
-                                  {person.daysInStage}d
-                                </span>
-                              )}
-                              <span className="rounded-full bg-[#E8ECF5] px-2 py-0.5 text-[10.5px] font-bold text-[#2B4373]">
-                                {person.progressLabel}
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                                  isStalled ? 'bg-[#E5534B] text-white' : 'bg-[#F2F4F8] text-[#5C636B]'
+                                }`}
+                                title={isStalled ? 'Past the time limit for this stage' : 'Days in this stage'}
+                              >
+                                {isStalled ? `Stalled ${person.daysInStage}d` : `${person.daysInStage}d`}
                               </span>
-                              {person.exceptionRequested && (
-                                <span className="rounded-full bg-[#F0A23B]/18 px-2 py-0.5 text-[10.5px] font-bold text-[#9A5B06]">
-                                  Exception
-                                </span>
-                              )}
                             </div>
 
-                            {person.automationChip && (
-                              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[#2B4373]">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#A6CE39]" />
-                                {person.automationChip}
-                              </p>
+                            {/* Progress in this stage */}
+                            <div className="mt-2.5">
+                              <div className="flex items-center justify-between text-[10.5px] font-semibold">
+                                <span className="text-[#2B4373]">{person.progressLabel}</span>
+                                <span className="tabular-nums text-[#8A919A]">{pct}%</span>
+                              </div>
+                              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#EEF1F5]">
+                                <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: stage.color }} />
+                              </div>
+                            </div>
+
+                            {(person.automationChip || person.exceptionRequested) && (
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                {person.automationChip && (
+                                  <span className="inline-flex min-w-0 items-center gap-1 text-[10.5px] font-semibold text-[#2B4373]">
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#A6CE39]" />
+                                    <span className="truncate">{person.automationChip}</span>
+                                  </span>
+                                )}
+                                {person.exceptionRequested && (
+                                  <span className="rounded-full bg-[#F0A23B]/18 px-2 py-0.5 text-[10px] font-bold text-[#9A5B06]">Exception asked</span>
+                                )}
+                              </div>
                             )}
 
-                            {/* Footer: owner avatar + move arrow */}
-                            <div className="flex items-center justify-between border-t border-[#F2F4F8] pt-2.5">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  title={person.assignedTo}
-                                  className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E8ECF5] text-[9.5px] font-bold text-[#1B2A4E]"
-                                >
+                            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#EEF1F5] pt-2.5">
+                              <span className="flex min-w-0 items-center gap-1.5" title={`Owner: ${person.assignedTo}`}>
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B2A4E] text-[8.5px] font-bold text-white">
                                   {person.assignedInitials}
                                 </span>
-                                <span className="max-w-[120px] truncate text-[11px] font-medium text-[#8A919A]">
-                                  {person.assignedTo}
-                                </span>
-                              </div>
-                              {stageIdx < ASSIM_STAGES.length - 1 && (
+                                <span className="truncate text-[11px] font-semibold text-[#5C636B]">{person.assignedTo}</span>
+                              </span>
+                              {next && (
                                 <button
                                   type="button"
-                                  aria-label={`Move ${person.name} to next stage`}
-                                  onClick={() =>
-                                    attemptMove(
-                                      person.id,
-                                      ASSIM_STAGES[stageIdx + 1].id
-                                    )
-                                  }
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#A6CE39] text-[#1B2A4E] transition-colors hover:bg-[#96BC2F]"
+                                  aria-label={`Move ${person.name} to ${next.label}`}
+                                  title={`Move to ${next.label}`}
+                                  onClick={() => attemptMove(person.id, next.id)}
+                                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-[#A6CE39] pl-2.5 pr-2 text-[10.5px] font-bold text-[#1B2A4E] transition-colors hover:bg-[#96BC2F]"
                                 >
-                                  <ArrowRight className="h-3.5 w-3.5" />
+                                  {next.shortLabel}
+                                  <ArrowRight className="h-3 w-3" />
                                 </button>
                               )}
                             </div>
