@@ -260,11 +260,11 @@ export function FollowUpHub({
                     setHoverCol(null);
                   }}
                   className={`relative flex min-w-0 flex-col overflow-hidden rounded-[20px] border p-2.5 pt-3.5 transition-all ${
-                    isDropHover ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]' : 'border-[#DDE0E6] bg-[#F5F7FB]'
+                    isDropHover ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]' : 'border-[#C9D2E0] bg-[#F5F7FB]'
                   }`}
                 >
                   <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: col.color }} />
-                  <div className="mb-2.5 flex items-center justify-between gap-2 px-1.5">
+                  <div className="-mx-2.5 mb-2.5 flex items-center justify-between gap-2 border-b border-[#D6DCE8] px-4 pb-2.5">
                     <h3 className="flex items-center gap-2 text-[13px] font-bold text-[#1B2A4E]">
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: col.color }} />
                       {col.label}
@@ -533,7 +533,7 @@ function BoardCard({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onClick={onOpen}
-      className={`group cursor-grab rounded-[16px] border border-[#E3E8F1] bg-white p-3 shadow-[0_1px_2px_rgba(27,42,78,0.05)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(27,42,78,0.10)] active:cursor-grabbing ${
+      className={`group cursor-grab rounded-[16px] border border-[#D3DAE6] bg-white p-3 shadow-[0_1px_2px_rgba(27,42,78,0.05)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(27,42,78,0.10)] active:cursor-grabbing ${
         dragging ? 'opacity-45' : ''
       }`}
     >
@@ -555,7 +555,7 @@ function BoardCard({
         {task.closedOutcome && <span className="rounded-full bg-[#3BA776]/14 px-2 py-0.5 text-[10.5px] font-bold text-[#1F6B4A]">{task.closedOutcome}</span>}
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#EEF1F5] pt-2.5" onClick={(e) => e.stopPropagation()}>
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#DDE3EC] pt-2.5" onClick={(e) => e.stopPropagation()}>
         <span className="flex items-center gap-1.5" title={`${done} of ${attempts} tries`}>
           <TryDots done={done} of={attempts} />
         </span>
