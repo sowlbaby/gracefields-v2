@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Check,
   CheckCircle2,
   Crown,
   Home,
   Lock,
+  MapPin,
   Plus,
   Trash2,
   UserPlus,
 } from 'lucide-react';
+import type { HouseholdRecord } from '../data/peopleData';
+import { coverSquares } from '../components/people/PersonCard';
 import { usePeople } from '../context/PeopleContext';
 import { useAuthRole } from '../context/AuthRoleContext';
 import { getPersonPermissions } from '../config/personPermissions';
@@ -102,62 +106,15 @@ export function HouseholdsPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Household Cards */}
         <div className="grid grid-cols-1 gap-4 self-start sm:grid-cols-2 lg:col-span-7">
-          {households.map((hh) => {
-            const head = hh.members.find((m) => m.personId === hh.headPersonId) ?? hh.members[0];
-            const isSelected = active?.id === hh.id;
-            return (
-              <button
-                key={hh.id}
-                type="button"
-                onClick={() => setSelectedId(hh.id)}
-                className={`gf-card gf-card-hover flex flex-col gap-4 p-6 text-left ${
-                  isSelected ? 'ring-2 ring-[#A6CE39]' : ''
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[#E8ECF5] text-[#1B2A4E]">
-                      <Home className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h3 className="text-[16px] font-bold text-[#1B2A4E]">{hh.name}</h3>
-                      <p className="text-xs text-[#8A919A]">{hh.branchName}</p>
-                    </div>
-                  </div>
-                  <StatusPill label={`${hh.members.length} members`} variant="info" />
-                </div>
-
-                {/* Head & Avatar Stack */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center -space-x-2">
-                    {hh.members.slice(0, 5).map((m) => (
-                      <span
-                        key={m.personId}
-                        title={m.name}
-                        className={`flex h-9 w-9 items-center justify-center rounded-full text-[11px] font-bold ring-2 ring-white ${AVATAR_TONES[m.avatarTone]}`}
-                      >
-                        {m.initials}
-                      </span>
-                    ))}
-                  </div>
-                  <span className="truncate text-xs font-semibold text-[#5C636B]">
-                    Head: {head?.name ?? '—'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5 border-t border-[#F2F4F8] pt-3 text-xs text-[#8A919A]">
-                  {perms.canViewConfidentialAddress ? (
-                    <span className="truncate">{hh.locality} · {hh.sharedAddress ? 'Shared address' : 'Individual'}</span>
-                  ) : (
-                    <>
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>Address restricted</span>
-                    </>
-                  )}
-                </div>
-              </button>
-            );
-          })}
+          {households.map((hh) => (
+            <HouseholdCard
+              key={hh.id}
+              household={hh}
+              selected={active?.id === hh.id}
+              showAddress={perms.canViewConfidentialAddress}
+              onSelect={() => setSelectedId(hh.id)}
+            />
+          ))}
         </div>
 
         {/* Detail Panel */}
@@ -356,6 +313,117 @@ export function HouseholdsPage() {
           {toast}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Same shape as the Directory cards: a navy cover, the family's faces on its edge, a short summary below. */
+function HouseholdCard({
+  household: hh,
+  selected,
+  showAddress,
+  onSelect,
+}: {
+  household: HouseholdRecord;
+  selected: boolean;
+  showAddress: boolean;
+  onSelect: () => void;
+}) {
+  const head = hh.members.find((m) => m.personId === hh.headPersonId) ?? hh.members[0];
+  const children = hh.members.filter((m) => m.relation === 'Child').length;
+  const extra = hh.members.length - 4;
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`group relative flex flex-col overflow-hidden rounded-[20px] border bg-[#F5F7FB] text-left shadow-[0_1px_2px_rgba(27,42,78,0.05)] transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_10px_24px_rgba(27,42,78,0.10)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#A6CE39] focus-visible:ring-offset-2 ${
+        selected ? 'border-[#A6CE39] ring-2 ring-[#A6CE39]' : 'border-[#DDE0E6]'
+      }`}
+    >
+      <div className="relative h-20 w-full shrink-0 overflow-hidden bg-[#1B2A4E]">
+        {coverSquares(hh.id).map((sq, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className="absolute transition-transform duration-500 ease-out group-hover:-translate-y-1 group-hover:translate-x-1"
+            style={{ left: `${sq.left}%`, top: sq.top }}
+          >
+            <span
+              className="block rounded-[8px] bg-white"
+              style={{ width: sq.size, height: sq.size, opacity: sq.opacity, transform: `rotate(${sq.rotate}deg)` }}
+            />
+          </span>
+        ))}
+        <span className="absolute left-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-md">
+          <Home className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+        <span
+          className={`absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+            selected ? 'bg-[#A6CE39] text-[#1B2A4E]' : 'bg-white/20 text-white backdrop-blur-md'
+          }`}
+        >
+          {selected && <Check className="h-3 w-3" aria-hidden="true" />}
+          {selected ? 'Open' : `${hh.members.length} ${hh.members.length === 1 ? 'person' : 'people'}`}
+        </span>
+      </div>
+
+      {/* The family's faces sit on the cover edge, head first. */}
+      <span className="absolute left-4 top-[54px] flex items-center -space-x-2.5">
+        {hh.members.slice(0, 4).map((m) => (
+          <span
+            key={m.personId}
+            title={`${m.name} · ${m.relation}`}
+            className={`flex h-11 w-11 items-center justify-center rounded-full text-[12px] font-bold ring-[3px] ring-white shadow-[0_4px_10px_rgba(27,42,78,0.14)] ${AVATAR_TONES[m.avatarTone]}`}
+          >
+            {m.initials}
+          </span>
+        ))}
+        {extra > 0 && (
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[12px] font-bold text-[#1B2A4E] ring-[3px] ring-white shadow-[0_4px_10px_rgba(27,42,78,0.14)]">
+            +{extra}
+          </span>
+        )}
+      </span>
+
+      <div className="flex w-full flex-1 flex-col px-4 pb-3.5 pt-9">
+        <h3 className="truncate text-[15px] font-bold leading-tight text-[#1B2A4E]">{hh.name}</h3>
+        <p className="mt-1 flex min-w-0 items-center gap-1 text-[12px] text-[#5C636B]">
+          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">{showAddress ? `${hh.branchName} · ${hh.locality}` : hh.branchName}</span>
+        </p>
+        <p className="mt-2.5 inline-flex min-w-0 items-center gap-1.5 self-start rounded-full bg-[#F1F8E0] px-2.5 py-1 text-[11.5px] font-semibold text-[#1B2A4E]">
+          <Crown className="h-3.5 w-3.5 shrink-0 text-[#5E8A12]" aria-hidden="true" />
+          <span className="truncate">Head: {head?.name ?? '—'}</span>
+        </p>
+
+        <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-[#E8EBF1] pt-3">
+          <HouseholdStat value={String(hh.members.length - children)} label={hh.members.length - children === 1 ? 'Adult' : 'Adults'} />
+          <HouseholdStat value={String(children)} label={children === 1 ? 'Child' : 'Children'} />
+          {showAddress ? (
+            <HouseholdStat value={hh.sharedAddress ? 'Shared' : 'Own'} label="Address" />
+          ) : (
+            <div className="min-w-0">
+              <dt className="sr-only">Address</dt>
+              <dd className="flex items-center gap-1 text-[12.5px] font-bold leading-tight text-[#5C636B]">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                Private
+              </dd>
+              <dd aria-hidden="true" className="text-[11px] font-medium text-[#5C636B]">Address</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+    </button>
+  );
+}
+
+function HouseholdStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="sr-only">{label}</dt>
+      <dd className="truncate text-[14px] font-extrabold leading-tight tabular-nums text-[#1B2A4E]">{value}</dd>
+      <dd aria-hidden="true" className="truncate text-[11px] font-medium text-[#5C636B]">{label}</dd>
     </div>
   );
 }
