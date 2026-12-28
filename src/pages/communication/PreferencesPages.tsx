@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AppearancePicker } from '../../components/settings/AppearancePicker';
 import { Link } from 'react-router-dom';
 import { BellRing, Check, Lock, Share, Smartphone } from 'lucide-react';
 import { SCard } from '../../components/settings/settingsUi';
@@ -74,6 +75,9 @@ export function PreferencesPage() {
           <Check className="h-4 w-4" aria-hidden="true" /> {saved}
         </p>
       )}
+      <SCard title="Appearance">
+        <AppearancePicker />
+      </SCard>
       <SCard title="What reaches me">
         {/* Phones: one topic at a time, so nothing scrolls sideways. */}
         <ul className={`space-y-3 ${compact ? '' : 'sm:hidden'}`} data-pref-list>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { setInlineDark } from './darkInline';
 
-/** Light, dark, or follow the phone or computer. Kept per device; index.html applies it before first paint. */
+/** Light (the default), dark, or follow the phone or computer. Kept per device; index.html applies it before first paint. */
 export type ThemeChoice = 'light' | 'dark' | 'system';
 
 const KEY = 'gf-theme';
@@ -11,9 +11,9 @@ const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 export function readTheme(): ThemeChoice {
   try {
     const v = localStorage.getItem(KEY);
-    return v === 'light' || v === 'dark' ? v : 'system';
+    return v === 'dark' || v === 'system' ? v : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 
@@ -41,7 +41,7 @@ export function startTheme() {
 
 export function setTheme(next: ThemeChoice) {
   try {
-    if (next === 'system') localStorage.removeItem(KEY);
+    if (next === 'light') localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, next);
   } catch {
     // Private mode: the choice lasts for this visit only.
@@ -59,18 +59,3 @@ export function useTheme(): [ThemeChoice, (next: ThemeChoice) => void] {
   return [choice, setTheme];
 }
 
-/** The switch: flips between light and dark from whatever shows now. */
-export function useDarkSwitch(): [boolean, () => void] {
-  const [dark, setDark] = useState(isDarkNow);
-  useEffect(() => {
-    const sync = () => setDark(isDarkNow());
-    const m = media();
-    window.addEventListener(EVENT, sync);
-    m.addEventListener('change', sync);
-    return () => {
-      window.removeEventListener(EVENT, sync);
-      m.removeEventListener('change', sync);
-    };
-  }, []);
-  return [dark, () => setTheme(isDarkNow() ? 'light' : 'dark')];
-}

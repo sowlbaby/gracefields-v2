@@ -1,5 +1,4 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
@@ -208,7 +207,7 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
         )}
 
         {/* Right: Role switcher + Quick Add (+) + Bell with count + Avatar */}
-        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2.5 md:min-w-max md:flex-1 md:basis-0">
+        <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5 md:min-w-max md:flex-1 md:basis-0">
           {/* Finance level badge, so treasurers always know which ledger level they're in */}
           {finance?.badge && (
             <span
@@ -231,9 +230,9 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
               }}
               aria-expanded={roleMenuOpen}
               aria-haspopup="listbox"
-              className="gf-soft-shadow flex h-11 items-center gap-1 rounded-full bg-white px-2.5 text-[12.5px] font-semibold text-[#1B2A4E] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B2A4E] sm:px-4 sm:text-[13px]"
+              className="gf-soft-shadow flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-[#1B2A4E] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B2A4E] sm:px-4 sm:text-[13px]"
             >
-              <span className="max-w-[64px] truncate sm:max-w-[130px]">
+              <span className="max-w-[82px] truncate sm:max-w-[130px]">
                 {role.shortLabel}
               </span>
               <ChevronDown className="h-4 w-4 text-[#8A919A]" aria-hidden="true" />
@@ -343,8 +342,6 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
               </div>
             )}
           </div>
-
-          <ThemeSwitch />
 
           <NotificationBell
             onOpen={() => {

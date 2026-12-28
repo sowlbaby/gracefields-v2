@@ -283,6 +283,7 @@ export const MENU: MenuCategory[] = [
       { id: 'privacy', label: 'Privacy and data', icon: 'FileLock2', phase: 7, intro: 'Consent, retention and requests.', churchOnly: true },
       { id: 'import', label: 'Import and export', icon: 'ArrowDownUp', phase: 7, intro: 'Move data in and out.', churchOnly: true },
       { id: 'history', label: 'Change history', icon: 'History', phase: 7, intro: 'Every published change. Entries cannot be edited or deleted.', churchOnly: true },
+      { id: 'appearance', label: 'Appearance', icon: 'Palette', phase: 7, intro: 'Light, dark or automatic, for this device only. Applies straight away.' },
     ],
   },
 ];
@@ -297,7 +298,7 @@ export function categoryOf(page: PageId): CategoryId {
 }
 
 /** Pages with something on them today. Others show "Not available yet". */
-const PREVIEW_PAGES: PageId[] = ['overview', 'branches', 'templates', 'features', 'roles', 'users', 'positions', 'approvals', 'history', 'integrations', 'import'];
+const PREVIEW_PAGES: PageId[] = ['overview', 'branches', 'templates', 'features', 'roles', 'users', 'positions', 'approvals', 'history', 'integrations', 'import', 'appearance'];
 export const isPageAvailable = (id: PageId) => PREVIEW_PAGES.includes(id) || SETTINGS.some((d) => d.page === id);
 
 /* ---------------- Part 7: to confirm ---------------- */

@@ -12,8 +12,6 @@ import { darkColour, type Kind, parseColour, parseHex } from './src/darkPalette'
 
 
 const DARK = 'html.dark';
-// Rules for things that look the same in both themes (the sun and moon switch).
-const KEEP = 'gf-theme-switch';
 
 // ---- CSS walk ----
 
@@ -119,7 +117,7 @@ export function addDarkRules(source: string): string {
   const groups = new Map<postcss.Container, Declaration[]>();
   css.walkDecls((d) => {
     const box = d.parent as postcss.Container;
-    if (!box || inKeyframes(d) || (box.type === 'rule' && (isTheme(box as Rule) || (box as Rule).selector.includes(DARK) || (box as Rule).selector.includes(KEEP)))) return;
+    if (!box || inKeyframes(d) || (box.type === 'rule' && (isTheme(box as Rule) || (box as Rule).selector.includes(DARK)))) return;
     const value = darkValue(d, theme);
     if (value === null) return;
     const twin = postcss.decl({ prop: d.prop, value, important: d.important });

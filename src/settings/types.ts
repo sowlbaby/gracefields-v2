@@ -44,6 +44,7 @@ export type PageId =
   | 'privacy'
   | 'import'
   | 'history'
+  | 'appearance'
   | 'features';
 
 export interface UsedIn {

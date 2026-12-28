@@ -1,5 +1,4 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { ThemeSwitch } from '../components/ui/ThemeSwitch';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Monitor } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
@@ -75,7 +74,6 @@ export function WorkPage() {
             <h1 className="min-w-0 flex-1 truncate text-p-lead font-semibold text-p-on-navy" data-work-title>{role ? WORK[role].label : 'Work'}</h1>
           )}
           <PreviewRolePicker />
-          <ThemeSwitch />
           <NotificationBell phone />
         </div>
       </header>

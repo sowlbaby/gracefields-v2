@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Home, LogOut, Megaphone, MessageCircle, ScanLine, User } from 'lucide-react';
 import { OfflineBar } from '../pwa';
@@ -180,7 +179,6 @@ export function MemberShell() {
             )}
             <h1 className="min-w-0 flex-1 truncate text-p-lead font-semibold text-p-on-navy" data-member-title>{title}</h1>
             <PreviewRolePicker />
-            <ThemeSwitch />
             <NotificationBell phone />
           </div>
         </header>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, CircleCheck, Download, RotateCcw, Undo2, X } from 'lucide-react';
 import { SCard, SettingRow } from '../../components/settings/settingsUi';
+import { AppearancePicker } from '../../components/settings/AppearancePicker';
 import { ActivityPanel, ExemptionsPanel, FollowUpPanel, OutcomesPanel, PathwayPanel } from '../../components/settings/ProcessPanels';
 import { ImportExportPanel, IntegrationsPanel, PrivacyPanel, ProfilePanel, SecurityPanel } from '../../components/settings/SystemPanels';
 import { useSettings } from '../../context/SettingsContext';
@@ -74,6 +75,11 @@ export default function SettingsRegistryPage() {
       {pageId === 'profile' && <ProfilePanel />}
       {pageId === 'integrations' && <IntegrationsPanel />}
       {pageId === 'import' && <ImportExportPanel />}
+      {pageId === 'appearance' && (
+        <SCard title="Look of the app">
+          <AppearancePicker />
+        </SCard>
+      )}
 
       {folded && cards.length > 0 && (
         <button
