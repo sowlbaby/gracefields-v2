@@ -1,3 +1,4 @@
+import { isLowData } from './member/lowData';
 import { ComponentType, lazy } from 'react';
 
 /*
@@ -22,8 +23,7 @@ const whenIdle = (f: () => void) => {
 let started = false;
 /** One page at a time while the browser is idle; skipped when the phone asks to save data. */
 export function preloadPages() {
-  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (started || saveData) return;
+  if (started || isLowData()) return;
   started = true;
   const queue = [...loaders];
   const next = () => {

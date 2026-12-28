@@ -17,6 +17,7 @@ import {
   IdCard,
   GraduationCap,
   FileText,
+  Gauge,
 } from 'lucide-react';
 import { usePeople } from '../../context/PeopleContext';
 import { useSettingValue } from '../../settings/useProcessRules';
@@ -34,6 +35,8 @@ import { moneyOpensAt, profileOf, useRecords } from '../../member/records';
 import { card } from '../../components/member/memberUi';
 import { workPreviewRole, workVerified } from '../../work/roles';
 import { useAfterFirstScreen } from '../../member/afterFirstScreen';
+import { isLowData, useLowData } from '../../member/lowData';
+import { DataUseTab } from '../member/DataUseTab';
 
 // Home loads with the app; other sections load when first opened.
 // Church news needs the comms store, so it follows the first screen.
@@ -72,8 +75,8 @@ const WordAsk = lazy(() => import('../member/WordGroup').then((m) => ({ default:
 const CheckInTab = lazy(() => import('../member/CheckInTab').then((m) => ({ default: m.CheckInTab })));
 const MyCard = lazy(() => import('../member/MyCard').then((m) => ({ default: m.MyCard })));
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'plans' | 'journal' | 'myverses' | 'reminder' | 'together' | 'ask' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'plans', 'journal', 'myverses', 'reminder', 'together', 'ask', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'plans' | 'journal' | 'myverses' | 'reminder' | 'together' | 'ask' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help' | 'data';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'plans', 'journal', 'myverses', 'reminder', 'together', 'ask', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help', 'data'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
 const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'documents', 'children'];
 
@@ -109,7 +112,8 @@ function warmSections() {
 let warmed = false;
 
 export function MemberHomePage() {
-  useEffect(() => { if (!warmed && navigator.onLine) { warmed = true; warmSections(); } }, []);
+  // Low data mode loads each section only when it is opened.
+  useEffect(() => { if (!warmed && navigator.onLine && !isLowData()) { warmed = true; warmSections(); } }, []);
   // The open section lives in the address, so the bottom bar can open it and Back works.
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -132,7 +136,8 @@ export function MemberHomePage() {
   const allowPrayer = useSettingValue<boolean>('portal.prayer', branchName);
   const [signingOut, setSigningOut] = useState(false);
   useRecords();
-  const photo = profileOf(account.userId).photo;
+  const lowData = useLowData().on;
+  const photo = lowData ? undefined : profileOf(account.userId).photo;
   // A switched off section does not open from its address either.
   if (tab === 'chat' && !chatOn) return <Navigate to="/mobile/member?tab=news" replace />;
   if (!tabOn(tab)) return <Navigate to="/mobile/member" replace />;
@@ -209,6 +214,11 @@ export function MemberHomePage() {
           <MyCard />
         </div>
       )}
+      {tab === 'data' && (
+        <div data-member-section="data">
+          <DataUseTab />
+        </div>
+      )}
       {tab === 'install' && (
         <div data-member-section="install">
           <InstallApp />
@@ -247,6 +257,7 @@ export function MemberHomePage() {
               {row('preferences', t('title.preferences'), Bell, () => setTab('preferences'))}
               {row('privacy', t('title.privacy'), Lock, () => setTab('privacy'))}
               {row('security', t('title.security'), ShieldCheck, () => setTab('security'))}
+              {row('data', t('title.data'), Gauge, () => setTab('data'))}
               {row('install', t('me.install'), Download, () => setTab('install'))}
               {row('help', t('title.help'), CircleHelp, () => setTab('help'))}
               {account.workRoleUserId && row('work', t('me.workView'), Briefcase, () => navigate(workVerified() ? '/work' : `/login?work=${workPreviewRole(account.workRoleUserId!)}`))}

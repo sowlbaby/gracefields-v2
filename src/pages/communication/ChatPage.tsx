@@ -65,6 +65,7 @@ import { readComms, useComms } from '../../comms/store';
 import { getMember } from '../../member/session';
 import { MEMBER_ACCOUNTS } from '../../member/accounts';
 import { useCompact } from './compact';
+import { useLowData } from '../../member/lowData';
 
 type Filter = 'all' | 'unread' | 'groups' | 'leaders' | 'direct';
 const FILTERS: [Filter, string][] = [
@@ -282,6 +283,8 @@ function Status({ m, info, onNavy }: { m: ChatMessage; info: { count: number; na
 function Conversation({ chat, members, me, details, setDetails, onBack, state }: { chat: Chat; members: MemberList; me: Member; details: boolean; setDetails: (v: boolean) => void; onBack: () => void; state: ReturnType<typeof useSettings>['state'] }) {
   const { user, store, dir, ctx, save } = useChat();
   const compact = useCompact();
+  // Low data mode: the link stays in the text, without a preview.
+  const lowData = useLowData().on;
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [important, setImportant] = useState(false);
@@ -409,7 +412,7 @@ function Conversation({ chat, members, me, details, setDetails, onBack, state }:
             const newDay = compact && (i === 0 || messages[i - 1].at.slice(0, 10) !== m.at.slice(0, 10));
             const info = readInfo(m, me, dir);
             const parent = m.replyTo ? store.messages.find((x) => x.id === m.replyTo) : undefined;
-            const link = !m.removed && firstLink(m.text);
+            const link = !m.removed && !lowData && firstLink(m.text);
             const canEdit = mine && !m.removed && Date.now() - Date.parse(m.at) < EDIT_MINUTES * 60000;
             return (
               <Fragment key={m.id}>

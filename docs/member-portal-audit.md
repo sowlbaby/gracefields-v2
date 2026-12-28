@@ -10,7 +10,7 @@ Date: 26 December 2026. One audit for both instructions: `docs/member-portal-spe
 | – | Staff page leak fix (pushed 48367a6) | Finished |
 | 1 | Welcome, phone code sign in, first time check, shared phone "Who is signing in?", PIN, 5 minute lock, 30 day session, sign out, first setup, work view sign in | Finished |
 | 1 | Member bottom bar, desktop sidebar, offline bar and page, update prompt, install offer, manifest, service worker, wording file | Finished |
-| 1 | Fingerprint or face (passkey) | Not started |
+| 1 | Fingerprint or face (passkey): Security > turn on, lock screen offers it above the PIN (28 Dec 2026) | Finished |
 | 2 | Home, Check in (live attendance, Bible study separate, location), offline check in, My card | Finished |
 | 3 | Services list and detail, My duties (confirm, decline, swap, days away), Updates, notifications (return after sign in), Help | Finished |
 | 3 | Help videos under 90 seconds | Not started (no videos supplied) |
@@ -27,7 +27,7 @@ Date: 26 December 2026. One audit for both instructions: `docs/member-portal-spe
 | 9 | Online giving (needs church approval) | Not started |
 | 9 | Twi (all wording is in the wording file; no translation yet) | Not started |
 | 10 | Part 13 checks and full regression | Not started |
-| – | Low data mode (Part 10) | Not started |
+| – | Low data mode (Part 10): Me > Data use; follows Data Saver or 2G, or always on or off (28 Dec 2026) | Finished |
 
 Phases 1 and 2 are pushed (dc2e4c1). Phases 3 and 4 are committed locally only (1aad748).
 

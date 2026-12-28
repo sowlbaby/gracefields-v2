@@ -1,6 +1,7 @@
 import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, useId } from 'react';
 import { AlertTriangle, Check, Clock, Info, Loader2, LucideIcon, WifiOff, XCircle } from 'lucide-react';
 import { ArtName, Illustration } from './Illustration';
+import { useLowData } from '../../member/lowData';
 import { FieldPattern } from './FieldPattern';
 
 /**
@@ -132,15 +133,18 @@ export function Skeleton({ className = '' }: { className?: string }) {
 /** Navy or lemon. Title, one line of detail, one button, artwork cropped at the right edge. */
 export function HeroCard({ tone = 'navy', title, detail, action, art, eyebrow }: { tone?: 'navy' | 'lemon'; title: string; detail?: string; action?: ReactNode; art?: ArtName; eyebrow?: string }) {
   const navy = tone === 'navy';
+  // Low data mode has no drawing, so the text can use the full width.
+  const lowData = useLowData().on;
+  const room = !art || lowData ? { title: '', detail: '', action: '' } : { title: 'pr-[14%]', detail: 'pr-[37%]', action: 'pr-[36%]' };
   return (
     <section className={`relative isolate flex min-h-42 overflow-hidden rounded-p-hero p-5 ${navy ? 'bg-p-navy text-p-on-navy ring-1 ring-inset ring-p-blue' : 'bg-p-lemon text-p-navy'}`} data-p-hero={tone}>
       <FieldPattern tone={tone} crop="hero" className="-z-10" />
       {/* The title may run wider; detail and button keep clear of the drawing in the lower right. */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {eyebrow && <p className={`text-p-label font-bold ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{eyebrow}</p>}
-        <h2 className={`line-clamp-2 pr-[14%] text-p-hero font-bold ${navy ? 'text-p-on-navy' : 'text-p-navy'}`}>{title}</h2>
-        {detail && <p className={`mt-1 line-clamp-2 pr-[37%] text-p-body ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{detail}</p>}
-        {action && <div className="mt-auto pr-[36%] pt-4 [&_button]:whitespace-nowrap">{action}</div>}
+        <h2 className={`line-clamp-2 ${room.title} text-p-hero font-bold ${navy ? 'text-p-on-navy' : 'text-p-navy'}`}>{title}</h2>
+        {detail && <p className={`mt-1 line-clamp-2 ${room.detail} text-p-body ${navy ? 'text-p-on-navy-quiet' : 'text-p-navy'}`}>{detail}</p>}
+        {action && <div className={`mt-auto ${room.action} pt-4 [&_button]:whitespace-nowrap`}>{action}</div>}
       </div>
       {/* Kept below a two line title: the picture sits in the lower right, beside the detail and button. */}
       {art && <Illustration name={art} large className="absolute bottom-0 right-3 z-0 h-[124px] w-auto max-w-[35%] object-right-bottom" />}
@@ -150,6 +154,18 @@ export function HeroCard({ tone = 'navy', title, detail, action, art, eyebrow }:
 
 /** 2 column tile: soft colour area with a drawing, label below, optional count. */
 export function FeatureTile({ label, art, soft, count, onClick, disabled, ...data }: { label: string; art: ArtName; soft: Soft; count?: number; onClick?: () => void; disabled?: boolean; [k: `data-${string}`]: string }) {
+  // Low data mode: no drawing, so a compact tile with a strip of the tile's colour.
+  if (useLowData().on) {
+    return (
+      <button type="button" onClick={onClick} disabled={disabled} {...data} className={`p-press flex min-h-14 w-full items-stretch overflow-hidden rounded-p-card border border-p-line bg-p-card text-left disabled:opacity-50 ${focusLight}`} data-p-tile={label}>
+        <span className={`w-2.5 shrink-0 ${SOFT_BG[soft]}`} aria-hidden="true" />
+        <span className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-p-lead font-semibold text-p-navy">
+          <span className="line-clamp-2 flex-1">{label}</span>
+          {count !== undefined && <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-p-navy px-1.5 text-p-label font-bold text-p-on-navy">{count}</span>}
+        </span>
+      </button>
+    );
+  }
   return (
     <button type="button" onClick={onClick} disabled={disabled} {...data} className={`p-press group flex w-full flex-col overflow-hidden rounded-p-card border border-p-line bg-p-card text-left disabled:opacity-50 ${focusLight}`} data-p-tile={label}>
       <span className={`relative flex h-22 w-full items-center justify-center ${SOFT_BG[soft]}`}>
@@ -199,9 +215,10 @@ export function ProgressCard({ title, done, total, unit = 'Lesson', next, art = 
 /** Photo, name, one detail, one action. */
 export function PersonRow({ name, detail, photo, action }: { name: string; detail?: string; photo?: string; action?: ReactNode }) {
   const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const lowData = useLowData().on;
   return (
     <div className="flex min-h-16 items-center gap-3 py-2" data-p-person>
-      {photo ? <img src={photo} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-p-soft-blue text-p-body font-bold text-p-navy" aria-hidden="true">{initials}</span>}
+      {photo && !lowData ? <img src={photo} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-p-soft-blue text-p-body font-bold text-p-navy" aria-hidden="true">{initials}</span>}
       <div className="min-w-0 flex-1">
         <p className="break-words text-p-lead font-semibold text-p-navy">{name}</p>
         {detail && <p className="truncate text-p-label font-medium text-p-quiet">{detail}</p>}

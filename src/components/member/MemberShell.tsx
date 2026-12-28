@@ -22,11 +22,11 @@ function CheckInSync() {
 }
 
 /** Portal sections opened from Me, and from Home. Back returns to their parent tab. */
-export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help'];
+export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help', 'data'];
 const UNDER_HOME = ['prayer', 'news', 'card', 'give', 'events', 'bible', 'word'];
 const TITLES: Record<string, MemberKey> = {
   profile: 'title.profile', family: 'title.family', groups: 'title.groups', privacy: 'title.privacy', security: 'title.security',
-  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible', word: 'title.word', devotional: 'title.devotional', verse: 'title.verse', plans: 'title.plans', journal: 'title.journal', myverses: 'title.myverses', reminder: 'title.reminder', together: 'title.together', ask: 'title.ask',
+  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', details: 'title.details', preferences: 'title.preferences', install: 'title.install', data: 'title.data', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible', word: 'title.word', devotional: 'title.devotional', verse: 'title.verse', plans: 'title.plans', journal: 'title.journal', myverses: 'title.myverses', reminder: 'title.reminder', together: 'title.together', ask: 'title.ask',
 };
 
 function pathTitle(pathname: string): MemberKey | null {

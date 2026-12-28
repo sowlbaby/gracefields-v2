@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { MemberSession, SignInState, emptySignIn } from './signin';
+import { clearPasskeys } from './passkey';
 
 /**
  * Who is using the member app on this phone, and the sign in records.
@@ -92,6 +93,7 @@ export function touch() {
 /** Sign out clears the session, anything saved on this phone for the app, and push for this phone. */
 export async function endSession() {
   setMember({ session: null, signedOut: true });
+  clearPasskeys();
   try {
     for (const k of Object.keys(localStorage)) if (k.startsWith('gfc_member_') && k !== DEVICE_KEY) localStorage.removeItem(k);
   } catch {

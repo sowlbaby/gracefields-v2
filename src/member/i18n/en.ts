@@ -114,6 +114,7 @@ export const en = {
   'title.details': 'My details',
   'title.preferences': 'Notifications',
   'title.install': 'Install app',
+  'title.data': 'Data use',
   'title.prayer': 'Prayer',
   'title.events': 'Events',
   'title.event': 'Event',

@@ -1,11 +1,13 @@
 import { FormEvent, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { KeyRound, LogOut, Phone, ShieldAlert, Smartphone } from 'lucide-react';
+import { Fingerprint, KeyRound, LogOut, Phone, ShieldAlert, Smartphone } from 'lucide-react';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { deviceId, getMember, setMember } from '../../member/session';
 import { checkPin, normalisePhone, requestCode, setPin, showPhone, verifyCode } from '../../member/signin';
 import { HOLD_HOURS, changePhone, devicesOf, oldNumberText, signOutEverywhereElse, signOutOther, thisDeviceName, useRecords } from '../../member/records';
 import { ErrorText, Note, Primary, Secondary, TextButton, card, field, label } from '../../components/member/memberUi';
+import { enrolPasskey, hasPasskey, removePasskey, usePasskeys, usePasskeySupport } from '../../member/passkey';
+import { MemberAccount } from '../../member/accounts';
 
 const WHEN = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -107,6 +109,8 @@ export function SecurityTab() {
         )}
       </section>
 
+      <PasskeyCard a={a} hasPin={hasPin} onDone={(msg) => close(msg)} />
+
       <section className={`${card} p-4`} aria-label="Phone number">
         <h2 className="flex items-center gap-3 text-p-lead font-semibold text-p-navy"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue"><Phone className="h-5 w-5 text-p-navy" aria-hidden="true" /></span>Phone number</h2>
         <p className="text-p-body font-semibold text-p-navy" data-security-phone-now>{showPhone(a.phone)}</p>
@@ -185,5 +189,42 @@ export function SecurityTab() {
         )}
       </section>
     </div>
+  );
+}
+
+/** L6. Fingerprint or face in place of typing the PIN. The PIN stays as the way back in, so it needs one. */
+function PasskeyCard({ a, hasPin, onDone }: { a: MemberAccount; hasPin: boolean; onDone: (msg: string) => void }) {
+  usePasskeys();
+  const supported = usePasskeySupport();
+  const on = hasPasskey(a.userId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const turnOn = async () => {
+    setError('');
+    setBusy(true);
+    const r = await enrolPasskey({ userId: a.userId, name: a.phone, displayName: a.fullName });
+    setBusy(false);
+    if (!r.ok) return setError(r.why);
+    onDone('Fingerprint or face is on. Use it the next time the app asks for your PIN.');
+  };
+  return (
+    <section className={`${card} p-4`} aria-label="Fingerprint or face" data-security-passkey={supported === null ? 'checking' : supported ? (on ? 'on' : 'off') : 'unsupported'}>
+      <h2 className="flex items-center gap-3 text-p-lead font-semibold text-p-navy"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue"><Fingerprint className="h-5 w-5 text-p-navy" aria-hidden="true" /></span>Fingerprint or face</h2>
+      {supported === false ? (
+        <p className="mt-2 text-p-body text-p-quiet">This phone or browser cannot use fingerprint or face for the app. Keep using your PIN.</p>
+      ) : supported === null ? null : on ? (
+        <>
+          <p className="mt-2 text-p-body text-p-navy">On for this phone. Your PIN still works.</p>
+          <TextButton className="-ml-3" onClick={() => { removePasskey(a.userId); onDone('Fingerprint or face is off on this phone.'); }} data-passkey-off>Turn off</TextButton>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-p-body text-p-quiet">Unlock with your fingerprint or face instead of typing your PIN. It never leaves your phone.</p>
+          {!hasPin && <p className="mt-2 text-p-body font-semibold text-p-navy">Set a PIN first, so you always have a way back in.</p>}
+          <ErrorText>{error}</ErrorText>
+          <Primary className="mt-3" onClick={turnOn} disabled={!hasPin || busy} data-passkey-on>{busy ? 'Waiting for your phone…' : 'Turn on'}</Primary>
+        </>
+      )}
+    </section>
   );
 }

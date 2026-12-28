@@ -1,4 +1,5 @@
 import { ImgHTMLAttributes } from 'react';
+import { useLowData } from '../../member/lowData';
 
 export type ArtName = 'welcome' | 'homecell' | 'praying' | 'choir' | 'family' | 'children' | 'usher' | 'visit' | 'bible' | 'calendar' | 'offering' | 'checkin' | 'certificate' | 'camp' | 'chat' | 'church';
 export const ART_NAMES: ArtName[] = ['welcome', 'homecell', 'praying', 'choir', 'family', 'children', 'usher', 'visit', 'bible', 'calendar', 'offering', 'checkin', 'certificate', 'camp', 'chat', 'church'];
@@ -39,6 +40,8 @@ export const artSrc = (name: ArtName, w: 320 | 640 = 320) => `${import.meta.env.
  */
 export function Illustration({ name, label, className = '', large = false, ...rest }: { name: ArtName; label?: string; className?: string; large?: boolean } & Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt'>) {
   const [w, h] = SIZE[name];
+  // Low data mode: drawings are decoration, so they are left out (a labelled one keeps its words).
+  if (useLowData().on) return label ? <span className="sr-only">{label}</span> : null;
   return (
     <img
       src={artSrc(name)}

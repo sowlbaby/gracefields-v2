@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bell, LucideIcon, X } from 'lucide-react';
 import { FieldPattern } from './FieldPattern';
 import { ArtName, Illustration } from './Illustration';
+import { useLowData } from '../../member/lowData';
 import { Button, IconButton, focusDark, gutter } from './core';
 
 /* ---------------- Header ---------------- */
@@ -12,6 +13,7 @@ import { Button, IconButton, focusDark, gutter } from './core';
  */
 export function AppHeader({ greeting, name, branch, photo, initials, page, bell, onBell, right, stuckClassName = '', className = '', children }: { greeting: string; name: string; branch: string; photo?: string; initials: string; page: string; bell?: number; onBell?: () => void; /** Own controls in place of the bell. */ right?: ReactNode; stuckClassName?: string; className?: string; children?: ReactNode }) {
   const sentinel = useRef<HTMLDivElement>(null);
+  const lowData = useLowData().on;
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     const el = sentinel.current;
@@ -28,7 +30,7 @@ export function AppHeader({ greeting, name, branch, photo, initials, page, bell,
       <header className={`relative isolate overflow-hidden bg-p-navy pb-16 text-p-on-navy ${className}`} style={{ paddingTop: 'calc(20px + var(--p-safe-top))' }} data-p-header>
         <FieldPattern crop="header" className="-z-10" />
         <div className={`flex items-center gap-3 ${gutter}`}>
-          {photo ? <img src={photo} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-p-lemon text-p-body font-bold text-p-navy" aria-hidden="true">{initials}</span>}
+          {photo && !lowData ? <img src={photo} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-p-lemon text-p-body font-bold text-p-navy" aria-hidden="true">{initials}</span>}
           <div className="min-w-0 flex-1">
             <p className="text-p-label font-medium text-p-on-navy-quiet">{greeting}</p>
             <h1 className="truncate text-p-hero font-bold text-p-on-navy">{name}</h1>
