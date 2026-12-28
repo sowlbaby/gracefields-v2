@@ -140,7 +140,7 @@ export function VisitorRegisterPage() {
     <div className="space-y-6 pb-12">
       <VisitorsHeroCard
         title="Quick registration"
-        subtitle="Mobile-first visitor capture · Under 60 seconds"
+        subtitle="Visitor capture · Under 60 seconds"
         tooltip="Designed for ushers on phones (390px) — finishes under 60 seconds and prevents duplicate records."
         extraActions={
           <>
@@ -208,8 +208,8 @@ export function VisitorRegisterPage() {
         </div>
       )}
 
-      {/* Centered mobile-width card */}
-      <div className="mx-auto w-full max-w-[440px]">
+      {/* One column on phones; on bigger screens the form splits into two cards side by side. */}
+      <div className={`mx-auto w-full ${result ? 'max-w-[480px]' : 'max-w-[440px] lg:max-w-none'}`}>
         {result ? (
           <div className="gf-card space-y-5 p-7 text-center">
             <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#3BA776]/14 text-[#1F6B4A]">
@@ -274,7 +274,9 @@ export function VisitorRegisterPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="gf-card space-y-5 p-6">
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+            <section className="gf-card space-y-5 p-6" aria-labelledby="vr-who">
+            <StepTitle id="vr-who" n={1} title="Who is visiting" hint="Phone first: we spot returning visitors" />
             {/* Phone first for instant returning visitor detection */}
             <FormField id="vr-phone" label="Phone" required helper="024 000 0000">
               <input
@@ -384,55 +386,6 @@ export function VisitorRegisterPage() {
               </FormField>
             </div>
 
-            {!returningMatch && (
-              <div className="space-y-2">
-                <label className="text-[12.5px] font-bold text-[#1B2A4E]">Locality</label>
-                <input
-                  type="text"
-                  placeholder="Filter area..."
-                  value={locQuery}
-                  onChange={(e) => setLocQuery(e.target.value)}
-                  className={`${inputBaseClasses} min-h-[40px] text-[12.5px]`}
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {filteredLocalities.map((loc) => (
-                    <button
-                      key={loc}
-                      type="button"
-                      onClick={() => setLocality(loc)}
-                      className={`min-h-[34px] rounded-full px-3 text-[11.5px] font-bold transition-colors ${
-                        locality === loc
-                          ? 'bg-[#1B2A4E] text-white'
-                          : 'bg-[#F2F4F8] text-[#363F48] hover:bg-[#E8ECF5]'
-                      }`}
-                    >
-                      {loc}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <p className="text-[12.5px] font-bold text-[#1B2A4E]">How heard</p>
-              <div className="flex flex-wrap gap-1.5">
-                {referrals.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setHowHeard(opt)}
-                    className={`min-h-[36px] rounded-full px-3.5 text-[12px] font-bold transition-colors ${
-                      howHeard === opt
-                        ? 'bg-[#1B2A4E] text-white'
-                        : 'bg-[#F2F4F8] text-[#363F48] hover:bg-[#E8ECF5]'
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             <div className="relative space-y-1.5">
               <label htmlFor="vr-inv" className="text-[12.5px] font-bold text-[#1B2A4E]">
                 Invited by
@@ -495,6 +448,59 @@ export function VisitorRegisterPage() {
               )}
             </div>
 
+            </section>
+
+            <section className="gf-card space-y-5 p-6" aria-labelledby="vr-visit">
+            <StepTitle id="vr-visit" n={2} title="About the visit" hint="Area, how they heard, and consent" />
+            {!returningMatch && (
+              <div className="space-y-2">
+                <label className="text-[12.5px] font-bold text-[#1B2A4E]">Locality</label>
+                <input
+                  type="text"
+                  placeholder="Filter area..."
+                  value={locQuery}
+                  onChange={(e) => setLocQuery(e.target.value)}
+                  className={`${inputBaseClasses} min-h-[40px] text-[12.5px]`}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {filteredLocalities.map((loc) => (
+                    <button
+                      key={loc}
+                      type="button"
+                      onClick={() => setLocality(loc)}
+                      className={`min-h-[34px] rounded-full px-3 text-[11.5px] font-bold transition-colors ${
+                        locality === loc
+                          ? 'bg-[#1B2A4E] text-white'
+                          : 'bg-[#F2F4F8] text-[#363F48] hover:bg-[#E8ECF5]'
+                      }`}
+                    >
+                      {loc}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <p className="text-[12.5px] font-bold text-[#1B2A4E]">How heard</p>
+              <div className="flex flex-wrap gap-1.5">
+                {referrals.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setHowHeard(opt)}
+                    className={`min-h-[36px] rounded-full px-3.5 text-[12px] font-bold transition-colors ${
+                      howHeard === opt
+                        ? 'bg-[#1B2A4E] text-white'
+                        : 'bg-[#F2F4F8] text-[#363F48] hover:bg-[#E8ECF5]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <GfToggle
               checked={consent}
               onChange={setConsent}
@@ -514,8 +520,21 @@ export function VisitorRegisterPage() {
                   ? 'Save offline'
                   : 'Save visitor'}
             </button>
+            </section>
           </form>
         )}
+      </div>
+    </div>
+  );
+}
+
+function StepTitle({ id, n, title, hint }: { id: string; n: number; title: string; hint: string }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-[#EEF1F5] pb-4">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1B2A4E] text-[13px] font-extrabold text-[#A6CE39]">{n}</span>
+      <div className="min-w-0">
+        <h3 id={id} className="text-[15px] font-bold leading-tight text-[#1B2A4E]">{title}</h3>
+        <p className="text-[11.5px] font-medium text-[#8A919A]">{hint}</p>
       </div>
     </div>
   );
