@@ -184,8 +184,28 @@ export function ChildrenPage() {
   );
 }
 
-/** Same shape as the Directory cards: a soft sky-to-lemon cover, the child's avatar on its edge, safety details below. */
+interface ClassTheme {
+  cover: string;
+  /** Text and icons on the cover. */
+  ink: string;
+  /** Glass badges on the cover. */
+  glass: string;
+}
+
+/** Each class has its own brand colour so classes are easy to tell apart; anything else is soft blue. */
+const CLASS_THEMES: { match: RegExp; theme: ClassTheme }[] = [
+  { match: /^little lambs/i, theme: { cover: 'bg-[#A6CE39]', ink: 'text-[#1B2A4E]', glass: 'bg-white/35' } },
+  { match: /^junior explorers/i, theme: { cover: 'bg-[#2B4373]', ink: 'text-white', glass: 'bg-white/20' } },
+  { match: /^teens/i, theme: { cover: 'bg-[#1B2A4E]', ink: 'text-white', glass: 'bg-white/20' } },
+];
+const OTHER_CLASS: ClassTheme = { cover: 'bg-[#DCE6F7]', ink: 'text-[#1B2A4E]', glass: 'bg-white/55' };
+
+const classTheme = (name: string) => CLASS_THEMES.find((c) => c.match.test(name))?.theme ?? OTHER_CLASS;
+
+/** Same shape as the Directory cards: a cover in the class colour, the child's avatar on its edge, safety details below. */
 function ChildCard({ child, onOpen }: { child: PersonRecord; onOpen: () => void }) {
+  const className = child.childClass || 'Kids Church';
+  const theme = classTheme(className);
   const guardian =
     child.family.find((f) => f.relation === 'Parent' || f.relation === 'Guardian')?.name || child.emergencyName;
   const pickups = child.pickupAuthorised?.length ?? 0;
@@ -197,7 +217,7 @@ function ChildCard({ child, onOpen }: { child: PersonRecord; onOpen: () => void 
       onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onOpen()}
       className="group relative flex cursor-pointer flex-col overflow-hidden rounded-[20px] border border-[#DDE0E6] bg-[#F7F9FD] shadow-[0_1px_2px_rgba(27,42,78,0.05)] transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_10px_24px_rgba(27,42,78,0.10)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#A6CE39] focus-visible:ring-offset-2"
     >
-      <div className="relative h-20 shrink-0 overflow-hidden bg-gradient-to-br from-[#DCE6F7] via-[#E6EEF9] to-[#EAF4CC]">
+      <div className={`relative h-20 shrink-0 overflow-hidden ${theme.cover}`}>
         {child.medicalFlag && <span className="absolute inset-x-0 top-0 h-[3px] bg-[#E5534B]" />}
         {coverSquares(child.id).map((sq, i) => (
           <span
@@ -207,12 +227,12 @@ function ChildCard({ child, onOpen }: { child: PersonRecord; onOpen: () => void 
             style={{ left: `${sq.left}%`, top: sq.top }}
           >
             <span
-              className="block rounded-full bg-white"
-              style={{ width: sq.size, height: sq.size, opacity: sq.opacity * 3.2, transform: `rotate(${sq.rotate}deg)` }}
+              className="block rounded-[8px] bg-white"
+              style={{ width: sq.size, height: sq.size, opacity: sq.opacity * 1.4, transform: `rotate(${sq.rotate}deg)` }}
             />
           </span>
         ))}
-        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/60 px-2.5 py-1 text-[11px] font-bold text-[#1B2A4E] backdrop-blur-md">
+        <span className={`absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-md ${theme.glass} ${theme.ink}`}>
           <Baby className="h-3.5 w-3.5" aria-hidden="true" />
           Age {child.age || '—'}
         </span>
@@ -225,7 +245,7 @@ function ChildCard({ child, onOpen }: { child: PersonRecord; onOpen: () => void 
             Care note
           </span>
         ) : (
-          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/60 px-2.5 py-1 text-[11px] font-bold text-[#246E4C] backdrop-blur-md">
+          <span className={`absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-md ${theme.glass} ${theme.ink}`}>
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             Safe
           </span>
@@ -242,7 +262,7 @@ function ChildCard({ child, onOpen }: { child: PersonRecord; onOpen: () => void 
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="truncate text-[15px] font-bold leading-tight text-[#1B2A4E]">{child.fullName}</h3>
-            <p className="mt-0.5 truncate text-[12px] font-medium text-[#5C636B]">{child.childClass || 'Kids Church'}</p>
+            <p className="mt-0.5 truncate text-[12px] font-medium text-[#5C636B]">{className}</p>
           </div>
           <span className="inline-flex h-8 shrink-0 items-center rounded-full bg-[#1B2A4E] px-3.5 text-[12px] font-bold text-white transition-colors group-hover:bg-[#2B4373]">
             View
