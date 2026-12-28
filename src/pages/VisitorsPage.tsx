@@ -16,6 +16,8 @@ import { SERVICE_QR_OPTIONS } from '../data/akwaabaData';
 import { OUTREACH_TEAM } from '../data/followUpData';
 import { VisitorsHeroCard } from '../components/visitors/VisitorsHeroCard';
 import { toTelHref, toWhatsAppHref } from '../components/people/personVisuals';
+import { coverSquares } from '../components/people/PersonCard';
+import type { FollowUpTask } from '../data/followUpData';
 import { EmptyState, StatusPill, inputBaseClasses } from '../components/ui';
 import { useSettingValue } from '../settings/useProcessRules';
 
@@ -292,141 +294,186 @@ export function VisitorsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((task) => {
-            const meta = metaByTaskId[task.id];
-            const visits = meta?.visitCount ?? 1;
-            const isClosed = task.column === 'closed';
-            return (
-              <article
-                key={task.id}
-                onClick={() => navigate(`/visitors/${task.id}`)}
-                className="gf-card gf-card-hover flex cursor-pointer flex-col justify-between gap-4 p-5"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1B2A4E] text-[13px] font-bold text-white">
-                        {task.initials}
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="truncate text-[15.5px] font-bold text-[#1B2A4E]">
-                          {task.name}
-                        </h3>
-                        <p className="truncate text-[12px] text-[#8A919A]">
-                          {task.branch} · {task.locality}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span className="shrink-0 rounded-full bg-[#F1F8E0] px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-[#3F5D0A]">
-                      Visit {visits}
-                    </span>
-                  </div>
-
-                  {/* Chips row */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <StatusPill
-                      label={
-                        task.stage === 'nmc'
-                          ? 'NMC enrolled'
-                          : task.stage === 'regular'
-                            ? 'Regular visitor'
-                            : 'First time'
-                      }
-                      variant={
-                        task.stage === 'nmc'
-                          ? 'active'
-                          : task.stage === 'regular'
-                            ? 'accent'
-                            : 'info'
-                      }
-                    />
-                    <StatusPill
-                      label={task.dueLabel}
-                      variant={
-                        isClosed ? 'active' : task.isOverdue ? 'danger' : 'warning'
-                      }
-                    />
-                    {meta?.howHeard && (
-                      <span className="rounded-full bg-[#F2F4F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#2B4373]">
-                        {meta.howHeard}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* First / Last visit */}
-                  <div className="grid grid-cols-2 gap-2 rounded-[14px] bg-[#F4F6FA] px-3.5 py-2.5 text-[11.5px]">
-                    <div>
-                      <p className="font-semibold text-[#8A919A]">First visit</p>
-                      <p className="font-bold tabular-nums text-[#1B2A4E]">
-                        {meta?.firstVisitDate ?? '—'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[#8A919A]">Last visit</p>
-                      <p className="font-bold tabular-nums text-[#1B2A4E]">
-                        {meta?.lastVisitDate ?? '—'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Footer: assigned Outreach + quick Call / WhatsApp */}
-                <div
-                  className="flex items-center justify-between border-t border-[#F2F4F8] pt-3.5"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8ECF5] text-[10px] font-bold text-[#1B2A4E]">
-                      {task.assignedInitials}
-                    </span>
-                    <span className="truncate text-[12px] font-semibold text-[#363F48]">
-                      {task.assignedTo}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={toTelHref(task.phone)}
-                      onClick={() => {
-                        if (!isClosed && task.attempts.length < 3) {
-                          logAttempt(
-                            task.id,
-                            { method: 'Call', outcome: 'Reached', note: 'Call tapped from Visitors list.' },
-                            role.personaName,
-                          );
-                        }
-                      }}
-                      aria-label={`Call ${task.name}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F4F8] text-[#1B2A4E] hover:bg-[#A6CE39]"
-                    >
-                      <Phone className="h-4 w-4" />
-                    </a>
-                    <a
-                      href={toWhatsAppHref(task.phone)}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={() => {
-                        if (!isClosed && task.attempts.length < 3) {
-                          logAttempt(
-                            task.id,
-                            { method: 'WhatsApp', outcome: 'Reached', note: 'WhatsApp tapped from Visitors list.' },
-                            role.personaName,
-                          );
-                        }
-                      }}
-                      aria-label={`WhatsApp ${task.name}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F4F8] text-[#246E4C] hover:bg-[#3BA776]/20"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                    </a>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+          {filtered.map((task) => (
+            <VisitorCard
+              key={task.id}
+              task={task}
+              meta={metaByTaskId[task.id]}
+              onOpen={() => navigate(`/visitors/${task.id}`)}
+              onContact={(method) => {
+                if (task.column !== 'closed' && task.attempts.length < 3) {
+                  logAttempt(
+                    task.id,
+                    { method, outcome: 'Reached', note: `${method} tapped from Visitors list.` },
+                    role.personaName,
+                  );
+                }
+              }}
+            />
+          ))}
         </div>
       )}
+    </div>
+  );
+}
+
+type VisitorMeta = ReturnType<typeof useVisitors>['metaByTaskId'][string];
+
+interface StageTheme {
+  label: string;
+  cover: string;
+  /** Text and icons on the cover. */
+  ink: string;
+  /** Glass badges and buttons on the cover. */
+  glass: string;
+  view: string;
+}
+
+/** Cover colour follows the visitor's stage: lemon first time, blue regular, navy in New Members Class. */
+function stageTheme(stage: FollowUpTask['stage']): StageTheme {
+  if (stage === 'nmc')
+    return { label: 'New Members Class', cover: 'bg-[#1B2A4E]', ink: 'text-white', glass: 'bg-white/20 hover:bg-white/30', view: 'bg-[#A6CE39] text-[#1B2A4E] group-hover:bg-[#B6DC4A]' };
+  if (stage === 'regular')
+    return { label: 'Regular visitor', cover: 'bg-[#2B4373]', ink: 'text-white', glass: 'bg-white/20 hover:bg-white/30', view: 'bg-[#A6CE39] text-[#1B2A4E] group-hover:bg-[#B6DC4A]' };
+  return { label: 'First time', cover: 'bg-[#A6CE39]', ink: 'text-[#1B2A4E]', glass: 'bg-white/35 hover:bg-white/50', view: 'bg-[#1B2A4E] text-white group-hover:bg-[#2B4373]' };
+}
+
+/** Same shape as the Directory cards: a cover in the stage colour, the visitor's initials on its edge, visits and follow up below. */
+function VisitorCard({
+  task,
+  meta,
+  onOpen,
+  onContact,
+}: {
+  task: FollowUpTask;
+  meta: VisitorMeta | undefined;
+  onOpen: () => void;
+  onContact: (method: 'Call' | 'WhatsApp') => void;
+}) {
+  const theme = stageTheme(task.stage);
+  const visits = meta?.visitCount ?? 1;
+  const isClosed = task.column === 'closed';
+  const tries = Math.min(task.attempts.length, 3);
+  return (
+    <article
+      tabIndex={0}
+      aria-label={`${task.name}, open visitor`}
+      onClick={onOpen}
+      onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onOpen()}
+      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-[20px] border border-[#DDE0E6] bg-[#F5F7FB] shadow-[0_1px_2px_rgba(27,42,78,0.05)] transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-[0_10px_24px_rgba(27,42,78,0.10)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#A6CE39] focus-visible:ring-offset-2"
+    >
+      <div className={`relative h-20 shrink-0 overflow-hidden ${theme.cover}`}>
+        {task.isOverdue && !isClosed && <span className="absolute inset-x-0 top-0 h-[3px] bg-[#E5534B]" />}
+        {coverSquares(task.id).map((sq, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className="absolute transition-transform duration-500 ease-out group-hover:-translate-y-1 group-hover:translate-x-1"
+            style={{ left: `${sq.left}%`, top: sq.top }}
+          >
+            <span
+              className="block rounded-[8px] bg-white"
+              style={{ width: sq.size, height: sq.size, opacity: sq.opacity * 1.4, transform: `rotate(${sq.rotate}deg)` }}
+            />
+          </span>
+        ))}
+        <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-md ${theme.glass} ${theme.ink}`}>
+          {theme.label}
+        </span>
+        <div className="absolute right-2.5 top-2.5 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <a
+            href={toTelHref(task.phone)}
+            onClick={() => onContact('Call')}
+            aria-label={`Call ${task.name}`}
+            title="Call"
+            className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md transition-colors ${theme.glass} ${theme.ink}`}
+          >
+            <Phone className="h-3.5 w-3.5" />
+          </a>
+          <a
+            href={toWhatsAppHref(task.phone)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => onContact('WhatsApp')}
+            aria-label={`WhatsApp ${task.name}`}
+            title="WhatsApp"
+            className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md transition-colors ${theme.glass} ${theme.ink}`}
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+
+      <span className="absolute left-4 top-[50px] flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#EAF4CC] text-[19px] font-bold text-[#3F5D0A] ring-[3px] ring-white shadow-[0_4px_12px_rgba(27,42,78,0.16)]">
+        {task.initials}
+      </span>
+
+      <div className="flex flex-1 flex-col px-4 pb-3.5 pt-10">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="truncate text-[15px] font-bold leading-tight text-[#1B2A4E]">{task.name}</h3>
+            <p className="mt-0.5 truncate text-[12px] font-medium text-[#5C636B]">
+              {task.branch} · {task.locality}
+            </p>
+          </div>
+          <span className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[12px] font-bold transition-colors ${theme.view}`}>
+            View
+          </span>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <StatusPill
+            label={task.dueLabel}
+            variant={isClosed ? 'active' : task.isOverdue ? 'danger' : 'warning'}
+            className="px-2.5 py-[5px] text-[11px]"
+          />
+          {meta?.howHeard && (
+            <span className="rounded-full border border-[#C9D2E0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2B4373]">
+              {meta.howHeard}
+            </span>
+          )}
+        </div>
+
+        <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-[#E8EBF1] pt-3">
+          <VisitorStat value={String(visits)} label={visits === 1 ? 'Visit' : 'Visits'} />
+          <VisitorStat value={shortDate(meta?.firstVisitDate)} label="First visit" />
+          <VisitorStat value={shortDate(meta?.lastVisitDate)} label="Last visit" />
+        </dl>
+
+        {/* Who is following up, and how many tries so far. */}
+        <div className="mt-auto pt-3">
+          <div className="flex items-center gap-2.5 rounded-[14px] border border-[#E3E8F1] bg-white p-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E8ECF5] text-[11px] font-bold text-[#1B2A4E]">
+              {task.assignedInitials}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10.5px] font-semibold uppercase tracking-wide text-[#8A919A]">Follow up by</span>
+              <span className="block truncate text-[12.5px] font-bold text-[#1B2A4E]">{task.assignedTo}</span>
+            </span>
+            <span className="shrink-0 text-right" title="Follow up tries, out of 3">
+              <span className="block text-[14px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">{tries}/3</span>
+              <span className="block text-[10.5px] font-medium text-[#5C636B]">tries</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/** '20 Dec 2026' -> '20 Dec'. */
+function shortDate(value?: string) {
+  if (!value) return '—';
+  const [d, m] = value.split(' ');
+  return m ? `${Number(d)} ${m}` : value;
+}
+
+function VisitorStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="sr-only">{label}</dt>
+      <dd className="truncate text-[14px] font-extrabold leading-tight tabular-nums text-[#1B2A4E]">{value}</dd>
+      <dd aria-hidden="true" className="truncate text-[11px] font-medium text-[#5C636B]">{label}</dd>
     </div>
   );
 }
