@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  GripVertical,
   Kanban,
   ListChecks,
   MessageCircle,
@@ -22,9 +23,18 @@ import {
 } from '../../data/followUpData';
 import { InfoTooltip } from '../ui/InfoTooltip';
 import { StatusPill } from '../ui';
-import { StagePill } from './AssimilationPrimitives';
 import { FollowUpTaskDetailModal } from './FollowUpTaskDetailModal';
 import { useSettings } from '../../context/SettingsContext';
+import {
+  CardAvatar,
+  CardCover,
+  TryDots,
+  ViewToggle,
+  cardShell,
+  glassBadge,
+  stageTheme,
+  useViewMode,
+} from '../visitors/visitorCards';
 import { followUpRules, scopeOfName } from '../../settings/processes';
 
 interface FollowUpHubProps {
@@ -58,6 +68,7 @@ export function FollowUpHub({
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [hoverCol, setHoverCol] = useState<FollowUpColumnId | null>(null);
   const [hoverMember, setHoverMember] = useState<string | null>(null);
+  const [listMode, setListMode] = useViewMode('follow-ups');
 
   const { state: settingsState } = useSettings();
   const attemptsFor = (t: FollowUpTask) => followUpRules(settingsState, scopeOfName(t.branch)).attempts;
@@ -161,129 +172,49 @@ export function FollowUpHub({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-[11.5px] font-semibold text-[#2B4373]">
-          <span className="h-2 w-2 rounded-full bg-[#A6CE39]" />
-          Fish Model · 3 attempts within 72h SLA
-          <InfoTooltip text="Tasks escalate automatically from Assignee to Team lead, then Resident Pastor when overdue." />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 text-[11.5px] font-semibold text-[#2B4373]">
+            <span className="h-2 w-2 rounded-full bg-[#A6CE39]" />
+            Fish Model · 3 attempts within 72h SLA
+            <InfoTooltip text="Tasks escalate automatically from Assignee to Team lead, then Resident Pastor when overdue." />
+          </div>
+          {view === 'my' && <ViewToggle mode={listMode} onChange={setListMode} label="Task view" />}
         </div>
       </div>
 
       {view === 'my' ? (
-        /* === MY TASKS GRID (mobile & desktop) === */
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleTasks.map((task) => {
-            const esc = ESCALATION_META[task.escalation];
-            const isClosed = task.column === 'closed';
-            return (
-              <article
+        listMode === 'list' ? (
+          <TaskList
+            tasks={visibleTasks}
+            attemptsFor={attemptsFor}
+            onOpen={(t) => setActiveTaskId(t.id)}
+            onQuick={quickAutoLog}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {visibleTasks.map((task) => (
+              <TaskCard
                 key={task.id}
-                className="flex flex-col justify-between gap-4 rounded-[20px] border border-[#D8E0EC] bg-white p-5 shadow-[0_6px_20px_rgba(27,42,78,0.08)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#BFCADF] hover:shadow-[0_14px_30px_rgba(27,42,78,0.13)]"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenPerson ? onOpenPerson(task.personId) : setActiveTaskId(task.id)
-                      }
-                      className="flex min-w-0 items-center gap-3 text-left group"
-                    >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1B2A4E] text-[11.5px] font-bold text-white">
-                        {task.initials}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-[14.5px] font-bold text-[#1B2A4E] group-hover:underline">
-                          {task.name}
-                        </p>
-                        <p className="truncate text-[11.5px] text-[#8A919A]">
-                          {task.branch} · {task.locality}
-                        </p>
-                      </div>
-                    </button>
-
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold tabular-nums ${
-                        isClosed
-                          ? 'bg-[#3BA776]/14 text-[#1F6B4A]'
-                          : task.isOverdue
-                            ? 'bg-[#E5534B] text-white'
-                            : 'bg-[#E8ECF5] text-[#2B4373]'
-                      }`}
-                    >
-                      {task.dueLabel}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <StagePill stageId={task.stage} />
-                    <span className="rounded-full bg-[#F2F4F8] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[#1B2A4E]">
-                      {task.attempts.length} of {attemptsFor(task)}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-bold ${esc.bg} ${esc.text}`}
-                    >
-                      {task.escalation === 'resident-pastor' && (
-                        <ShieldAlert className="h-3 w-3" />
-                      )}
-                      {task.escalationLabel ?? esc.label}
-                    </span>
-                    {task.homecellHandedOff && (
-                      <StatusPill label="Homecell" variant="accent" />
-                    )}
-                  </div>
-                </div>
-
-                {/* Minimal icon-only Call, WhatsApp & Details actions */}
-                <div className="flex items-center justify-between border-t border-[#E6EAF2] pt-3.5">
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      disabled={isClosed}
-                      onClick={() => quickAutoLog(task, 'Call')}
-                      aria-label={`Call ${task.name}`}
-                      title="Call"
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1B2A4E] text-white shadow-[0_4px_10px_rgba(27,42,78,0.22)] transition-colors hover:bg-[#2B4373] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <Phone className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isClosed}
-                      onClick={() => quickAutoLog(task, 'WhatsApp')}
-                      aria-label={`WhatsApp ${task.name}`}
-                      title="WhatsApp"
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#3BA776] text-white shadow-[0_4px_10px_rgba(59,167,118,0.28)] transition-colors hover:bg-[#2f8d62] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTaskId(task.id)}
-                    aria-label={`View details for ${task.name}`}
-                    title="Details"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#D8E0EC] bg-[#F2F4F8] text-[#1B2A4E] shadow-[0_2px_6px_rgba(27,42,78,0.06)] transition-colors hover:border-[#BFCADF] hover:bg-[#E8ECF5]"
-                  >
-                    <Eye className="h-4 w-4" />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                task={task}
+                attempts={attemptsFor(task)}
+                onOpen={() => setActiveTaskId(task.id)}
+                onOpenPerson={onOpenPerson ? () => onOpenPerson(task.personId) : undefined}
+                onQuick={(m) => quickAutoLog(task, m)}
+              />
+            ))}
+          </div>
+        )
       ) : (
         /* === OUTREACH LEAD BOARD === */
         <div className="space-y-4">
-          {/* Drag-to-reassign team member drop bar */}
-          <div className="flex flex-wrap items-center gap-2.5 rounded-[20px] border border-[#D8E0EC] bg-white p-4 shadow-[0_6px_18px_rgba(27,42,78,0.07)]">
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#8A919A]">
-              <UserCheck className="h-4 w-4 text-[#A6CE39]" />
-              Drop card to reassign
+          {/* Drop a card on a person to hand it to them. */}
+          <div className="flex flex-wrap items-center gap-2 rounded-[20px] border border-[#DDE0E6] bg-white p-3.5">
+            <span className="mr-1 inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#5C636B]">
+              <UserCheck className="h-4 w-4 text-[#5E8A12]" />
+              Drag a card onto a person to reassign
             </span>
             {OUTREACH_TEAM.map((member) => {
-              const count = visibleTasks.filter(
-                (t) => t.assignedTo === member.name && t.column !== 'closed'
-              ).length;
+              const count = visibleTasks.filter((t) => t.assignedTo === member.name && t.column !== 'closed').length;
               const isHover = hoverMember === member.name;
               return (
                 <div
@@ -294,161 +225,82 @@ export function FollowUpHub({
                   }}
                   onDragLeave={() => setHoverMember(null)}
                   onDrop={() => {
-                    if (draggedTaskId) {
-                      onReassignTask(draggedTaskId, member.name, member.initials);
-                    }
+                    if (draggedTaskId) onReassignTask(draggedTaskId, member.name, member.initials);
                     setDraggedTaskId(null);
                     setHoverMember(null);
                   }}
-                  className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-bold transition-all ${
-                    isHover
-                      ? 'border-[#1B2A4E] bg-[#A6CE39] text-[#1B2A4E] ring-2 ring-[#1B2A4E]'
-                      : 'border-[#E3E8F2] bg-[#F2F4F8] text-[#1B2A4E]'
+                  className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-[12px] font-bold transition-all ${
+                    isHover ? 'bg-[#A6CE39] text-[#1B2A4E] ring-2 ring-[#1B2A4E]' : 'bg-[#F5F7FB] text-[#1B2A4E] ring-1 ring-[#E3E8F1]'
                   }`}
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1B2A4E] text-[9.5px] font-bold text-white">
-                    {member.initials}
-                  </span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1B2A4E] text-[9.5px] font-bold text-white">{member.initials}</span>
                   {member.name}
-                  <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-[#2B4373]">
-                    {count}
-                  </span>
+                  <span className="text-[11px] font-extrabold tabular-nums text-[#8A919A]">{count}</span>
                 </div>
               );
             })}
           </div>
 
-          {/* 5 Columns */}
-          <div className="pb-4 gf-scroll sm:overflow-x-auto">
-            <div className="flex flex-col gap-4 sm:min-w-max sm:flex-row">
-              {LEAD_BOARD_COLUMNS.map((col) => {
-                const items = visibleTasks.filter((t) => t.column === col.id);
-                const isDropHover = hoverCol === col.id;
-                return (
-                  <section
-                    key={col.id}
-                    onDragOver={(e: DragEvent<HTMLElement>) => {
-                      e.preventDefault();
-                      setHoverCol(col.id);
-                    }}
-                    onDragLeave={() => setHoverCol(null)}
-                    onDrop={() => {
-                      if (draggedTaskId) onMoveColumn(draggedTaskId, col.id);
-                      setDraggedTaskId(null);
-                      setHoverCol(null);
-                    }}
-                    className={`flex w-full flex-col rounded-[22px] border p-3 sm:w-[264px] sm:shrink-0 transition-all ${
-                      isDropHover
-                        ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]'
-                        : 'border-[#DCE3EF] bg-[#ECEFF5]/85 shadow-[inset_0_1px_2px_rgba(27,42,78,0.04)]'
-                    }`}
-                  >
-                    <div
-                      className="mb-3 h-1.5 w-full rounded-full"
-                      style={{ backgroundColor: col.color }}
-                    />
-                    <div className="mb-3 flex items-center justify-between px-1">
-                      <h3 className="text-[13.5px] font-bold text-[#1B2A4E]">
-                        {col.label}
-                      </h3>
-                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-[#1B2A4E] shadow-sm">
-                        {items.length}
-                      </span>
-                    </div>
+          {/* Columns wrap onto new rows instead of scrolling sideways. */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {LEAD_BOARD_COLUMNS.map((col) => {
+              const items = visibleTasks.filter((t) => t.column === col.id);
+              const isDropHover = hoverCol === col.id;
+              return (
+                <section
+                  key={col.id}
+                  onDragOver={(e: DragEvent<HTMLElement>) => {
+                    e.preventDefault();
+                    setHoverCol(col.id);
+                  }}
+                  onDragLeave={() => setHoverCol(null)}
+                  onDrop={() => {
+                    if (draggedTaskId) onMoveColumn(draggedTaskId, col.id);
+                    setDraggedTaskId(null);
+                    setHoverCol(null);
+                  }}
+                  className={`relative flex min-w-0 flex-col overflow-hidden rounded-[20px] border p-2.5 pt-3.5 transition-all ${
+                    isDropHover ? 'border-[#A6CE39] bg-[#F1F8E0] ring-2 ring-[#A6CE39]' : 'border-[#DDE0E6] bg-[#F5F7FB]'
+                  }`}
+                >
+                  <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: col.color }} />
+                  <div className="mb-2.5 flex items-center justify-between gap-2 px-1.5">
+                    <h3 className="flex items-center gap-2 text-[13px] font-bold text-[#1B2A4E]">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: col.color }} />
+                      {col.label}
+                    </h3>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[#1B2A4E] ring-1 ring-[#E3E8F1]">
+                      {items.length}
+                    </span>
+                  </div>
 
-                    <div className="space-y-3">
-                      {items.length === 0 ? (
-                        <div className="rounded-[16px] border border-dashed border-[#CBD4E4] py-8 text-center text-[11.5px] font-semibold text-[#8A919A]">
-                          Drop here
-                        </div>
-                      ) : (
-                        items.map((task) => {
-                          const esc = ESCALATION_META[task.escalation];
-                          return (
-                            <article
-                              key={task.id}
-                              draggable
-                              onDragStart={() => setDraggedTaskId(task.id)}
-                              onDragEnd={() => {
-                                setDraggedTaskId(null);
-                                setHoverCol(null);
-                                setHoverMember(null);
-                              }}
-                              onClick={() => setActiveTaskId(task.id)}
-                              className={`cursor-grab space-y-2.5 rounded-[18px] border border-[#D8E0EC] bg-white p-4 shadow-[0_6px_16px_rgba(27,42,78,0.08)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#BFCADF] hover:shadow-[0_12px_26px_rgba(27,42,78,0.12)] active:cursor-grabbing ${
-                                draggedTaskId === task.id ? 'opacity-45' : ''
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="truncate text-[13.5px] font-bold text-[#1B2A4E]">
-                                    {task.name}
-                                  </p>
-                                  <p className="truncate text-[11px] text-[#8A919A]">
-                                    {task.branch} · {task.attempts.length}/{attemptsFor(task)}
-                                  </p>
-                                </div>
-                                <span
-                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                    task.isOverdue && task.column !== 'closed'
-                                      ? 'bg-[#E5534B] text-white'
-                                      : 'bg-[#F2F4F8] text-[#5C636B]'
-                                  }`}
-                                >
-                                  {task.dueLabel}
-                                </span>
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${esc.bg} ${esc.text}`}
-                                >
-                                  {task.escalationLabel ?? esc.label}
-                                </span>
-                                {task.closedOutcome && (
-                                  <StatusPill
-                                    label={task.closedOutcome}
-                                    variant="active"
-                                  />
-                                )}
-                              </div>
-
-                              <div
-                                className="flex items-center justify-between border-t border-[#E6EAF2] pt-2.5"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1B2A4E] text-[9.5px] font-bold text-white">
-                                  {task.assignedInitials}
-                                </span>
-                                <select
-                                  aria-label={`Reassign ${task.name}`}
-                                  value={task.assignedTo}
-                                  onChange={(e) => {
-                                    const m = OUTREACH_TEAM.find(
-                                      (o) => o.name === e.target.value
-                                    );
-                                    if (m) {
-                                      onReassignTask(task.id, m.name, m.initials);
-                                    }
-                                  }}
-                                  className="rounded-full bg-[#F2F4F8] px-2.5 py-1 text-[10.5px] font-bold text-[#1B2A4E] focus:outline-none"
-                                >
-                                  {OUTREACH_TEAM.map((m) => (
-                                    <option key={m.name} value={m.name}>
-                                      {m.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            </article>
-                          );
-                        })
-                      )}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
+                  <div className="space-y-2">
+                    {items.length === 0 ? (
+                      <div className="rounded-[14px] border border-dashed border-[#CBD4E4] py-6 text-center text-[11.5px] font-semibold text-[#8A919A]">
+                        Drop here
+                      </div>
+                    ) : (
+                      items.map((task) => (
+                        <BoardCard
+                          key={task.id}
+                          task={task}
+                          attempts={attemptsFor(task)}
+                          dragging={draggedTaskId === task.id}
+                          onDragStart={() => setDraggedTaskId(task.id)}
+                          onDragEnd={() => {
+                            setDraggedTaskId(null);
+                            setHoverCol(null);
+                            setHoverMember(null);
+                          }}
+                          onOpen={() => setActiveTaskId(task.id)}
+                          onReassign={(name, initials) => onReassignTask(task.id, name, initials)}
+                        />
+                      ))
+                    )}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </div>
       )}
@@ -461,5 +313,271 @@ export function FollowUpHub({
         onHandOffHomecell={onHandOffHomecell}
       />
     </div>
+  );
+}
+
+function dueChip(task: FollowUpTask) {
+  if (task.column === 'closed') return 'bg-[#3BA776] text-white';
+  if (task.isOverdue) return 'bg-[#E5534B] text-white';
+  return '';
+}
+
+function EscalationChip({ task, small }: { task: FollowUpTask; small?: boolean }) {
+  const esc = ESCALATION_META[task.escalation];
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full font-bold ${small ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-1 text-[11px]'} ${esc.bg} ${esc.text}`}>
+      {task.escalation === 'resident-pastor' && <ShieldAlert className="h-3 w-3" />}
+      {task.escalationLabel ?? esc.label}
+    </span>
+  );
+}
+
+/** My tasks: the same card shape as Visitors, with tries and the two quick contact buttons. */
+function TaskCard({
+  task,
+  attempts,
+  onOpen,
+  onOpenPerson,
+  onQuick,
+}: {
+  task: FollowUpTask;
+  attempts: number;
+  onOpen: () => void;
+  onOpenPerson?: () => void;
+  onQuick: (m: FollowUpMethod) => void;
+}) {
+  const theme = stageTheme(task.stage);
+  const isClosed = task.column === 'closed';
+  const done = Math.min(task.attempts.length, attempts);
+  return (
+    <article className={cardShell}>
+      <CardCover
+        id={task.id}
+        theme={theme}
+        alert={task.isOverdue && !isClosed}
+        left={<span className={glassBadge(theme)}>{theme.label}</span>}
+        right={
+          <span className={dueChip(task) ? `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${dueChip(task)}` : glassBadge(theme)}>
+            <Clock className="h-3 w-3" aria-hidden="true" />
+            {task.dueLabel}
+          </span>
+        }
+      />
+      <CardAvatar initials={task.initials} />
+
+      <div className="flex flex-1 flex-col px-4 pb-3.5 pt-10">
+        <div className="flex items-start justify-between gap-3">
+          <button type="button" onClick={onOpenPerson ?? onOpen} className="min-w-0 text-left">
+            <h3 className="truncate text-[15px] font-bold leading-tight text-[#1B2A4E] hover:underline">{task.name}</h3>
+            <p className="mt-0.5 truncate text-[12px] font-medium text-[#5C636B]">
+              {task.branch} · {task.locality}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`Details for ${task.name}`}
+            className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3.5 text-[12px] font-bold transition-colors ${theme.view}`}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            Details
+          </button>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <EscalationChip task={task} />
+          {task.homecellHandedOff && <StatusPill label="Homecell" variant="accent" className="px-2.5 py-[5px] text-[11px]" />}
+          {task.closedOutcome && <StatusPill label={task.closedOutcome} variant="active" className="px-2.5 py-[5px] text-[11px]" />}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#E8EBF1] pt-3">
+          <span className="text-[11px] font-medium text-[#5C636B]">Tries</span>
+          <span className="flex items-center gap-2">
+            <TryDots done={done} of={attempts} />
+            <span className="text-[12.5px] font-extrabold tabular-nums text-[#1B2A4E]">
+              {done} of {attempts}
+            </span>
+          </span>
+        </div>
+
+        <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
+          <button
+            type="button"
+            disabled={isClosed}
+            onClick={() => onQuick('Call')}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#1B2A4E] text-[12.5px] font-bold text-white transition-colors hover:bg-[#2B4373] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Phone className="h-4 w-4" />
+            Call
+          </button>
+          <button
+            type="button"
+            disabled={isClosed}
+            onClick={() => onQuick('WhatsApp')}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#3BA776] text-[12.5px] font-bold text-white transition-colors hover:bg-[#2f8d62] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <MessageCircle className="h-4 w-4" />
+            WhatsApp
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/** My tasks as rows. On phones the table turns into stacked rows by itself (index.css). */
+function TaskList({
+  tasks,
+  attemptsFor,
+  onOpen,
+  onQuick,
+}: {
+  tasks: FollowUpTask[];
+  attemptsFor: (t: FollowUpTask) => number;
+  onOpen: (t: FollowUpTask) => void;
+  onQuick: (t: FollowUpTask, m: FollowUpMethod) => void;
+}) {
+  const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+  return (
+    <div className="overflow-x-auto rounded-[20px] border border-[#DDE0E6] bg-white">
+      <table className="w-full text-left text-[12.5px]">
+        <thead className="bg-[#F7F8FB] text-[11px] font-bold uppercase tracking-wide text-[#8A919A]">
+          <tr>
+            <th className="px-4 py-3">Visitor</th>
+            <th className="px-3 py-3">Stage</th>
+            <th className="px-3 py-3">Due</th>
+            <th className="px-3 py-3">Tries</th>
+            <th className="px-3 py-3">Escalation</th>
+            <th className="px-3 py-3">By</th>
+            <th className="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#EEF1F5]">
+          {tasks.map((task) => {
+            const theme = stageTheme(task.stage);
+            const of = attemptsFor(task);
+            const isClosed = task.column === 'closed';
+            return (
+              <tr key={task.id} onClick={() => onOpen(task)} className="cursor-pointer transition-colors hover:bg-[#F7F8FB]">
+                <td className="px-4 py-3">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EAF4CC] text-[11.5px] font-bold text-[#3F5D0A]">{task.initials}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-bold text-[#1B2A4E]">{task.name}</span>
+                      <span className="block truncate text-[11.5px] text-[#8A919A]">{task.branch} · {task.locality}</span>
+                    </span>
+                  </span>
+                </td>
+                <td className="px-3 py-3">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-[#363F48]">
+                    <span className={`h-2 w-2 rounded-full ${theme.dot}`} />
+                    {theme.label}
+                  </span>
+                </td>
+                <td className="px-3 py-3">
+                  <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${dueChip(task) || 'bg-[#F2F4F8] text-[#2B4373]'}`}>{task.dueLabel}</span>
+                </td>
+                <td className="px-3 py-3">
+                  <span className="flex items-center gap-2">
+                    <TryDots done={Math.min(task.attempts.length, of)} of={of} />
+                    <span className="font-bold tabular-nums text-[#1B2A4E]">{Math.min(task.attempts.length, of)}/{of}</span>
+                  </span>
+                </td>
+                <td className="px-3 py-3"><EscalationChip task={task} small /></td>
+                <td className="whitespace-nowrap px-3 py-3 font-semibold text-[#363F48]">{task.assignedTo}</td>
+                <td className="px-4 py-3">
+                  <span className="flex justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <button type="button" disabled={isClosed} onClick={() => onQuick(task, 'Call')} aria-label={`Call ${task.name}`} title="Call" className={`${iconBtn} bg-[#1B2A4E] text-white hover:bg-[#2B4373]`}>
+                      <Phone className="h-3.5 w-3.5" />
+                    </button>
+                    <button type="button" disabled={isClosed} onClick={() => onQuick(task, 'WhatsApp')} aria-label={`WhatsApp ${task.name}`} title="WhatsApp" className={`${iconBtn} bg-[#3BA776] text-white hover:bg-[#2f8d62]`}>
+                      <MessageCircle className="h-3.5 w-3.5" />
+                    </button>
+                    <button type="button" onClick={() => onOpen(task)} aria-label={`Details for ${task.name}`} title="Details" className={`${iconBtn} bg-[#F2F4F8] text-[#1B2A4E] hover:bg-[#E8ECF5]`}>
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A compact card on the lead board: who, when, how far, and who has it. */
+function BoardCard({
+  task,
+  attempts,
+  dragging,
+  onDragStart,
+  onDragEnd,
+  onOpen,
+  onReassign,
+}: {
+  task: FollowUpTask;
+  attempts: number;
+  dragging: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onOpen: () => void;
+  onReassign: (name: string, initials: string) => void;
+}) {
+  const theme = stageTheme(task.stage);
+  const done = Math.min(task.attempts.length, attempts);
+  return (
+    <article
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onClick={onOpen}
+      className={`group cursor-grab rounded-[16px] border border-[#E3E8F1] bg-white p-3 shadow-[0_1px_2px_rgba(27,42,78,0.05)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(27,42,78,0.10)] active:cursor-grabbing ${
+        dragging ? 'opacity-45' : ''
+      }`}
+    >
+      <div className="flex items-start gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF4CC] text-[10.5px] font-bold text-[#3F5D0A]">{task.initials}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-bold leading-tight text-[#1B2A4E]">{task.name}</p>
+          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-[#5C636B]">
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${theme.dot}`} />
+            <span className="truncate">{theme.label} · {task.branch}</span>
+          </p>
+        </div>
+        <GripVertical className="h-4 w-4 shrink-0 text-[#CBD4E4] transition-colors group-hover:text-[#8A919A]" aria-hidden="true" />
+      </div>
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${dueChip(task) || 'bg-[#F2F4F8] text-[#2B4373]'}`}>{task.dueLabel}</span>
+        {task.escalation !== 'assignee' && <EscalationChip task={task} small />}
+        {task.closedOutcome && <span className="rounded-full bg-[#3BA776]/14 px-2 py-0.5 text-[10.5px] font-bold text-[#1F6B4A]">{task.closedOutcome}</span>}
+      </div>
+
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#EEF1F5] pt-2.5" onClick={(e) => e.stopPropagation()}>
+        <span className="flex items-center gap-1.5" title={`${done} of ${attempts} tries`}>
+          <TryDots done={done} of={attempts} />
+        </span>
+        <label className="flex min-w-0 items-center gap-1.5 rounded-full bg-[#F5F7FB] py-0.5 pl-0.5 pr-1 ring-1 ring-[#E3E8F1]">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B2A4E] text-[8.5px] font-bold text-white">{task.assignedInitials}</span>
+          <select
+            aria-label={`Reassign ${task.name}`}
+            value={task.assignedTo}
+            onChange={(e) => {
+              const m = OUTREACH_TEAM.find((o) => o.name === e.target.value);
+              if (m) onReassign(m.name, m.initials);
+            }}
+            className="min-w-0 max-w-[110px] truncate bg-transparent text-[11px] font-bold text-[#1B2A4E] focus:outline-none"
+          >
+            {OUTREACH_TEAM.map((m) => (
+              <option key={m.name} value={m.name}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </article>
   );
 }
