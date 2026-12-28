@@ -15,9 +15,9 @@ const MAX_STAGGER_STEPS = 8;
 const COUNT_UP_MS = 900;
 const NUMBER_PATTERN = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/;
 
-/** Pages already shown this visit: going back to one shows it at once, with no fade or count up. */
+/** The fade in and count up play for the first page after the app opens; page changes after that show at once. */
 const seen = new Set<string>();
-export const seenPage = (key: string) => seen.has(key);
+export const anyPageSeen = () => seen.size > 0;
 
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,7 +67,7 @@ function countUpNumbers(block: HTMLElement) {
 export function useScrollReveal(rootRef: RefObject<HTMLElement | null>, key: string) {
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root || seen.has(key) || prefersReducedMotion() || !('IntersectionObserver' in window)) return;
+    if (!root || seen.size > 0 || prefersReducedMotion() || !('IntersectionObserver' in window)) return;
 
     const observer = new IntersectionObserver(
       (entries) => {

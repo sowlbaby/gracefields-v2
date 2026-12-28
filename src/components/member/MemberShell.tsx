@@ -190,14 +190,15 @@ export function MemberShell() {
       )}
 
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain" id="member-main">
-        <div key={pathname + search} className={home ? 'mx-auto w-full lg:max-w-[960px] lg:px-4' : 'mx-auto w-full max-w-[960px] px-4 py-4'}>
-          <MemberGate>
-            {/* A section opened for the first time downloads first; the bar and header stay. */}
-            <Suspense fallback={<div className="flex min-h-[50dvh] items-center justify-center" role="status" aria-live="polite" data-member-loading><span className="h-10 w-10 animate-spin rounded-full border-4 border-p-line border-t-p-navy motion-reduce:animate-none" /><span className="sr-only">Loading</span></div>}>
+        {/* A section opened for the first time downloads first; the bar and header stay. The boundary sits
+            outside the page's key, so a page change keeps the current screen until the next is ready. */}
+        <Suspense fallback={<div className="flex min-h-[50dvh] items-center justify-center" role="status" aria-live="polite" data-member-loading><span className="h-10 w-10 animate-spin rounded-full border-4 border-p-line border-t-p-navy motion-reduce:animate-none" /><span className="sr-only">Loading</span></div>}>
+          <div key={pathname + search} className={home ? 'mx-auto w-full lg:max-w-[960px] lg:px-4' : 'mx-auto w-full max-w-[960px] px-4 py-4'}>
+            <MemberGate>
               <Outlet />
-            </Suspense>
-          </MemberGate>
-        </div>
+            </MemberGate>
+          </div>
+        </Suspense>
       </main>
 
       {/* Phone: the solid navy bar, Check in as a lemon circle inside it. Leaves room for the phone's safe area. */}

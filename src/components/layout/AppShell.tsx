@@ -9,7 +9,7 @@ import { useSettingValue } from '../../settings/useProcessRules';
 import { MobileBottomNav } from '../dashboard/MobileBottomNav';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
-import { seenPage, useScrollReveal } from './useScrollReveal';
+import { anyPageSeen, useScrollReveal } from './useScrollReveal';
 
 const SIDEBAR_STORAGE_KEY = 'gf-sidebar-collapsed';
 
@@ -95,7 +95,8 @@ function ContentLoading() {
 export function AppShell() {
   const { pathname } = useLocation();
   const contentRef = useRef<HTMLDivElement>(null);
-  const firstVisit = !seenPage(pathname);
+  // The entrance plays when the app opens, not on every page change.
+  const animate = !anyPageSeen();
   useScrollReveal(contentRef, pathname);
   useEffect(() => preloadPages(), []);
 
@@ -120,37 +121,41 @@ export function AppShell() {
 
   // Settings fills the screen and scrolls inside its own area (it renders its own top bar, which scrolls away).
   // Members never get these full screen layouts: their pages there show Page not found inside the normal shell.
-  if (roleId !== 'member' && (pathname.startsWith('/settings') || pathname.startsWith('/analytics') || pathname.startsWith('/communication') || pathname.startsWith('/care') || pathname.startsWith('/admin'))) {
-    return (
-      <div className="h-[100dvh] overflow-hidden bg-[#F4F6FA] text-[#363F48]">
-        <SessionGuard />
-        <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((prev) => !prev)} />
-        <div className={`flex h-full min-h-0 flex-col transition-[padding] duration-200 ease-out ${pad}`}>
-          <MemberGate><DesktopOnly><Suspense fallback={<ContentLoading />}><Outlet /></Suspense></DesktopOnly></MemberGate>
-        </div>
-        <MobileBottomNav />
-      </div>
-    );
-  }
+  const fullScreen = roleId !== 'member' && (pathname.startsWith('/settings') || pathname.startsWith('/analytics') || pathname.startsWith('/communication') || pathname.startsWith('/care') || pathname.startsWith('/admin'));
 
+  // One tree for both layouts, so the sidebar is never rebuilt. The Suspense boundary sits above the
+  // page's key: on a page change the router keeps the current page on screen until the next is ready,
+  // instead of blanking to a spinner. Only the very first page after the app opens can show the spinner.
   return (
-    <div className="min-h-screen bg-[#F4F6FA] text-[#363F48]">
-      <ScrollProgress />
+    <div className={fullScreen ? 'h-[100dvh] overflow-hidden bg-[#F4F6FA] text-[#363F48]' : 'min-h-screen bg-[#F4F6FA] text-[#363F48]'}>
+      {!fullScreen && <ScrollProgress />}
       <SessionGuard />
-      <Sidebar
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((prev) => !prev)}
-      />
-      <div
-        className={`gf-shell-content flex min-h-screen flex-col transition-[padding] duration-200 ease-out ${pad}`}
+      <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((prev) => !prev)} />
+      {/* One boundary for both layouts, so moving in or out of Settings keeps the current screen too. */}
+      <Suspense
+        fallback={
+          fullScreen ? (
+            <div className={`flex h-full min-h-0 flex-col ${pad}`}><ContentLoading /></div>
+          ) : (
+            <div className={`gf-shell-content flex min-h-screen flex-col ${pad}`}><TopBar /><ContentLoading /></div>
+          )
+        }
       >
-        <TopBar />
-        <main className="flex-1 px-5 pb-28 sm:px-8 lg:pb-12">
-          <div ref={contentRef} key={pathname} className={`${firstVisit ? 'gf-page-enter ' : ''}mx-auto w-full max-w-[1400px]`}>
-            <MemberGate><DesktopOnly><Suspense fallback={<ContentLoading />}><Outlet /></Suspense></DesktopOnly></MemberGate>
+        {fullScreen ? (
+          <div className={`flex h-full min-h-0 flex-col transition-[padding] duration-200 ease-out ${pad}`}>
+            <MemberGate><DesktopOnly><Outlet /></DesktopOnly></MemberGate>
           </div>
-        </main>
-      </div>
+        ) : (
+          <div className={`gf-shell-content flex min-h-screen flex-col transition-[padding] duration-200 ease-out ${pad}`}>
+            <TopBar />
+            <main className="flex-1 px-5 pb-28 sm:px-8 lg:pb-12">
+              <div ref={contentRef} key={pathname} className={`${animate ? 'gf-page-enter ' : ''}mx-auto w-full max-w-[1400px]`}>
+                <MemberGate><DesktopOnly><Outlet /></DesktopOnly></MemberGate>
+              </div>
+            </main>
+          </div>
+        )}
+      </Suspense>
       <MobileBottomNav />
     </div>
   );
