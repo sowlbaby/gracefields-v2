@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { AlertTriangle, Flag, Lightbulb, MessageSquare, Play, Printer, RotateCcw, Share2, SkipForward, Square, ThumbsUp, Timer, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, Flag, Lightbulb, MessageSquare, Play, Printer, RotateCcw, Share2, SkipForward, Square, ThumbsUp, Timer, TimerReset, Trash2 } from 'lucide-react';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { ROLE_BRANCH } from '../../context/ServicesContext';
 import { fmtLong, fmtTime, ServiceOccurrence, SVC_TODAY } from '../../data/servicesData';
 import {
   addComment, buildReport, canKeepTime, clockTime, CommentTone, endService, fmtClock, fmtDiff, lateBy, lateText, nextItem, removeComment,
-  reportText, runningId, ServiceReport, ServiceRun, setItemComment, startItem, startService, stopItem, TONES, useNow, useServiceRun, VerdictKind, verdict,
+  reportText, resetItem, resetService, runningId, ServiceReport, ServiceRun, setItemComment, startItem, startService, stopItem, TONES, useNow, useServiceRun, VerdictKind, verdict,
 } from '../../services/timekeeping';
 
 /*
@@ -27,6 +27,31 @@ const TONE_STYLE: Record<CommentTone, { icon: typeof ThumbsUp; chip: string; lab
   Recommendation: { icon: Lightbulb, chip: 'bg-[#2B4373]/[0.1] text-[#2B4373]', label: 'Recommendation', heading: 'Recommendations' },
 };
 
+/** Reset needs a second tap within a few seconds, so a slip of the thumb cannot wipe a time. */
+function ResetButton({ label, onReset, pill, dark }: { label: string; onReset: () => void; pill?: boolean; dark?: boolean }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(false), 3500);
+    return () => window.clearTimeout(t);
+  }, [armed]);
+  const tap = () => (armed ? (setArmed(false), onReset()) : setArmed(true));
+  if (pill) {
+    return (
+      <button type="button" onClick={tap} aria-label={armed ? `Tap again to ${label.toLowerCase()}` : label}
+        className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-5 text-[14px] font-bold transition-colors ${armed ? 'bg-[#E5534B] text-white' : dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-[#F2F4F8] text-[#1B2A4E] hover:bg-[#E8ECF5]'}`}>
+        <TimerReset className="h-4 w-4" />{armed ? 'Tap again to reset' : label}
+      </button>
+    );
+  }
+  return (
+    <button type="button" onClick={tap} aria-label={armed ? `Tap again to ${label.toLowerCase()}` : label} title={armed ? 'Tap again to reset' : label}
+      className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-full transition-all ${armed ? 'bg-[#E5534B] px-3 text-[12px] font-bold text-white' : 'w-10 text-[#8A919A] hover:bg-[#F2F4F8] hover:text-[#A42E27]'}`}>
+      <TimerReset className="h-4 w-4" />{armed && 'Reset?'}
+    </button>
+  );
+}
+
 function VerdictChip({ kind, diff }: { kind: VerdictKind; diff: number }) {
   return (
     <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums ${VERDICT_TONE[kind]}`}>
@@ -35,7 +60,7 @@ function VerdictChip({ kind, diff }: { kind: VerdictKind; diff: number }) {
   );
 }
 
-export function Timekeeper({ service: s }: { service: ServiceOccurrence }) {
+export function Timekeeper({ service: s, phone }: { service: ServiceOccurrence; phone?: boolean }) {
   const { roleId, role } = useAuthRole();
   const [run, update] = useServiceRun(s);
   const live = runningId(run);
@@ -47,12 +72,12 @@ export function Timekeeper({ service: s }: { service: ServiceOccurrence }) {
 
   return (
     <div className="space-y-6">
-      <LivePanel s={s} run={run} now={now} live={live} canTime={canTime} canRun={canRun} onTheDay={onTheDay} update={update} />
+      <LivePanel s={s} run={run} now={now} live={live} canTime={canTime} canRun={canRun} onTheDay={onTheDay} update={update} sticky={phone && !!run.startedAt && !run.endedAt} />
 
       <div className="grid grid-cols-12 gap-6">
         <section className={`${card} col-span-12 xl:col-span-7`}>
           <h3 className="mb-1 text-[16px] font-bold text-[#1B2A4E]">Order of service</h3>
-          <p className="mb-4 text-[12.5px] text-[#5C636B]">Tap Start on each item as it begins. Starting the next item stops the one before.</p>
+          <p className="mb-4 text-[12.5px] text-[#5C636B]">Tap Start on each item as it begins. Starting the next item stops the one before. Tapped by mistake? Reset clears that item's time.</p>
           {s.sessions.map((ses) => {
             const items = s.order.filter((o) => o.session === ses.id);
             if (!items.length) return null;
@@ -83,8 +108,8 @@ export function Timekeeper({ service: s }: { service: ServiceOccurrence }) {
 
 /* ---------------- live panel ---------------- */
 
-function LivePanel({ s, run, now, live, canTime, canRun, onTheDay, update }: {
-  s: ServiceOccurrence; run: ServiceRun; now: number; live: string | null; canTime: boolean; canRun: boolean; onTheDay: boolean;
+function LivePanel({ s, run, now, live, canTime, canRun, onTheDay, update, sticky }: {
+  s: ServiceOccurrence; run: ServiceRun; now: number; live: string | null; canTime: boolean; canRun: boolean; onTheDay: boolean; sticky?: boolean;
   update: (f: (r: ServiceRun) => ServiceRun) => void;
 }) {
   const seg = live ? s.order.find((o) => o.id === live) : null;
@@ -97,7 +122,8 @@ function LivePanel({ s, run, now, live, canTime, canRun, onTheDay, update }: {
   const big = 'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-5 text-[14px] font-bold transition-colors disabled:opacity-40';
 
   return (
-    <section className="overflow-hidden rounded-[20px] bg-[#1B2A4E] text-white shadow-[0_14px_32px_rgba(27,42,78,0.18)]">
+    // On phones the running clock stays at the top while the list scrolls.
+    <section className={`overflow-hidden rounded-[20px] bg-[#1B2A4E] text-white shadow-[0_14px_32px_rgba(27,42,78,0.18)] ${sticky ? 'sticky top-0 z-20' : ''}`}>
       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-center gap-4">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-[#A6CE39]"><Timer className="h-6 w-6" /></span>
@@ -128,6 +154,7 @@ function LivePanel({ s, run, now, live, canTime, canRun, onTheDay, update }: {
                 <RotateCcw className="h-4 w-4" />Reopen
               </button>
             )}
+            {run.startedAt && onTheDay && <ResetButton pill dark label="Reset clock" onReset={() => update(resetService)} />}
           </div>
         )}
       </div>
@@ -218,15 +245,16 @@ function ItemRow({ n, seg, run, now, running, canTime, canComment, update }: {
             <MessageSquare className="h-4 w-4" />
           </button>
         )}
+        {canTime && started && <ResetButton label={`Reset ${seg.name} time`} onReset={() => update((r) => resetItem(r, seg.id))} />}
         {canTime && (
           <button
             type="button"
             onClick={() => update((r) => (running ? stopItem(r, Date.now()) : startItem(r, seg.id, Date.now())))}
-            aria-label={`${running ? 'Stop' : started ? 'Restart' : 'Start'} ${seg.name}`}
+            aria-label={`${running ? 'Stop' : started ? 'Carry on timing' : 'Start'} ${seg.name}`}
             title={running ? 'Stop' : started ? 'Carry on timing' : 'Start'}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${running ? 'bg-[#1B2A4E] text-white hover:bg-[#2B4373]' : 'bg-[#A6CE39] text-[#1B2A4E] hover:bg-[#B6DC4A]'}`}
           >
-            {running ? <Square className="h-4 w-4" /> : started ? <RotateCcw className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            {running ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
         )}
       </div>

@@ -11,7 +11,10 @@ items, order, leaders and planned minutes as the Order of service tab). Nothing 
 ==================================================
 1. WHO
 ==================================================
-  Service manager (runs the clock): Branch Admin / Secretary, Head of Administration, Resident Pastor,
+  Service manager team: a role of its own ("Service manager", Settings > Roles and access). They work
+  mostly from their phones, so they get phone screens ("Service time": Today and Reports) as well as
+  the Services pages on the full system. Both show the same timer and log.
+  Also able to run the clock: Branch Admin / Secretary, Head of Administration, Resident Pastor,
   leadership. Branch roles only for their own branch.
   Everyone else who can open the service: sees the live clock and the report, read only.
 
@@ -35,6 +38,10 @@ items, order, leaders and planned minutes as the Order of service tab). Nothing 
     "Next" stops the current item and starts the following one in one tap.
     A stopped item can be restarted if it was stopped by mistake; it carries on from where it stopped.
     Items never started are shown as "Skipped" in the report.
+  RESET (for a mistaken tap)
+    Reset on an item clears that item's time; its comment stays.
+    Reset clock takes the whole service back to before Start service; comments stay.
+    Both ask for a second tap within a few seconds, so a slip of the thumb cannot wipe a time.
   END SERVICE
     Stops any running item and the service clock, and records the actual end against the planned end.
   The clock keeps running if the page is closed or the phone locks: times come from the moments

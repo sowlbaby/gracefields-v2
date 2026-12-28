@@ -42,7 +42,7 @@ const switchable = FEATURES.filter((f) => !f.alwaysOn && f.release === 'now');
 const all = (on: boolean) => Object.fromEntries(switchable.map((f) => [f.id, on]));
 const only = (ids: string[]) => Object.fromEntries(switchable.map((f) => [f.id, ids.includes(f.id)]));
 
-const BRANCH_ROLES = ['resident-pastor', 'branch-admin', 'branch-treasurer', 'counter', 'hod', 'homecell-leader', 'akwaaba', 'akwaaba-lead', 'outreach-member', 'usher', 'member'];
+const BRANCH_ROLES = ['resident-pastor', 'branch-admin', 'branch-treasurer', 'counter', 'hod', 'homecell-leader', 'akwaaba', 'akwaaba-lead', 'outreach-member', 'usher', 'service-manager', 'member'];
 
 export const DEFAULT_TEMPLATES: TemplateDef[] = [
   {

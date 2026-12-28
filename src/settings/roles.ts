@@ -63,6 +63,7 @@ export const ROLE_CATALOGUE: RoleDef[] = [
   { id: 'outreach-member', name: 'Outreach member', level: 'Ministry', defaultScope: 'assigned', permissions: { visitors: ['view', 'edit'] }, summary: 'Can work on follow up tasks assigned to them.' },
   { id: 'sherfields-coordinator', name: 'Sherfields coordinator', level: 'Ministry', defaultScope: 'own-branch', permissions: { assimilation: RW, people: R }, summary: 'Can track Sherfields placement.' },
   { id: 'protons-coordinator', name: 'Protons & Assimilation coordinator', level: 'Ministry', defaultScope: 'own-branch', permissions: { assimilation: ALL.filter((a) => a !== 'archive'), visitors: R, people: R }, summary: 'Can move people along the pathway.' },
+  { id: 'service-manager', name: 'Service manager', level: 'Ministry', defaultScope: 'own-branch', permissions: { services: ['view', 'edit'], attendance: R }, summary: 'Can time services live against the order of service and write the service report.' },
   { id: 'event-coordinator', name: 'Event coordinator', level: 'Ministry', defaultScope: 'own-branch', permissions: { events: RW, services: R }, summary: 'Can set up and run events.' },
 
   // Member

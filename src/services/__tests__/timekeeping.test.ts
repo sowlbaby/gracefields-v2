@@ -4,7 +4,7 @@ import type { Segment } from '../../data/servicesData';
 import { INITIAL_INSTANCES } from '../../data/servicesData';
 import {
   addComment, buildReport, canKeepTime, emptyRun, endService, fmtClock, fmtDiff, isRunning, lateText, nextItem,
-  reportText, runningId, SAMPLE_SERVICE_ID, sampleRun, setItemComment, startItem, stopItem, usedMs, verdict,
+  reportText, resetItem, resetService, runningId, SAMPLE_SERVICE_ID, sampleRun, setItemComment, startItem, stopItem, usedMs, verdict,
 } from '../timekeeping';
 
 const MIN = 60_000;
@@ -46,6 +46,19 @@ describe('service timekeeping', () => {
     assert.equal(runningId(r), 'b');
     r = nextItem(nextItem(r, order, T + 15 * MIN), order, T + 35 * MIN);
     assert.equal(runningId(r), null);
+  });
+
+  it('reset clears a mistaken item or the whole clock, keeping comments', () => {
+    let r = setItemComment(startItem(emptyRun('x'), 'a', T), 'a', 'Late start');
+    r = resetItem(stopItem(r, T + MIN), 'a');
+    assert.equal(r.items.a.spans.length, 0);
+    assert.equal(r.items.a.comment, 'Late start');
+    assert.equal(verdict(10, r.items.a, T).kind, 'Skipped');
+    r = resetService(endService(startItem(r, 'b', T), T + 2 * MIN));
+    assert.equal(r.startedAt, undefined);
+    assert.equal(r.endedAt, undefined);
+    assert.equal(runningId(r), null);
+    assert.equal(r.items.a.comment, 'Late start');
   });
 
   it('ending the service stops the running item and records the end', () => {

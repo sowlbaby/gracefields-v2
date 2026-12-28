@@ -12,7 +12,8 @@ export type UserRoleId =
   | 'leader'
   | 'assimilation'
   | 'member'
-  | 'minister';
+  | 'minister'
+  | 'service-manager';
 
 export interface RoleConfig {
   id: UserRoleId;

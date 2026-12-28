@@ -17,6 +17,7 @@ import { ChildrenDesk } from './ChildrenDesk';
 import { EventDesk, EventRegistrations } from './EventDesk';
 import { CountHome, CollectionSheet } from './CounterScreens';
 import { PastorHome } from './PastorHome';
+import { TimekeeperHome, TimekeeperReports } from './TimekeeperScreens';
 import { Approvals, LeadershipHome } from './LeadershipScreens';
 
 /** Which screen each role's bar item opens. */
@@ -28,6 +29,7 @@ const SCREENS: Record<WorkRole, Record<string, () => ReactNode>> = {
   children: { home: () => <ChildrenDesk view="checkin" />, pickup: () => <ChildrenDesk view="pickup" /> },
   events: { home: () => <EventDesk />, list: () => <EventRegistrations /> },
   counter: { home: () => <CountHome />, sheet: () => <CollectionSheet /> },
+  timekeeper: { home: () => <TimekeeperHome />, reports: () => <TimekeeperReports /> },
   pastor: { home: () => <PastorHome /> },
   leadership: { home: () => <LeadershipHome />, approvals: () => <Approvals /> },
 };

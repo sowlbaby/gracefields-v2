@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuthRole } from './AuthRoleContext';
-import { accessOf } from '../settings/access';
+import { accessOf, SEED_ACCESS } from '../settings/access';
 import { accountOf, memberUser } from '../member/accounts';
 import { useMember } from '../member/session';
 import { LEGACY_USER } from '../settings/people';
@@ -29,12 +29,23 @@ interface SettingsContextValue {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
+/** Data saved before a preview persona was added lacks that person (and their role), so add them from the seed. */
+function withPersonas(s: StoreState): StoreState {
+  if (!s.access) return s;
+  const ids = new Set(s.access.users.map((u) => u.id));
+  const add = SEED_ACCESS.users.filter((u) => Object.values(LEGACY_USER).includes(u.id) && !ids.has(u.id));
+  if (!add.length) return s;
+  const roleIds = new Set(s.access.roles.map((r) => r.id));
+  const roles = SEED_ACCESS.roles.filter((r) => !roleIds.has(r.id) && add.some((u) => u.assignments.some((a) => a.roleId === r.id)));
+  return { ...s, access: { ...s.access, users: [...s.access.users, ...add], roles: [...s.access.roles, ...roles] } };
+}
+
 function loadInitial(): StoreState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as StoreState;
-      if (typeof parsed.rev === 'number' && Array.isArray(parsed.versions)) return parsed;
+      if (typeof parsed.rev === 'number' && Array.isArray(parsed.versions)) return withPersonas(parsed);
     }
   } catch {
     // Storage blocked or corrupt: start from the seed.

@@ -81,6 +81,7 @@ const ROLE_ALLOWED_ZONES: Record<UserRoleId, DashboardZoneId[]> = {
   'gem-accountant': ['finance'],
   hod: ['today'],
   minister: ['today'],
+  'service-manager': ['today'],
   'church-treasurer': ['today', 'finance', 'branches'],
   'hq-finance': ['today', 'finance'],
   treasurer: ['today', 'finance', 'branches'],

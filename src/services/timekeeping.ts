@@ -64,6 +64,24 @@ export function nextItem(run: ServiceRun, order: Segment[], now: number): Servic
 
 export const endService = (run: ServiceRun, now: number): ServiceRun => ({ ...run, items: stopAll(run.items, now), endedAt: run.endedAt ?? now });
 
+/** Clears an item's time after a mistaken tap; its comment stays. */
+export const resetItem = (run: ServiceRun, id: string): ServiceRun => ({ ...run, items: { ...run.items, [id]: { spans: [], comment: run.items[id]?.comment } } });
+
+/** Back to before Start service: every time is cleared, comments stay. */
+export const resetService = (run: ServiceRun): ServiceRun => ({
+  ...run,
+  startedAt: undefined,
+  endedAt: undefined,
+  items: Object.fromEntries(Object.entries(run.items).map(([id, l]) => [id, { spans: [], comment: l.comment }])),
+});
+
+/** Services with a log in this browser, plus the sample. */
+export function loggedServiceIds(): string[] {
+  const all = readAll();
+  const ids = Object.keys(all).filter((id) => all[id].startedAt);
+  return SAMPLE_SERVICE_ID in all ? ids : [...ids, SAMPLE_SERVICE_ID];
+}
+
 export const setItemComment = (run: ServiceRun, id: string, comment: string): ServiceRun => ({
   ...run,
   items: { ...run.items, [id]: { spans: run.items[id]?.spans ?? [], comment: comment.trim() || undefined } },
@@ -105,7 +123,7 @@ export const lateText = (mins: number, what: 'Started' | 'Ended') => (Math.abs(m
 export const clockTime = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /** Who may run the clock: the people who prepare and lead the service, for their own branch. */
-const KEEPERS: UserRoleId[] = ['admin', 'head-admin', 'pastor', 'leadership'];
+const KEEPERS: UserRoleId[] = ['service-manager', 'admin', 'head-admin', 'pastor', 'leadership'];
 export const canKeepTime = (roleId: UserRoleId, branchOfRole: string | undefined, s: Pick<ServiceOccurrence, 'branch'>) =>
   KEEPERS.includes(roleId) && (!branchOfRole || branchOfRole === s.branch);
 

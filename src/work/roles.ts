@@ -1,11 +1,11 @@
-import { BookOpen, Baby, CalendarCheck, CheckSquare, ClipboardCheck, Coins, Gauge, HandHeart, Home, ListChecks, LucideIcon, Phone, ScanLine, Ticket, UserPlus, UserRound, Users } from 'lucide-react';
+import { BookOpen, Baby, CalendarCheck, CheckSquare, ClipboardCheck, Coins, FileText, Gauge, HandHeart, Home, ListChecks, LucideIcon, Phone, ScanLine, Ticket, Timer, UserPlus, UserRound, Users } from 'lucide-react';
 import { isLive } from '../settings/access';
 import { DemoUser } from '../settings/types';
 import { LEGACY_USER } from '../settings/people';
 import { UserRoleId } from '../types';
 
 /** Work view on phones: each role has its own home and a bottom bar of up to 5 items, in the member app's design. */
-export type WorkRole = 'akwaaba' | 'outreach' | 'leader' | 'teacher' | 'children' | 'events' | 'counter' | 'pastor' | 'leadership';
+export type WorkRole = 'akwaaba' | 'outreach' | 'leader' | 'teacher' | 'children' | 'events' | 'counter' | 'timekeeper' | 'pastor' | 'leadership';
 
 export interface WorkTab {
   id: string;
@@ -23,6 +23,7 @@ export const WORK: Record<WorkRole, { label: string; icon: LucideIcon; tabs: Wor
   children: { label: "Children's church", icon: Baby, tabs: [{ id: 'home', label: 'Check in', icon: Baby, centre: true }, { id: 'pickup', label: 'Pickup', icon: CheckSquare }] },
   events: { label: 'Event desk', icon: Ticket, tabs: [{ id: 'home', label: 'Desk', icon: ScanLine, centre: true }, { id: 'list', label: 'Registrations', icon: Ticket }] },
   counter: { label: 'Counting', icon: Coins, tabs: [{ id: 'home', label: 'Today', icon: Coins }, { id: 'sheet', label: 'Count', icon: CalendarCheck, centre: true }] },
+  timekeeper: { label: 'Service time', icon: Timer, tabs: [{ id: 'home', label: 'Today', icon: Timer, centre: true }, { id: 'reports', label: 'Reports', icon: FileText }] },
   pastor: { label: 'Pastoral care', icon: HandHeart, tabs: [{ id: 'home', label: 'Today', icon: HandHeart }] },
   leadership: { label: 'Leadership', icon: Gauge, tabs: [{ id: 'home', label: 'Summary', icon: Gauge }, { id: 'approvals', label: 'Approvals', icon: CheckSquare }] },
 };
@@ -36,8 +37,9 @@ const FROM_ROLE: Record<string, WorkRole[]> = {
   'outreach-member': ['outreach'],
   'homecell-leader': ['leader'],
   hod: ['leader'],
-  'branch-admin': ['akwaaba', 'children', 'events'],
+  'branch-admin': ['akwaaba', 'children', 'events', 'timekeeper'],
   counter: ['counter'],
+  'service-manager': ['timekeeper'],
   'branch-treasurer': ['counter'],
   minister: ['pastor'],
   deacon: ['pastor'],

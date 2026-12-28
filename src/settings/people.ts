@@ -33,6 +33,7 @@ export const DEMO_USERS: DemoUser[] = [
   { id: 'u-amponsah', name: 'Mrs. Gifty Amponsah', initials: 'GA', title: 'Branch Treasurer · Branch 1', assignments: [{ roleId: 'branch-treasurer', scope: 'own-branch', branchId: 'branch-1', start: '2019-08-05' }], twoFactor: true, status: 'Active', lastActive: '2026-12-23T09:00:00Z' },
   { id: 'u-ampofo', name: 'Mrs. Esi Ampofo', initials: 'EA', title: 'Counter · Ahodwo (Main)', assignments: [{ roleId: 'counter', scope: 'own-branch', branchId: 'ahodwo', start: '2023-01-15' }], twoFactor: false, status: 'Active', lastActive: '2026-12-22T13:00:00Z' },
 
+  { id: 'u-kusi', name: 'Bro. Kweku Kusi', initials: 'KK', title: 'Service Manager · Ahodwo (Main)', assignments: [{ roleId: 'service-manager', scope: 'own-branch', branchId: 'ahodwo', start: '2024-06-02' }], twoFactor: false, status: 'Active', lastActive: '2026-12-23T16:05:00Z' },
   { id: 'u-tetteh', name: 'Bro. Richard Tetteh', initials: 'RT', title: 'Head of Media · Ahodwo', assignments: [{ roleId: 'hod', scope: 'own-groups', branchId: 'ahodwo', groupIds: ['g-media'], start: '2022-09-01' }], twoFactor: false, status: 'Active', lastActive: '2026-12-23T20:30:00Z' },
   { id: 'u-adjei-y', name: 'Yaw Adjei', initials: 'YA', title: 'Homecell Leader · Nhyiaeso Cell 3', assignments: [{ roleId: 'homecell-leader', scope: 'own-groups', branchId: 'ahodwo', groupIds: ['hc-nhyiaeso-3'], start: '2023-06-01' }], twoFactor: false, status: 'Active', lastActive: '2026-12-21T19:00:00Z' },
   { id: 'u-mensah-e', name: 'Efua Mensah', initials: 'EM', title: 'Akwaaba & Outreach Lead · Ahodwo', assignments: [{ roleId: 'outreach-lead', scope: 'own-branch', branchId: 'ahodwo', start: '2022-03-01' }, { roleId: 'akwaaba-lead', scope: 'own-branch', branchId: 'ahodwo', start: '2022-03-01' }], twoFactor: false, status: 'Active', lastActive: '2026-12-24T07:00:00Z' },
@@ -58,6 +59,7 @@ export const LEGACY_USER: Record<UserRoleId, string> = {
   assimilation: 'u-mensah-e',
   member: 'u-agyemang',
   minister: 'u-ampong',
+  'service-manager': 'u-kusi',
 };
 
 /** Named, reasoned grants. Never part of a role; never copied when a role is duplicated. */

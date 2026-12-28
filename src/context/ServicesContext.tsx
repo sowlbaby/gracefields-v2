@@ -37,7 +37,7 @@ export const STEP_ROLE: Record<string, UserRoleId> = {
   'General Overseer': 'leadership',
 };
 /** The Resident Pastor role in this preview is Ahodwo's; branch pastors approve their own branch. */
-export const ROLE_BRANCH: Partial<Record<UserRoleId, Scope>> = { pastor: 'Ahodwo (Main)', admin: 'Ahodwo (Main)', leader: 'Ahodwo (Main)', member: 'Ahodwo (Main)' };
+export const ROLE_BRANCH: Partial<Record<UserRoleId, Scope>> = { pastor: 'Ahodwo (Main)', admin: 'Ahodwo (Main)', leader: 'Ahodwo (Main)', member: 'Ahodwo (Main)', 'service-manager': 'Ahodwo (Main)' };
 /** Roles that draft orders of service and submit them (Branch Admin / Secretary, Head of Administration). */
 export const DRAFT_ROLES: UserRoleId[] = ['admin', 'head-admin'];
 /** Roles that manage the service types catalogue. */
