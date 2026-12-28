@@ -113,17 +113,16 @@ export function FinancePage() {
   const [params, setParams] = useSearchParams();
   const [drawer, setDrawer] = useState<'income' | 'expense' | null>(null);
   const [toast, showToast] = useToast();
-  const [loading, setLoading] = useState(true);
+  // Figures are local, so the page shows them straight away.
+  const loading = false;
   const [offline, setOffline] = useState(typeof navigator !== 'undefined' && !navigator.onLine);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setLoading(false), 350);
     const on = () => setOffline(false);
     const off = () => setOffline(true);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
     return () => {
-      window.clearTimeout(t);
       window.removeEventListener('online', on);
       window.removeEventListener('offline', off);
     };

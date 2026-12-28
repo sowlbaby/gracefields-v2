@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { preloadPages } from '../../pageLoaders';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { DesktopOnly } from '../../work/DesktopOnly';
 import { MemberGate } from './MemberGate';
@@ -8,7 +9,7 @@ import { useSettingValue } from '../../settings/useProcessRules';
 import { MobileBottomNav } from '../dashboard/MobileBottomNav';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
-import { useScrollReveal } from './useScrollReveal';
+import { seenPage, useScrollReveal } from './useScrollReveal';
 
 const SIDEBAR_STORAGE_KEY = 'gf-sidebar-collapsed';
 
@@ -81,10 +82,22 @@ function SessionGuard() {
   return null;
 }
 
+/** A page opened before it has downloaded: the sidebar and top bar stay, only this area waits. */
+function ContentLoading() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+      <span className="h-9 w-9 animate-spin rounded-full border-4 border-[#DDE0E6] border-t-[#1B2A4E] motion-reduce:animate-none" />
+      <span className="sr-only">Loading</span>
+    </div>
+  );
+}
+
 export function AppShell() {
   const { pathname } = useLocation();
   const contentRef = useRef<HTMLDivElement>(null);
+  const firstVisit = !seenPage(pathname);
   useScrollReveal(contentRef, pathname);
+  useEffect(() => preloadPages(), []);
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -113,7 +126,7 @@ export function AppShell() {
         <SessionGuard />
         <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((prev) => !prev)} />
         <div className={`flex h-full min-h-0 flex-col transition-[padding] duration-200 ease-out ${pad}`}>
-          <MemberGate><DesktopOnly><Outlet /></DesktopOnly></MemberGate>
+          <MemberGate><DesktopOnly><Suspense fallback={<ContentLoading />}><Outlet /></Suspense></DesktopOnly></MemberGate>
         </div>
         <MobileBottomNav />
       </div>
@@ -133,8 +146,8 @@ export function AppShell() {
       >
         <TopBar />
         <main className="flex-1 px-5 pb-28 sm:px-8 lg:pb-12">
-          <div ref={contentRef} key={pathname} className="gf-page-enter mx-auto w-full max-w-[1400px]">
-            <MemberGate><DesktopOnly><Outlet /></DesktopOnly></MemberGate>
+          <div ref={contentRef} key={pathname} className={`${firstVisit ? 'gf-page-enter ' : ''}mx-auto w-full max-w-[1400px]`}>
+            <MemberGate><DesktopOnly><Suspense fallback={<ContentLoading />}><Outlet /></Suspense></DesktopOnly></MemberGate>
           </div>
         </main>
       </div>

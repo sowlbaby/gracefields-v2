@@ -112,15 +112,12 @@ export function AttendancePage() {
   const checkInBefore = useSettingValue<number>('attendance.checkInBefore');
   const checkInAfter = useSettingValue<number>('attendance.checkInAfter');
   const openAbsentees = useAttendanceOps().absentees.filter((a) => a.followUp !== 'Resolved').length;
-  const [loading, setLoading] = useState(true);
+  // Figures are local, so the page shows them straight away.
+  const loading = false;
   const [series, setSeries] = useState<TrendSeries>('Worship');
   const [breakdown, setBreakdown] = useState<TrendBreakdown>('All');
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    const t = window.setTimeout(() => setLoading(false), 450);
-    return () => window.clearTimeout(t);
-  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
