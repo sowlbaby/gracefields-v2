@@ -211,18 +211,18 @@ export function GrowthZone({
                   onClick={() => onNavigate(t.path)}
                   className="gf-dash-tile flex flex-col items-center justify-center gap-2 px-2.5 py-4 text-center transition-colors hover:border-[#93A3BC] hover:bg-[#EFF2F8]"
                 >
+                  {/* The percentage shows once, inside the ring. */}
                   <ProgressRing
                     value={t.value ?? 0}
-                    size={54}
+                    size={64}
                     strokeWidth={6}
                     progressColor={t.color}
                     label={t.label}
+                    valueClassName="text-[16px] font-extrabold"
+                    centre={t.value === null ? '–' : undefined}
                   />
                   <div>
-                    <p className="text-[17px] font-extrabold leading-none tabular-nums text-[#1B2A4E]">
-                      {t.value === null ? '–' : `${t.value}%`}
-                    </p>
-                    <p className="mt-1 text-[11px] font-semibold leading-tight text-[#5C636B]">
+                    <p className="text-[11.5px] font-bold leading-tight text-[#1B2A4E]">
                       {t.label}
                     </p>
                     <p className="mt-0.5 text-[10px] font-medium text-[#8A919A]">
