@@ -21,6 +21,14 @@ import {
 } from '../../data/financeData';
 import { AmountInput, AttachmentField, FinanceDrawer, LedgerField, MethodPicker, errorText, ghostButton, inputClass, labelClass, primaryButton, secondaryButton } from './financeForm';
 import { useFinanceLists } from '../../settings/useProcessRules';
+import { useAuthRole } from '../../context/AuthRoleContext';
+import { confirm as confirmLog, waitingLike } from '../../ledger/rules';
+import { ledgerActor } from '../../ledger/actors';
+import { nowAt } from '../../ledger/store';
+import { METHOD_WORDS, PURPOSE_CATEGORY } from '../../ledger/types';
+import { useLedger } from '../../ledger/useLedger';
+import { MEMBER_ACCOUNTS } from '../../member/accounts';
+import { scopeName } from '../../settings/branches';
 
 export interface Giver {
   id: string;
@@ -39,8 +47,12 @@ export function useGiverSearch(query: string, limit = 6): Giver[] {
       // No gifts can be recorded against children or deceased members.
       .filter((p) => !p.categories.includes('Child') && p.membershipStatus !== 'Deceased')
       .filter((p) => p.fullName.toLowerCase().includes(q) || p.membershipNo.toLowerCase().includes(q))
-      .slice(0, limit)
-      .map((p) => ({ id: p.id, name: p.fullName, membershipNo: p.membershipNo, branch: p.branchName }));
+      .map((p) => ({ id: p.id, name: p.fullName, membershipNo: p.membershipNo, branch: p.branchName }))
+      // Members who use the app, so a payment entered here lands in the same ledger they see.
+      .concat(
+        MEMBER_ACCOUNTS.filter((a) => a.age >= 18 && !people.some((p) => p.id === a.personId) && (a.fullName.toLowerCase().includes(q) || (a.membershipNo ?? '').toLowerCase().includes(q))).map((a) => ({ id: a.personId, name: a.fullName, membershipNo: a.membershipNo ?? 'Member app', branch: scopeName(a.branchId) })),
+      )
+      .slice(0, limit);
   }, [people, query, limit]);
 }
 
@@ -57,6 +69,8 @@ interface Props {
 export function RecordIncomeDrawer({ open, onClose, ledgerId, canChangeLedger, by, onSaved }: Props) {
   const { income } = useFinanceLists();
   const { entries, addEntry, isLocked, pledges, campaigns } = useFinance();
+  const { roleId } = useAuthRole();
+  const ledger_ = useLedger();
 
   const [ledger, setLedger] = useState<LedgerId>(ledgerId);
   const [date, setDate] = useState(DEMO_TODAY);
@@ -90,6 +104,8 @@ export function RecordIncomeDrawer({ open, onClose, ledgerId, canChangeLedger, b
   }, [open, ledgerId]);
 
   function resetPerGift() {
+    setDifferent(false);
+    setLinkError('');
     setAmount('');
     setAnonymous(false);
     setPledgeId('');
@@ -112,7 +128,19 @@ export function RecordIncomeDrawer({ open, onClose, ledgerId, canChangeLedger, b
     [entries, method, ref],
   );
 
+  // A member may already have logged this payment in the app: confirm their log instead of recording it twice.
+  const logged = useMemo(() => (giver && !anonymous && pesewas && category && Object.values(PURPOSE_CATEGORY).includes(category) ? waitingLike(ledger_.state, { memberId: giver.id, amount: pesewas, date, reference: ref }) : ref && pesewas ? waitingLike(ledger_.state, { memberId: '', amount: -1, date, reference: ref }) : []), [ledger_.state, giver, anonymous, pesewas, category, date, ref]);
+  const [different, setDifferent] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const confirmLogged = (id: string) => {
+    const r = ledger_.run(confirmLog(ledger_.read(), id, ledgerActor(roleId, by), ledger_.ctx(), nowAt()));
+    if (!r.ok) return setLinkError(r.why);
+    onSaved(`Confirmed the payment ${r.submission.memberName} logged · ${fmtGhs(r.submission.total)}`);
+    onClose();
+  };
+
   const errors = {
+    logged: logged.length && !different ? 'A member logged this payment. Confirm their log, or tick that it is a different payment.' : '',
     date: date > DEMO_TODAY ? 'Date cannot be in the future' : isLocked(ledger, date) ? `Week ${weekOf(date)} is locked. Use a reversal to correct it.` : '',
     category: category ? '' : 'Choose a category',
     method: method ? '' : 'Choose a method',
@@ -306,6 +334,35 @@ export function RecordIncomeDrawer({ open, onClose, ledgerId, canChangeLedger, b
           </p>
         )}
       </div>
+
+      {logged.length > 0 && (
+        <div role="alert" className="rounded-2xl border border-[#F0A23B]/50 bg-[#F0A23B]/10 p-4" data-ri-logged>
+          <p className="flex items-start gap-2 text-[13px] font-bold text-[#8A5A12]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            Logged in the member app
+          </p>
+          <ul className="mt-2 space-y-2">
+            {logged.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#363F48]">
+                <span>
+                  <span className="font-bold text-[#1B2A4E]">{x.memberName}</span> · {fmtGhs(x.total)} · {fmtDate(x.datePaid)} · {METHOD_WORDS[x.method]}
+                  {x.reference ? ` · ${x.reference}` : ''} · {x.status}
+                </span>
+                <button type="button" onClick={() => confirmLogged(x.id)} className={primaryButton} data-ri-confirm-logged>
+                  Confirm their log
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[12px] text-[#5C636B]">Confirming uses their log, so the payment is counted once.</p>
+          {linkError && <p className="mt-1 text-[12px] font-semibold text-[#B03A33]">{linkError}</p>}
+          <label className="mt-3 flex items-center gap-2 text-[12.5px] font-semibold text-[#1B2A4E]">
+            <input type="checkbox" checked={different} onChange={(e) => setDifferent(e.target.checked)} className="h-4 w-4 accent-[#2B4373]" />
+            This is a different payment
+          </label>
+          {show('logged')}
+        </div>
+      )}
 
       <div>
         <label htmlFor="ri-note" className={labelClass}>Note <span className="font-medium text-[#8A919A]">(optional)</span></label>

@@ -107,6 +107,7 @@ const RequisitionsPage = lazyPage(() => import('./pages/RequisitionsPage').then(
 const ReconcilePage = lazyPage(() => import('./pages/ReconcilePage').then((m) => ({ default: m.ReconcilePage })));
 const ReceiptsPage = lazyPage(() => import('./pages/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })));
 const GivingAccountsPage = lazyPage(() => import('./pages/GivingAccountsPage').then((m) => ({ default: m.GivingAccountsPage })));
+const MemberGivingPage = lazyPage(() => import('./pages/memberGiving/MemberGivingPage').then((m) => ({ default: m.MemberGivingPage })));
 const BudgetsPage = lazyPage(() => import('./pages/BudgetsPage').then((m) => ({ default: m.BudgetsPage })));
 const ProjectsPage = lazyPage(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
 const FollowUpTasksPage = lazyPage(() => import('./pages/FollowUpTasksPage').then((m) => ({ default: m.FollowUpTasksPage })));
@@ -264,6 +265,9 @@ export default function App() {
                         <Route path="/finance/reconcile" element={<FeatureGate feature="finance"><ReconcilePage /></FeatureGate>} />
                         <Route path="/finance/receipts" element={<FeatureGate feature="finance"><ReceiptsPage /></FeatureGate>} />
                         <Route path="/finance/online-giving" element={<FeatureGate feature="finance"><GivingAccountsPage /></FeatureGate>} />
+                        <Route path="/finance/member-giving" element={<FeatureGate feature="finance"><MemberGivingPage section="confirm" /></FeatureGate>} />
+                        <Route path="/finance/member-giving/ledgers" element={<FeatureGate feature="finance"><MemberGivingPage section="ledgers" /></FeatureGate>} />
+                        <Route path="/finance/member-giving/ledgers/:memberId" element={<FeatureGate feature="finance"><MemberGivingPage section="ledgers" /></FeatureGate>} />
                         <Route path="/finance/budgets" element={<FeatureGate feature="finance"><BudgetsPage /></FeatureGate>} />
                         <Route path="/finance/projects" element={<FeatureGate feature="finance"><ProjectsPage /></FeatureGate>} />
                       </Route>

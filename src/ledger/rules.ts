@@ -76,6 +76,15 @@ function next(s: GivingState, prefix: string): [string, GivingState] {
 
 /* ---------------- who may do what ---------------- */
 
+const TITLES = /^(mr|mrs|ms|miss|dr|rev|pastor|bro|sis|minister|elder|deacon|deaconess)\.?\s+/i;
+const bareName = (n: string) => n.trim().replace(TITLES, '').replace(/\s+/g, ' ').toLowerCase();
+
+/** A payment in the actor's own name: their own record, or their own name when the record is not known. */
+export function isOwn(s: GivingState, a: Actor, memberId: string, memberName?: string): boolean {
+  if (a.personId && resolveId(s, a.personId) === resolveId(s, memberId)) return true;
+  return !!memberName && bareName(a.name) === bareName(memberName);
+}
+
 export const isFinance = (a: Actor) => a.role === 'branch-treasurer' || a.role === 'hq-finance';
 
 /** Finance work for one branch: HQ finance everywhere, a branch treasurer for their own branch only. */
@@ -379,7 +388,7 @@ export function overPledges(s: GivingState, items: SubmissionItem[], ctx: Pick<C
 export function confirm(s: GivingState, id: string, a: Actor, ctx: Ctx, at: string, opts: { overPledge?: OverPledge } = {}): Result<{ income: Income[]; submission: PaymentSubmission }> {
   const sub = finding(s, id, a);
   if (typeof sub === 'string') return no(sub, 'not-allowed');
-  if (a.personId && resolveId(s, a.personId) === resolveId(s, sub.memberId)) return no('You cannot confirm a payment in your own name.', 'not-allowed');
+  if (isOwn(s, a, sub.memberId, sub.memberName)) return no('You cannot confirm a payment in your own name.', 'not-allowed');
   if (!LIVE.includes(sub.status)) return no('This payment is no longer being checked.');
   for (const it of sub.items) {
     const pledge = it.pledgeId ? ctx.pledges.find((p) => p.id === it.pledgeId) : undefined;
@@ -478,7 +487,7 @@ export function recordManyFromIncome(s: GivingState, list: Income[]): GivingStat
 /** A treasurer adds a payment for a member who has no phone or paid in person. Posted at once. */
 export function addForMember(s: GivingState, input: Omit<LogInput, 'clientKey' | 'sure' | 'proof'>, a: Actor, ctx: Ctx, at: string): Result<{ income: Income[] }> {
   if (!isFinance(a) || !inScope(a, input.branchId)) return no('Only finance for this branch can do this.', 'not-allowed');
-  if (a.personId && resolveId(s, a.personId) === resolveId(s, input.memberId)) return no('You cannot record a payment in your own name.', 'not-allowed');
+  if (isOwn(s, a, input.memberId, input.memberName)) return no('You cannot record a payment in your own name.', 'not-allowed');
   const problem = itemsProblem(s, input.items, input.total, input.memberId, ctx);
   if (problem) return no(problem);
   if (input.datePaid > ctx.today) return no('The date paid cannot be in the future.');
@@ -557,7 +566,7 @@ export function waitingLike(s: GivingState, entry: { memberId: string; amount: n
 export function linkToIncome(s: GivingState, id: string, incomeId: string, a: Actor, ctx: Ctx, at: string): Result<object> {
   const sub = finding(s, id, a);
   if (typeof sub === 'string') return no(sub, 'not-allowed');
-  if (a.personId && resolveId(s, a.personId) === resolveId(s, sub.memberId)) return no('You cannot confirm a payment in your own name.', 'not-allowed');
+  if (isOwn(s, a, sub.memberId, sub.memberName)) return no('You cannot confirm a payment in your own name.', 'not-allowed');
   if (!LIVE.includes(sub.status)) return no('This payment is no longer being checked.');
   const inc = ctx.income.find((e) => e.id === incomeId);
   if (!inc || !matchesFor(s, sub, ctx).some((e) => e.id === incomeId)) return no('That record does not match this payment.');

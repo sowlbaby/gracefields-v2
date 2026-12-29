@@ -126,7 +126,7 @@ interface FinanceValue {
   /** Expenses above the level's limit are held as "Pending approval". */
   addEntry: (entry: NewEntry) => FinanceEntry;
   addEntries: (list: NewEntry[]) => FinanceEntry[];
-  /** Open week: reversed at once. Locked week: a request goes to the approver. */
+  /** Always a request: a second person approves (branch: Church Treasurer; HQ Central: General Overseer). */
   reverseEntry: (entryId: string, reason: string, by: string, replacement?: ReversalRequest['replacement']) => 'reversed' | 'requested';
   decideReversal: (id: string, approve: boolean, by: string, note?: string) => string;
   decideExpense: (entryId: string, approve: boolean, by: string) => string;
@@ -238,18 +238,15 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     (entryId, reason, by, replacement) => {
       const entry = live.current.entries.find((e) => e.id === entryId);
       if (!entry) return 'requested';
-      if (isLocked(entry.ledgerId, entry.date)) {
-        const req: ReversalRequest = { id: `rv-${++seq.current}`, entryId, ledgerId: entry.ledgerId, reason, requestedBy: by, requestedAt: nowIso(), status: 'Pending', replacement };
-        setReversals((r) => [req, ...r]);
-        logAudit('Reversal requested', reason, by, { entryId });
-        return 'requested';
-      }
-      setEntries((all) => all.map((e) => (e.id === entryId ? { ...e, status: 'Reversed' } : e)));
-      logAudit('Reverse', reason, by, { entryId });
-      if (replacement) addEntries([{ ...stripEntry(entry), amount: replacement.amount, category: replacement.category, date: DEMO_TODAY, note: `Replaces a reversed entry: ${reason}`, recordedBy: by }]);
-      return 'reversed';
+      // Every reversal needs a second person, in an open week too (member giving brief). On approval a negative
+      // entry posts in the open week, so the original and its correction both stay in the books and the ledger.
+      if (live.current.reversals.some((r) => r.entryId === entryId && r.status === 'Pending') || entry.reversedBy) return 'requested';
+      const req: ReversalRequest = { id: `rv-${++seq.current}`, entryId, ledgerId: entry.ledgerId, reason, requestedBy: by, requestedAt: nowIso(), status: 'Pending', replacement };
+      setReversals((r) => [req, ...r]);
+      logAudit('Reversal requested', reason, by, { entryId });
+      return 'requested';
     },
-    [isLocked, logAudit, addEntries],
+    [logAudit],
   );
 
   const decideReversal = useCallback<FinanceValue['decideReversal']>(

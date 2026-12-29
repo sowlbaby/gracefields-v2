@@ -41,7 +41,7 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
   const locked = isLocked(entry.ledgerId, entry.date);
   const pending = reversals.find((r) => r.entryId === entry.id && r.status === 'Pending');
   const canReverse = access?.recordLedger === entry.ledgerId && entry.status === 'Posted' && entry.type !== 'Transfer' && !entry.reversedBy && !entry.reversalOf && !pending;
-  // Reversals in locked weeks still go to one approver.
+  // Every reversal goes to a second person.
   const approver = entry.ledgerId === 'hq' ? 'the General Overseer' : 'the Church Treasurer';
   const steps = entry.status === 'Pending approval' ? expenseSteps(settingsState, entry) : [];
   const nextStep = steps[entry.approvals?.length ?? 0];
@@ -66,7 +66,7 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
     if (reason.trim().length < 5 || (replace && !repPesewas)) return;
     const replacement = replace && repPesewas ? { amount: repPesewas, category: repCategory as IncomeCategory | ExpenseCategory } : undefined;
     const result = reverseEntry(entry.id, reason.trim(), role.personaName, replacement);
-    onDone(result === 'reversed' ? 'Entry reversed' : `Reversal sent to ${approver}`);
+    onDone(result === 'requested' ? `Reversal sent to ${approver}` : 'Entry reversed');
     onClose();
   };
 
@@ -80,7 +80,7 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
         reversing ? (
           <>
             <button type="button" onClick={() => setReversing(false)} className={ghostButton}>Cancel</button>
-            <button type="button" onClick={submit} className={primaryButton}>{locked ? 'Request reversal' : 'Reverse now'}</button>
+            <button type="button" onClick={submit} className={primaryButton}>Request reversal</button>
           </>
         ) : canApproveExpense ? (
           <>
@@ -170,13 +170,11 @@ export function EntryDrawer({ entry, onClose, onDone }: { entry: FinanceEntry | 
           <textarea id="rev-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className={`${inputClass} h-auto py-2.5`} placeholder="e.g. Tithe posted twice for the same giver" />
           {errorText(tried && reason.trim().length < 5 && 'Give a reason (at least 5 characters)')}
           <p className="mt-2 text-[12px] text-[#5C636B]">
-            {locked
-              ? `Week ${weekOf(entry.date)} is locked. ${approver[0].toUpperCase()}${approver.slice(1)} must approve; the reversal then posts in the current open week.`
-              : 'This week is still open, so the entry is reversed at once. Both stay visible in the audit trail.'}
+            {`${approver[0].toUpperCase()}${approver.slice(1)} must approve. The reversal then posts in the current open week (week ${CURRENT_WEEK}). Both entries stay visible.`}
           </p>
           <label className="mt-3 flex items-center gap-2 text-[12.5px] font-semibold text-[#1B2A4E]">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} className="h-4 w-4 accent-[#2B4373]" />
-            Post a corrected entry {locked ? `in week ${CURRENT_WEEK}` : 'today'}
+            Post a corrected entry in week {CURRENT_WEEK}
           </label>
           {replace && (
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">

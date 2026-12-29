@@ -42,7 +42,7 @@ import { HeroArt } from '../layout/HeroArt';
 
 /* ---------------- hero ---------------- */
 
-type Section = 'overview' | 'collections' | 'ledgers' | 'pledges' | 'requisitions' | 'reports' | 'monthly' | 'money' | 'reconcile' | 'periods' | 'reversals' | 'library' | 'receipts' | 'online' | 'budgets' | 'projects';
+type Section = 'overview' | 'collections' | 'ledgers' | 'pledges' | 'requisitions' | 'reports' | 'monthly' | 'money' | 'reconcile' | 'periods' | 'reversals' | 'library' | 'receipts' | 'online' | 'budgets' | 'projects' | 'giving';
 /** Everyday sections sit in the bar; less frequent ones go under More so the bar fits on one row. */
 const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Section }[] = [
   { label: 'Overview', path: '/finance', icon: LayoutGrid, kind: 'overview' },
@@ -52,6 +52,7 @@ const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Se
   // Weekly and monthly reports share one tab; the report pages switch between them (ReportsSwitch).
   { label: 'Reports', path: '/finance/reports', icon: FileBarChart, kind: 'reports' },
   { label: 'Transfers', path: '/finance/transfers', icon: ArrowLeftRight, kind: 'money' },
+  { label: 'Member giving', path: '/finance/member-giving', icon: Wallet, kind: 'giving' },
   { label: 'Pledges', path: '/finance/pledges', icon: HandCoins, kind: 'pledges' },
   { label: 'Requisitions', path: '/finance/requisitions', icon: ClipboardCheck, kind: 'requisitions' },
   { label: 'Reconcile', path: '/finance/reconcile', icon: ListChecks, kind: 'reconcile' },
@@ -59,7 +60,7 @@ const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Se
   { label: 'Reversals', path: '/finance/reversals', icon: RotateCcw, kind: 'reversals' },
   { label: 'Library', path: '/finance/library', icon: Library, kind: 'library' },
   { label: 'Receipts', path: '/finance/receipts', icon: MessageSquareText, kind: 'receipts' },
-  { label: 'Online giving', path: '/finance/online-giving', icon: Smartphone, kind: 'online' },
+  { label: 'Payment details', path: '/finance/online-giving', icon: Smartphone, kind: 'online' },
   { label: 'Budgets', path: '/finance/budgets', icon: Gauge, kind: 'budgets' },
   { label: 'Projects', path: '/finance/projects', icon: Building, kind: 'projects' },
 ];
@@ -74,6 +75,8 @@ export function sectionAllowed(roleId: UserRoleId, k: Section) {
   if (access.summaryOnly) return k === 'overview' || k === 'requisitions';
   if (access.statusOnly) return k === 'overview' || k === 'reports';
   if (financeRole(roleId).isHeadAdmin) return ['overview', 'reports', 'monthly', 'periods', 'library', 'requisitions', 'projects'].includes(k);
+  // Member giving shows names and amounts: treasurers who may see individual giving only.
+  if (k === 'giving') return access.individual;
   // Projects and investments: leadership overview and HQ Treasury only.
   if (k === 'projects') return financeRole(roleId).isGO || financeRole(roleId).isChurchTreasurer;
   const churchWide = access.views.includes('church');

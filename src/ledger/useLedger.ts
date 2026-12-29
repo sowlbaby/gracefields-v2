@@ -24,9 +24,10 @@ export function useLedger() {
       campaigns: fin.campaigns,
       income: fin.entries,
       isLocked: fin.isLocked,
-      memberBranch: (id) => asLedger(people.find((p) => p.id === id)?.branchId) ?? asLedger(MEMBER_ACCOUNTS.find((a) => a.personId === id)?.branchId),
+      // Home branch from People or the member app; else where they give (newest ledger line).
+      memberBranch: (id) => asLedger(people.find((p) => p.id === id)?.branchId) ?? asLedger(MEMBER_ACCOUNTS.find((a) => a.personId === id)?.branchId) ?? state.ledger.find((l) => l.memberId === id)?.branchId,
     }),
-    [fin.pledges, fin.campaigns, fin.entries, fin.isLocked, people],
+    [fin.pledges, fin.campaigns, fin.entries, fin.isLocked, people, state.ledger],
   );
   const { postLedgerIncome } = fin;
   const run = useCallback(

@@ -342,3 +342,61 @@ describe('member ledger rows', () => {
     assert.ok(memberRows(w.state, 'pm-efua').some((r) => r.line?.source === 'treasurer' && r.status === 'Confirmed'));
   });
 });
+
+describe('finance: payments to confirm and member ledgers', () => {
+  it('desktop roles: the branch treasurer works on their branch, the Church Treasurer on all; others see totals only', async () => {
+    const { ledgerActor } = await import('../actors');
+    assert.deepEqual(ledgerActor('treasurer', 'Mr. Kofi Owusu'), { name: 'Mr. Kofi Owusu', personId: 'pt-kofi-owusu', role: 'branch-treasurer', branchId: 'ahodwo' });
+    assert.equal(ledgerActor('church-treasurer', 'Mr. Kwame Adjei').role, 'hq-finance');
+    for (const r of ['hq-finance', 'pastor', 'leadership', 'admin', 'counter', 'assimilation'] as const) assert.ok(!['branch-treasurer', 'hq-finance'].includes(ledgerActor(r, 'Someone').role), r);
+  });
+
+  it('7. a treasurer cannot open another branch’s member ledger by its address', async () => {
+    const { ledgerActor } = await import('../actors');
+    const { w, ctx } = world();
+    const b1 = ledgerActor('treasurer', 'Mr. Kofi Owusu');
+    const other = { ...ctx(), memberBranch: () => 'branch-1' as const };
+    assert.equal(openLedger(w.state, b1, 'pm-b1', other, AT).ok, false);
+    assert.equal(canSeeMember(b1, 'pm-b1', other), false);
+  });
+
+  it('nobody confirms a payment in their own name, matched by name when the record is not known', async () => {
+    const { isOwn } = await import('../rules');
+    const { w } = world();
+    assert.ok(isOwn(w.state, { name: 'Mr. Kofi Owusu', role: 'branch-treasurer', branchId: 'ahodwo' }, 'p-999', 'Kofi Owusu'));
+    assert.ok(!isOwn(w.state, { name: 'Mr. Kofi Owusu', role: 'branch-treasurer', branchId: 'ahodwo' }, 'p-5', 'Kofi Agyemang'));
+  });
+
+  it('statement matching: Kofi’s split is on the MoMo statement exactly; Yaw’s transfer is not there', async () => {
+    const { statementFor, statementMatches } = await import('../statement');
+    const { w } = world();
+    const kofi = w.state.submissions.find((x) => x.clientKey === 'seed-kofi')!;
+    const yaw = w.state.submissions.find((x) => x.clientKey === 'seed-yaw')!;
+    assert.equal(statementMatches(kofi, statementFor(kofi, w.income, w.state)).exact.length, 1);
+    assert.equal(statementMatches(yaw, statementFor(yaw, w.income, w.state)).exact.length, 0);
+    const efua = w.state.submissions.find((x) => x.clientKey === 'seed-efua')!;
+    assert.deepEqual(statementFor(efua, w.income, w.state), [], 'cash has no statement');
+  });
+
+  it('a tithe the treasurer is about to enter shows the member’s waiting log, and confirming it counts once', async () => {
+    const { waitingLike } = await import('../rules');
+    const { w, ctx, apply } = world();
+    const r = ok(logPayment(w.state, tithe({ method: 'cash', reference: undefined, total: 20000, items: [{ purpose: 'tithe', amount: 20000, month: '2026-12' }] }), ABENA, ctx(), AT));
+    apply(r);
+    const like = waitingLike(w.state, { memberId: 'pm-abena', amount: 20000, date: '2026-12-22' });
+    assert.deepEqual(like.map((x) => x.id), [r.submission.id]);
+    const books = booked(w.income, 'pm-abena', 'Tithes');
+    apply(ok(confirm(w.state, r.submission.id, treasurer, ctx(), AT)));
+    assert.equal(booked(w.income, 'pm-abena', 'Tithes'), books + 20000);
+    assert.equal(waitingLike(w.state, { memberId: 'pm-abena', amount: 20000, date: '2026-12-22' }).length, 0);
+  });
+
+  it('every finance reversal is a request a second person approves, in an open week too', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/context/FinanceContext.tsx', 'utf8');
+    const body = src.slice(src.indexOf('const reverseEntry = useCallback'), src.indexOf('const decideReversal = useCallback'));
+    assert.doesNotMatch(body, /return 'reversed'/);
+    assert.match(body, /status: 'Pending'/);
+    assert.match(src.slice(src.indexOf('const decideReversal = useCallback')), /You cannot approve your own request/);
+  });
+});

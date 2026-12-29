@@ -1,3 +1,7 @@
+import { confirm as confirmLog, waitingLike } from '../ledger/rules';
+import { ledgerActor } from '../ledger/actors';
+import { nowAt } from '../ledger/store';
+import { useLedger } from '../ledger/useLedger';
 import { KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Download, Plus, Send, Trash2, Upload, UserRound, X } from 'lucide-react';
@@ -43,6 +47,7 @@ export function BulkTithePage() {
   const access = financeAccess(roleId);
   const individual = useIndividualGiving();
   const { entries, addEntries, isLocked } = useFinance();
+  const ledgerRun = useLedger();
   const { people } = usePeople();
   const [rows, setRows] = useState<Row[]>(() => [blank(), blank(), blank()]);
   const [tried, setTried] = useState(false);
@@ -89,15 +94,33 @@ export function BulkTithePage() {
   // Duplicate checks: same member twice in this batch, or already tithed that day.
   const counts = new Map<string, number>();
   filled.forEach((r) => r.giver && counts.set(r.giver.id, (counts.get(r.giver.id) ?? 0) + 1));
+  // A member who already logged this tithe in the app: posting confirms their log instead, so it counts once.
+  const loggedOf = (r: Row) => {
+    const amount = parseGhs(r.amount);
+    if (!r.giver || r.anonymous || !amount) return undefined;
+    return waitingLike(ledgerRun.state, { memberId: r.giver.id, amount, date: r.date, reference: r.reference.trim() || undefined }).find((x) => x.items.length === 1 && x.items[0].purpose === 'tithe');
+  };
   const warningOf = (r: Row) => {
     if (!r.giver) return '';
+    if (loggedOf(r)) return 'Logged in the member app: posting confirms their log';
     if ((counts.get(r.giver.id) ?? 0) > 1) return 'Listed twice in this batch';
     const prior = entries.find((e) => e.giverId === r.giver!.id && e.category === 'Tithes' && e.date === r.date && e.status !== 'Reversed');
     return prior ? `Already has a tithe on this date (${fmtGhs(prior.amount)})` : '';
   };
 
   const post = () => {
-    const list = filled.map((r) => ({
+    const actor = ledgerActor(roleId, role.personaName);
+    let confirmed = 0;
+    const refused: string[] = [];
+    const fresh = filled.filter((r) => {
+      const sub = loggedOf(r);
+      if (!sub) return true;
+      const done = ledgerRun.run(confirmLog(ledgerRun.read(), sub.id, actor, ledgerRun.ctx(), nowAt()));
+      if (done.ok) confirmed++;
+      else refused.push(`${sub.memberName}: ${done.why}`);
+      return false;
+    });
+    const list = fresh.map((r) => ({
       ledgerId: ledger as LedgerId,
       type: 'Income' as const,
       date: r.date,
@@ -111,11 +134,11 @@ export function BulkTithePage() {
       source: 'Bulk tithe' as const,
       recordedBy: role.personaName,
     }));
-    addEntries(list);
+    if (list.length) addEntries(list);
     setConfirm(false);
     setTried(false);
     setRows([blank(), blank(), blank()]);
-    showToast(`Batch posted · ${list.length} tithes · ${fmtGhs(total)}`);
+    showToast([`Batch posted · ${list.length} tithes`, confirmed ? `${confirmed} confirmed from the member app` : '', refused.length ? `Not confirmed: ${refused.join('; ')}` : '', fmtGhs(total)].filter(Boolean).join(' · '));
   };
 
   const downloadTemplate = () =>

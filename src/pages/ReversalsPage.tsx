@@ -70,8 +70,8 @@ export function ReversalsPage() {
       <FinanceHeroCard
         title="Reversals and approvals"
         chip={`${list.filter((r) => r.status === 'Pending').length + pendingExpenses.length} waiting`}
-        subtitle="Corrections to locked weeks and expenses over the limit. Nothing is deleted; originals stay visible."
-        tooltip={`A locked week keeps its figures. An approved reversal posts a matching negative entry in the current open week (week ${CURRENT_WEEK}), plus an optional corrected entry. Branch: Church Treasurer approves. HQ Central: General Overseer approves.`}
+        subtitle="Every reversal and expenses over the limit, each approved by a second person. Nothing is deleted; originals stay visible."
+        tooltip={`Closed weeks keep their figures. An approved reversal posts a matching negative entry in the current open week (week ${CURRENT_WEEK}), plus an optional corrected entry. Branch: Church Treasurer approves. HQ Central: General Overseer approves.`}
         toolbar={access.views.length > 1 ? <LevelSwitcher views={access.views} value={view} onChange={setView} /> : <LedgerChip v={view} />}
         overlapBelow
       />
