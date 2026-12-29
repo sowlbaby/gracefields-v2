@@ -24,7 +24,7 @@ import { useSettingValue } from '../../settings/useProcessRules';
 import { scopeName } from '../../settings/branches';
 import { CompactContext } from '../communication/compact';
 import { PinGate } from '../../components/member/PinGate';
-import { useChatOn, useMemberAccount, useTabOn } from '../../member/useMemberApp';
+import { showsGiving, useChatOn, useMemberAccount, useTabOn } from '../../member/useMemberApp';
 import { showPhone } from '../../member/signin';
 import { InstallApp } from '../../components/member/InstallApp';
 import { SignOutSheet } from '../../components/member/SignOutSheet';
@@ -132,7 +132,7 @@ export function MemberHomePage() {
   const branchName = scopeName(account.branchId);
   // What the member can see and do comes from Settings > Member portal for their branch.
   // Ages 13 to 17 and visitors never see giving.
-  const showGiving = useSettingValue<boolean>('portal.giving', branchName) && account.kind === 'member';
+  const showGiving = showsGiving(account, useSettingValue<boolean>('portal.giving', branchName));
   const allowPrayer = useSettingValue<boolean>('portal.prayer', branchName);
   const [signingOut, setSigningOut] = useState(false);
   useRecords();

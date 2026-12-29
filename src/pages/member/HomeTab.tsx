@@ -13,7 +13,7 @@ import { finishList, profileOf, useRecords } from '../../member/records';
 import { balanceOf } from '../../data/eventRegData';
 import { nextService } from '../../member/checkin';
 import { useMemberCheckIn } from '../../member/useCheckIn';
-import { useMemberAccount, useTabOn } from '../../member/useMemberApp';
+import { showsGiving, useMemberAccount, useTabOn } from '../../member/useMemberApp';
 import { scopeName } from '../../settings/branches';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { memberServices } from '../../member/services';
@@ -90,7 +90,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
   const branch = scopeName(a.branchId);
   const allowPrayer = useSettingValue<boolean>('portal.prayer', branch);
   // Ages 13 to 17 and visitors never see giving.
-  const showGiving = useSettingValue<boolean>('portal.giving', branch) && a.kind === 'member';
+  const showGiving = showsGiving(a, useSettingValue<boolean>('portal.giving', branch));
   const onlineGiving = useSettingValue<boolean>('portal.onlineGiving');
   const visitor = a.kind === 'visitor';
 

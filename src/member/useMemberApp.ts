@@ -4,7 +4,7 @@ import { useSettingValue } from '../settings/useProcessRules';
 import { scopeName } from '../settings/branches';
 import { useSettings } from '../context/SettingsContext';
 import { isFeatureOn } from '../settings/resolver';
-import { ScopeId } from '../settings/types';
+import { ScopeId, Snapshot } from '../settings/types';
 
 /** The signed in member's account (Kofi for the role switcher's Member persona). */
 export function useMemberAccount(): MemberAccount {
@@ -30,8 +30,13 @@ const TAB_FEATURE: Record<string, string> = {
 };
 
 /** Check 11: a feature switched off for the member's branch disappears, and its address does not open. */
+export const memberTabOn = (state: Snapshot, a: MemberAccount, tab: string) => !TAB_FEATURE[tab] || isFeatureOn(state, TAB_FEATURE[tab], a.branchId as ScopeId);
+
 export function useTabOn(): (tab: string) => boolean {
   const a = useMemberAccount();
   const { state } = useSettings();
-  return (tab) => !TAB_FEATURE[tab] || isFeatureOn(state, TAB_FEATURE[tab], a.branchId as ScopeId);
+  return (tab) => memberTabOn(state, a, tab);
 }
+
+/** Check 9: giving shows only for members, when the branch allows it. Ages 13 to 17 and visitors never see it. */
+export const showsGiving = (a: MemberAccount, portalGiving: boolean) => portalGiving && a.kind === 'member';

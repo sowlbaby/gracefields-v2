@@ -26,7 +26,7 @@ Date: 26 December 2026. One audit for both instructions: `docs/member-portal-spe
 | 8 | Chat: communication chat reused in the portal; Phase 8 checks and under 18 rules | Half finished |
 | 9 | Online giving (needs church approval) | Not started |
 | 9 | Twi (all wording is in the wording file; no translation yet) | Not started |
-| 10 | Part 13 checks and full regression | Not started |
+| 10 | Part 13 checks and full regression: 13 pass, check 12 needs real phones (`docs/member-portal-checks.md`, 29 Dec 2026) | Finished |
 | – | Low data mode (Part 10): Me > Data use; follows Data Saver or 2G, or always on or off (28 Dec 2026) | Finished |
 
 Phases 1 and 2 are pushed (dc2e4c1). Phases 3 and 4 are committed locally only (1aad748).
