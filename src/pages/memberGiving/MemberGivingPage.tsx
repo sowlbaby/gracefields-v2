@@ -1,6 +1,6 @@
 import { ReactNode, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, CheckCheck, Clock, Copy, Inbox, ListChecks, LucideIcon, MessageCircleQuestion, Users } from 'lucide-react';
+import { AlertTriangle, CheckCheck, HeartHandshake, Clock, Copy, Inbox, ListChecks, LucideIcon, MessageCircleQuestion, Users } from 'lucide-react';
 import { FinanceToast } from '../../components/finance/FinanceRecordActions';
 import { inputClass, primaryButton } from '../../components/finance/financeForm';
 import { FinCard, FinanceHeroCard, KpiTile, useToast } from '../../components/finance/financeUi';
@@ -14,12 +14,14 @@ import { nowAt } from '../../ledger/store';
 import { Actor, METHOD_WORDS, PURPOSE_WORDS, PayMethod, Purpose } from '../../ledger/types';
 import { useLedger } from '../../ledger/useLedger';
 import { MemberLedgers } from './MemberLedgers';
+import { WelfareDues } from './WelfareDues';
 import { Pill, SubmissionDrawer, purposesOf } from './parts';
 
-type Section = 'confirm' | 'ledgers';
+type Section = 'confirm' | 'ledgers' | 'dues';
 const MENU: { id: Section; label: string; path: string; icon: LucideIcon }[] = [
   { id: 'confirm', label: 'Payments to confirm', path: '/finance/member-giving', icon: Inbox },
   { id: 'ledgers', label: 'Member ledgers', path: '/finance/member-giving/ledgers', icon: Users },
+  { id: 'dues', label: 'Welfare dues', path: '/finance/member-giving/dues', icon: HeartHandshake },
 ];
 
 /** Finance > Member giving: the side submenu and the section. Only treasurers who may see giver names open it. */
@@ -52,7 +54,7 @@ export function MemberGivingPage({ section }: { section: Section }) {
             })}
           </ul>
         </nav>
-        <div className="min-w-0">{section === 'confirm' ? <PaymentsToConfirm actor={actor} /> : <MemberLedgers actor={actor} memberId={memberId} />}</div>
+        <div className="min-w-0">{section === 'confirm' ? <PaymentsToConfirm actor={actor} /> : section === 'dues' ? <WelfareDues actor={actor} /> : <MemberLedgers actor={actor} memberId={memberId} />}</div>
       </div>
     </div>
   );

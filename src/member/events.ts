@@ -1,12 +1,12 @@
 import { BRANCHES, ChurchEvent, SVC_TODAY, Scope, Ticket, eventSetup } from '../data/servicesData';
 import { NewRegistrant } from '../context/EventRegContext';
 import { Registration, RegStatus } from '../data/eventRegData';
-import { MEMBER_ACCOUNTS, MemberAccount } from './accounts';
+import { MEMBER_ACCOUNTS, MemberAccount, regPersonId } from './accounts';
 import { householdOf } from './family';
 import { scopeName } from '../settings/branches';
 
 /** Kofi's bookings were made against his People record (p-5); everyone else uses their account's person id. */
-export const regPersonId = (a: MemberAccount) => (a.userId === 'u-agyemang' ? 'p-5' : a.personId);
+export { regPersonId };
 /** The phone his bookings carry, so the event team sees one number. */
 const regPhone = (a: MemberAccount) => (a.userId === 'u-agyemang' ? '024 412 0412' : a.phone);
 

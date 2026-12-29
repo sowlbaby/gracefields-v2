@@ -532,3 +532,71 @@ describe('pledge changes', () => {
     assert.ok(changePledge(w.state, abena, 0, ABENA, AT).ok);
   });
 });
+
+describe('welfare dues', () => {
+  const plan = (s: GivingState) => s.duesPlans.find((p) => p.id === SAMPLE_DUES_PLAN)!;
+
+  it('only finance excuses a member, with a private reason; the member sees Not required for those months only', async () => {
+    const { exemptMember } = await import('../rules');
+    const { w, ctx } = world();
+    const input = { memberId: 'pm-abena', planId: SAMPLE_DUES_PLAN, from: '2027-01', to: '2027-03', reason: '' };
+    assert.match((exemptMember(w.state, input, treasurer, ctx(), AT) as { why: string }).why, /reason/);
+    assert.equal(exemptMember(w.state, { ...input, reason: 'x' }, ABENA, ctx(), AT).ok, false);
+    assert.equal(exemptMember(w.state, { ...input, reason: 'x' }, B1_TREASURER, ctx(), AT).ok, false, 'another branch');
+    const r = ok(exemptMember(w.state, { ...input, reason: 'Hospital stay' }, treasurer, ctx(), AT));
+    const grid = duesMonths(r.state, 'pm-abena', plan(r.state), '2027');
+    assert.deepEqual(grid.slice(0, 4).map((m) => m.state), ['Not required', 'Not required', 'Not required', 'Not paid']);
+    assert.ok(!JSON.stringify(r.state.audit[0]).includes('Hospital'), 'the reason is not in the audit trail');
+    assert.equal(exemptMember(r.state, { ...input, from: '2027-02', to: undefined, reason: 'again' }, treasurer, ctx(), AT).ok, false, 'no overlap');
+  });
+
+  it('ending an exemption brings the member back from the next month', async () => {
+    const { endExemption, duesRow } = await import('../rules');
+    const { w, ctx } = world();
+    assert.ok(duesRow(w.state, 'p-6', plan(w.state), TODAY).exempt, 'sample: Yaw Darko is excused');
+    const r = ok(endExemption(w.state, 'dx-sample', '2026-11', treasurer, ctx(), AT));
+    const row = duesRow(r.state, 'p-6', plan(r.state), TODAY);
+    assert.equal(row.exempt, false);
+    assert.equal(duesMonths(r.state, 'p-6', plan(r.state), '2026')[11].state, 'Not paid');
+  });
+
+  it('a member’s dues row: paid up to, months paid and months left', async () => {
+    const { duesRow } = await import('../rules');
+    const { w } = world();
+    const abena = duesRow(w.state, 'pm-abena', plan(w.state), TODAY);
+    assert.equal(abena.upTo, '2026-12');
+    assert.equal(abena.paidThisYear, 3);
+    assert.equal(abena.left, 0);
+    const kofi = duesRow(w.state, 'p-5', plan(w.state), TODAY);
+    assert.ok(kofi.left > 0, 'Kofi’s dues are waiting');
+    assert.ok(kofi.waiting > 0);
+  });
+
+  it('plans: HQ finance only; editing never changes the rate or start; new plans start this month or later', async () => {
+    const { savePlan } = await import('../rules');
+    const { w } = world();
+    const p = plan(w.state);
+    assert.equal(savePlan(w.state, { ...p, name: 'Dues' }, treasurer, AT, TODAY).ok, false);
+    const r = ok(savePlan(w.state, { id: p.id, name: 'Welfare fund dues', covers: p.covers, branches: 'all', often: 'Quarterly', minAge: 18, start: '2020-01', amount: 1 }, hq, AT, TODAY));
+    assert.deepEqual(r.plan.rates, p.rates);
+    assert.equal(r.plan.start, p.start);
+    assert.equal(r.plan.often, 'Quarterly');
+    assert.match((savePlan(w.state, { name: 'Youth dues', covers: '', branches: ['ahodwo'], start: '2026-11', amount: 1000 }, hq, AT, TODAY) as { why: string }).why, /this month or later/);
+    assert.ok(savePlan(w.state, { name: 'Youth dues', covers: '', branches: ['ahodwo'], start: '2027-01', amount: 1000 }, hq, AT, TODAY).ok);
+  });
+
+  it('collected against expected counts only months due so far and leaves out excused months', async () => {
+    const { duesCollected } = await import('../rules');
+    const { w } = world();
+    const abena = duesCollected(w.state, plan(w.state), ['pm-abena'], '2026', TODAY);
+    assert.deepEqual(abena, { expected: 7500, collected: 7500 });
+    const yaw = duesCollected(w.state, plan(w.state), ['p-6'], '2026', TODAY);
+    assert.equal(yaw.expected, 2500, 'October only: November and December are excused');
+  });
+
+  it('dues never decide who receives welfare help: the care code does not read dues', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const files = readdirSync('src/care').filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
+    for (const f of files) assert.doesNotMatch(readFileSync(`src/care/${f}`, 'utf8'), /ledger\/|duesMonths|paidUpTo|duesRow/, f);
+  });
+});

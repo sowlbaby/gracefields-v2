@@ -54,7 +54,9 @@ export function sampleGiving(entries: Income[], pledges: Pledge[], campaigns: Ca
       'pl-member-abena': { schedule: 'monthly', reminders: false },
       'pl-member-kwame': { schedule: 'monthly', reminders: true },
     },
-    duesPlans: [{ id: SAMPLE_DUES_PLAN, name: 'Welfare dues', rates: [{ from: '2026-10', amount: 2500 }], covers: 'Support for members at bereavement, hospital stays and weddings', start: '2026-10', branches: 'all' }],
+    duesPlans: [{ id: SAMPLE_DUES_PLAN, name: 'Welfare dues', rates: [{ from: '2026-10', amount: 2500 }], covers: 'Support for members at bereavement, hospital stays and weddings', start: '2026-10', branches: 'all', often: 'Monthly', minAge: 18 }],
+    // One member excused for a time. The reason is private to finance.
+    exemptions: [{ id: 'dx-sample', memberId: 'p-6', planId: SAMPLE_DUES_PLAN, from: '2026-11', to: '2027-04', reason: 'Out of work since October', by: 'Mr. Kofi Owusu' }],
   };
   // Every named tithe, welfare and pledge income already in Finance (entered by treasurers).
   state = recordManyFromIncome(state, entries);

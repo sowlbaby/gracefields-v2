@@ -93,7 +93,7 @@ export function GivingTab({ person }: { person: Person }) {
 
       <div className="grid gap-3 p-sm:grid-cols-3" data-giving-tiles>
         <Tile icon={HandCoins} soft="bg-p-soft-blue" label="Tithes" value={money(t.tithe)} detail={`Paid in ${year}`} onClick={() => navigate('/mobile/member?tab=ledger')} data="tithe" />
-        <Tile icon={HeartHandshake} soft="bg-p-soft-amber" label="Welfare dues" value={exempt ? 'Not required' : upTo ? `Up to ${monthName(upTo)}` : 'Not paid yet'} detail={plan && !exempt ? `${fmtGhs(rateFor(plan, THIS_MONTH))} a month` : ''} onClick={() => navigate('/mobile/member?tab=ledger')} data="welfare" />
+        <Tile icon={HeartHandshake} soft="bg-p-soft-amber" label="Welfare dues" value={exempt ? 'Not required' : upTo ? `Up to ${monthName(upTo)}` : 'Not paid yet'} detail={plan && !exempt ? `${fmtGhs(rateFor(plan, THIS_MONTH))} a month` : ''} onClick={() => navigate('/mobile/member?tab=dues')} data="welfare" />
         <Tile icon={Target} soft="bg-p-soft-lemon" label="Pledges" value={mine.length ? `${money(paid)} of ${money(pledged)}` : 'No pledges'} detail={mine.length ? `Left to give ${money(Math.max(0, pledged - paid))}` : ''} onClick={() => navigate('/mobile/member?tab=pledges')} data="pledge" />
       </div>
 

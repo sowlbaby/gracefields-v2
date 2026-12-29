@@ -14,27 +14,29 @@ import { nowAt } from '../../ledger/store';
 import { Actor, METHOD_WORDS, ONLINE, PURPOSE_CATEGORY, PURPOSE_WORDS, PayMethod, Purpose } from '../../ledger/types';
 import { useLedger } from '../../ledger/useLedger';
 import { filterRows, forWords, memberRows, monthName } from '../../ledger/view';
-import { MEMBER_ACCOUNTS } from '../../member/accounts';
+import { MEMBER_ACCOUNTS, regPersonId } from '../../member/accounts';
 import { ItemsEditor, Pill, Row, SubmissionDrawer, blankDraft, fromDraft, type Draft } from './parts';
 
 const YEAR = DEMO_TODAY.slice(0, 4);
-interface Member {
+export interface Member {
   id: string;
   name: string;
   membershipNo: string;
   phone: string;
   branch?: LedgerId;
+  age?: number;
 }
 
 /** Everyone with a ledger or a member record: People, member app accounts, and givers named on income. */
-function useDirectory(): Member[] {
+export function useDirectory(): Member[] {
   const { people } = usePeople();
   const { state, ctx } = useLedger();
   return useMemo(() => {
     const out = new Map<string, Member>();
     const c = ctx();
-    for (const p of people) if (!p.categories.includes('Child')) out.set(p.id, { id: p.id, name: p.fullName, membershipNo: p.membershipNo, phone: p.phone ?? '', branch: c.memberBranch(p.id) });
-    for (const a of MEMBER_ACCOUNTS) if (a.age >= 18 && !out.has(a.personId)) out.set(a.personId, { id: a.personId, name: a.fullName, membershipNo: a.membershipNo ?? '', phone: a.phone, branch: c.memberBranch(a.personId) });
+    for (const p of people) if (!p.categories.includes('Child')) out.set(p.id, { id: p.id, name: p.fullName, membershipNo: p.membershipNo, phone: p.phone ?? '', branch: c.memberBranch(p.id), age: p.age });
+    // An app account linked to a People record is that person, not a second one.
+    for (const a of MEMBER_ACCOUNTS) if (a.age >= 18 && !out.has(regPersonId(a)) && !out.has(a.personId)) out.set(a.personId, { id: a.personId, name: a.fullName, membershipNo: a.membershipNo ?? '', phone: a.phone, branch: c.memberBranch(a.personId), age: a.age });
     const names = new Map(c.income.filter((e) => e.giverId && e.giverName).map((e) => [e.giverId!, e.giverName!]));
     for (const l of state.ledger) {
       const id = resolveId(state, l.memberId);

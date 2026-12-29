@@ -34,7 +34,7 @@ const select = `${field} font-semibold`;
  * payment details > check and send. It is a claim: it shows as Waiting until finance confirms it.
  * Never asks for a MoMo PIN, card number or password. Without internet it waits on the phone and sends later.
  */
-export function LogPayment({ person, pledgeId: startPledge, onBack }: { person: Person; pledgeId?: string | null; onBack: () => void }) {
+export function LogPayment({ person, pledgeId: startPledge, welfare: startWelfare, onBack }: { person: Person; pledgeId?: string | null; welfare?: string | null; onBack: () => void }) {
   const navigate = useNavigate();
   const { pledges, campaigns } = useFinance();
   const { state, ctx, run, read } = useLedger();
@@ -44,12 +44,20 @@ export function LogPayment({ person, pledgeId: startPledge, onBack }: { person: 
   const [clientKey] = useState(() => `${person.id}-${Date.now().toString(36)}`);
 
   const [step, setStep] = useState<Step>('for');
-  const [total, setTotal] = useState('');
+  // Opened from Welfare dues with months chosen: those months, and what is still to pay for them.
+  const [presetMonths] = useState(() => (startWelfare ? startWelfare.split(',').filter((m) => /^\d{4}-\d{2}$/.test(m)) : []));
+  const [total, setTotal] = useState(() => {
+    const p0 = state.duesPlans[0];
+    if (!presetMonths.length || !p0) return '';
+    const grid = [...new Set(presetMonths.map((m) => m.slice(0, 4)))].flatMap((y) => duesMonths(state, person.id, p0, y));
+    const due = grid.filter((g) => presetMonths.includes(g.month)).reduce((a, g) => a + Math.max(0, g.rate - g.paid), 0);
+    return due ? (due / 100).toFixed(2) : '';
+  });
   // Opened from a pledge ("Pay towards it"): the pledge is already chosen.
-  const [chosen, setChosen] = useState<Purpose[]>(startPledge ? ['pledge'] : []);
+  const [chosen, setChosen] = useState<Purpose[]>(startPledge ? ['pledge'] : presetMonths.length ? ['welfare'] : []);
   const [parts, setParts] = useState<Record<Purpose, string>>({ tithe: '', welfare: '', pledge: '' });
   const [titheMonth, setTitheMonth] = useState(THIS_MONTH);
-  const [welfareMonths, setWelfareMonths] = useState<string[]>([]);
+  const [welfareMonths, setWelfareMonths] = useState<string[]>(presetMonths);
   const [pledgeId, setPledgeId] = useState(startPledge ?? '');
   const [method, setMethod] = useState<PayMethod>('momo');
   const [datePaid, setDatePaid] = useState(DEMO_TODAY);

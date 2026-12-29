@@ -1,6 +1,8 @@
 import { Campaign, LedgerId, Pledge, PledgeFrequency, fmtGhs } from '../data/financeData';
 import {
   Actor,
+  DuesExemption,
+  DuesOften,
   DuesPlan,
   GivingAudit,
   GivingState,
@@ -982,4 +984,101 @@ export function projectTotals(s: GivingState, campaign: Campaign, ctx: Pick<Ctx,
     pledgers: live.length,
     byMonth,
   };
+}
+
+/* ---------------- welfare dues ---------------- */
+
+export const OFTEN_MONTHS: Record<DuesOften, number> = { Monthly: 1, Quarterly: 3, Yearly: 12 };
+const ageOk = (plan: DuesPlan, age?: number) => age === undefined || age >= (plan.minAge ?? 18);
+
+/** Who pays a plan: members of the right age in its branches. */
+export function paysDues(plan: DuesPlan, branch: LedgerId | undefined, age?: number): boolean {
+  return ageOk(plan, age) && (plan.branches === 'all' || (!!branch && plan.branches.includes(branch)));
+}
+
+/** Dues plans are set by HQ finance (Finance settings). */
+export const canManageDues = (a: Actor) => a.role === 'hq-finance';
+
+export type PlanInput = Pick<DuesPlan, 'name' | 'covers' | 'branches' | 'often' | 'minAge'> & { id?: string; start?: string; amount?: number };
+
+/**
+ * A new plan, or changes to one. The amount and start of an existing plan are not changed here: rates
+ * change only through changeRate, from a month onwards, so past months keep what they were.
+ */
+export function savePlan(s: GivingState, input: PlanInput, a: Actor, at: string, today: string): Result<{ plan: DuesPlan }> {
+  if (!canManageDues(a)) return no('Only HQ finance sets dues plans.', 'not-allowed');
+  if (!input.name.trim()) return no('Name the plan.');
+  if (input.branches !== 'all' && !input.branches.length) return no('Choose the whole church or at least one branch.');
+  if (input.minAge !== undefined && (!Number.isInteger(input.minAge) || input.minAge < 0)) return no('Enter the youngest age that pays.');
+  const before = input.id ? s.duesPlans.find((p) => p.id === input.id) : undefined;
+  if (input.id && !before) return no('Plan not found.');
+  if (before) {
+    const plan: DuesPlan = { ...before, name: input.name.trim(), covers: input.covers.trim(), branches: input.branches, often: input.often, minAge: input.minAge };
+    return { ok: true, state: audit({ ...s, duesPlans: s.duesPlans.map((p) => (p.id === plan.id ? plan : p)) }, a.name, 'Changed dues plan', plan.id, at), plan };
+  }
+  if (!input.start || !/^\d{4}-\d{2}$/.test(input.start) || input.start < today.slice(0, 7)) return no('A new plan starts this month or later.');
+  if (!Number.isInteger(input.amount) || !input.amount || input.amount <= 0) return no('Enter the amount a month.');
+  const [id, s1] = next(s, 'dues');
+  const plan: DuesPlan = { id, name: input.name.trim(), covers: input.covers.trim(), branches: input.branches, often: input.often ?? 'Monthly', minAge: input.minAge ?? 18, start: input.start, rates: [{ from: input.start, amount: input.amount }] };
+  return { ok: true, state: audit({ ...s1, duesPlans: [...s1.duesPlans, plan] }, a.name, 'Created dues plan', id, at, undefined, `${fmtGhs(input.amount)} a month from ${input.start}`), plan };
+}
+
+/** Finance excuses a member from dues for a time. The reason is private to finance; the member sees "Not required". */
+export function exemptMember(s: GivingState, input: { memberId: string; planId: string; from: string; to?: string; reason: string }, a: Actor, ctx: Pick<Ctx, 'memberBranch'>, at: string): Result<{ exemption: DuesExemption }> {
+  if (!isFinance(a)) return no('Only finance can do this.', 'not-allowed');
+  const branch = ctx.memberBranch(input.memberId);
+  if (a.role === 'branch-treasurer' && (!branch || !inScope(a, branch))) return no('You can only do this for your own branch.', 'not-allowed');
+  if (!s.duesPlans.some((p) => p.id === input.planId)) return no('Plan not found.');
+  if (!/^\d{4}-\d{2}$/.test(input.from)) return no('Choose the first month.');
+  if (input.to && input.to < input.from) return no('The last month cannot be before the first.');
+  if (!input.reason.trim()) return no('Give the reason. Only finance sees it.');
+  const clash = s.exemptions.some((e) => resolveId(s, e.memberId) === resolveId(s, input.memberId) && e.planId === input.planId && e.from <= (input.to ?? '9999-12') && (!e.to || e.to >= input.from));
+  if (clash) return no('This member is already excused for some of these months.');
+  const [id, s1] = next(s, 'dx');
+  const exemption: DuesExemption = { id, memberId: input.memberId, planId: input.planId, from: input.from, to: input.to || undefined, reason: input.reason.trim(), by: a.name };
+  // The audit names the member and months, never the reason.
+  return { ok: true, state: audit({ ...s1, exemptions: [...s1.exemptions, exemption] }, a.name, 'Excused from dues', input.memberId, at, undefined, `${input.from} to ${input.to ?? 'until ended'}`), exemption };
+}
+
+/** End an exemption after a month (from the next month the member pays again). */
+export function endExemption(s: GivingState, id: string, lastMonth: string, a: Actor, ctx: Pick<Ctx, 'memberBranch'>, at: string): Result<object> {
+  const e = s.exemptions.find((x) => x.id === id);
+  if (!e) return no('Not found.');
+  if (!isFinance(a)) return no('Only finance can do this.', 'not-allowed');
+  const branch = ctx.memberBranch(e.memberId);
+  if (a.role === 'branch-treasurer' && (!branch || !inScope(a, branch))) return no('You can only do this for your own branch.', 'not-allowed');
+  if (lastMonth < e.from) return no('The last month cannot be before the first.');
+  return { ok: true, state: audit({ ...s, exemptions: s.exemptions.map((x) => (x.id === id ? { ...x, to: lastMonth } : x)) }, a.name, 'Ended dues exemption', e.memberId, at, e.to ?? 'until ended', lastMonth) };
+}
+
+/** One member's dues: paid up to, months paid this year, months still to pay up to now, waiting, excused. */
+export function duesRow(s: GivingState, memberId: string, plan: DuesPlan, today: string) {
+  const now = today.slice(0, 7);
+  const year = now.slice(0, 4);
+  const months: { month: string; state: MonthState; rate: number; paid: number }[] = [];
+  for (let y = Number(plan.start.slice(0, 4)); y <= Number(year); y++) months.push(...duesMonths(s, memberId, plan, String(y)));
+  const due = months.filter((m) => m.month <= now);
+  return {
+    upTo: paidUpTo(s, memberId, plan, today),
+    paidThisYear: months.filter((m) => m.month.startsWith(year) && m.state === 'Paid').length,
+    left: due.filter((m) => m.state === 'Not paid' || m.state === 'Part paid' || m.state === 'Waiting').length,
+    owing: due.filter((m) => m.state !== 'Not required').reduce((a, m) => a + Math.max(0, m.rate - m.paid), 0),
+    waiting: due.filter((m) => m.state === 'Waiting').length,
+    exempt: exemptIn(s, memberId, plan.id, now),
+    exemption: s.exemptions.find((e) => resolveId(s, e.memberId) === resolveId(s, memberId) && e.planId === plan.id && e.from <= now && (!e.to || e.to >= now)),
+  };
+}
+
+/** Collected against expected for a year, up to the current month, for the members who pay. */
+export function duesCollected(s: GivingState, plan: DuesPlan, memberIds: string[], year: string, today: string) {
+  const now = today.slice(0, 7);
+  let expected = 0;
+  let collected = 0;
+  for (const id of memberIds)
+    for (const m of duesMonths(s, id, plan, year)) {
+      if (m.month > now || m.state === 'Not required') continue;
+      expected += m.rate;
+      collected += Math.min(m.rate, m.paid);
+    }
+  return { expected, collected };
 }

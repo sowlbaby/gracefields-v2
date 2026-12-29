@@ -115,6 +115,7 @@ export const en = {
   'title.ledger': 'My ledger',
   'title.pledges': 'Pledges',
   'title.pledge': 'Make a pledge',
+  'title.dues': 'Welfare dues',
   'title.details': 'My details',
   'title.preferences': 'Notifications',
   'title.install': 'Install app',

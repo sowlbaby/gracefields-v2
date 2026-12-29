@@ -27,7 +27,7 @@ import { ledgerActor } from '../../ledger/actors';
 import { nowAt } from '../../ledger/store';
 import { METHOD_WORDS, PURPOSE_CATEGORY } from '../../ledger/types';
 import { useLedger } from '../../ledger/useLedger';
-import { MEMBER_ACCOUNTS } from '../../member/accounts';
+import { MEMBER_ACCOUNTS, regPersonId } from '../../member/accounts';
 import { scopeName } from '../../settings/branches';
 
 export interface Giver {
@@ -50,7 +50,7 @@ export function useGiverSearch(query: string, limit = 6): Giver[] {
       .map((p) => ({ id: p.id, name: p.fullName, membershipNo: p.membershipNo, branch: p.branchName }))
       // Members who use the app, so a payment entered here lands in the same ledger they see.
       .concat(
-        MEMBER_ACCOUNTS.filter((a) => a.age >= 18 && !people.some((p) => p.id === a.personId) && (a.fullName.toLowerCase().includes(q) || (a.membershipNo ?? '').toLowerCase().includes(q))).map((a) => ({ id: a.personId, name: a.fullName, membershipNo: a.membershipNo ?? 'Member app', branch: scopeName(a.branchId) })),
+        MEMBER_ACCOUNTS.filter((a) => a.age >= 18 && !people.some((p) => p.id === regPersonId(a)) && (a.fullName.toLowerCase().includes(q) || (a.membershipNo ?? '').toLowerCase().includes(q))).map((a) => ({ id: a.personId, name: a.fullName, membershipNo: a.membershipNo ?? 'Member app', branch: scopeName(a.branchId) })),
       )
       .slice(0, limit);
   }, [people, query, limit]);

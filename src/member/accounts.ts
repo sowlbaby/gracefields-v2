@@ -60,3 +60,6 @@ export const accountOf = (userId?: string) => MEMBER_ACCOUNTS.find((a) => a.user
 export function memberUser(a: MemberAccount): DemoUser {
   return { id: a.userId, name: a.fullName, initials: a.initials, title: a.kind === 'visitor' ? 'Visitor' : `Member · ${a.membershipNo ?? ''}`, personId: a.personId, assignments: [{ roleId: 'member', scope: 'own-record', branchId: a.branchId, start: '2020-01-01' }], twoFactor: false, status: 'Active', lastActive: '' };
 }
+
+/** The People record behind an app account: Kofi's account is his People record p-5; the others are their own. */
+export const regPersonId = (a: MemberAccount) => (a.userId === 'u-agyemang' ? 'p-5' : a.personId);

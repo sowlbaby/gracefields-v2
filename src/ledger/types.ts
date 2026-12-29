@@ -158,9 +158,16 @@ export interface DuesPlan {
   start: string;
   /** Who pays: members aged 18 and over in these branches. */
   branches: 'all' | LedgerId[];
+  /** How often members are asked to pay. Dues are still kept month by month. */
+  often?: DuesOften;
+  /** Youngest age that pays. */
+  minAge?: number;
 }
 
+export type DuesOften = 'Monthly' | 'Quarterly' | 'Yearly';
+
 export interface DuesExemption {
+  id: string;
   memberId: string;
   planId: string;
   from: string;
