@@ -163,7 +163,7 @@ export const reportDue = (w: number, ledgerId?: string) => {
 
 /* ---------------- entries ---------------- */
 
-export type EntrySource = 'Manual' | 'Collection sheet' | 'Bulk tithe' | 'Online';
+export type EntrySource = 'Manual' | 'Collection sheet' | 'Bulk tithe' | 'Online' | 'Member portal';
 export type EntryStatus = 'Posted' | 'Reversed' | 'Pending approval' | 'Rejected';
 
 export interface Attachment {
@@ -965,6 +965,7 @@ export const INITIAL_CAMPAIGNS: Campaign[] = [
   { id: 'camp-building', name: 'Building fund', purpose: 'New Ahodwo auditorium and Branch 6 roofing', target: 50000000, start: '2026-01-01', end: '2027-06-30' },
   { id: 'camp-missions', name: 'Missions 2026', purpose: 'Northern outreach crusades and church plants', target: 12000000, start: '2026-03-01', end: '2026-12-31' },
   { id: 'camp-anniversary', name: '40th Anniversary', purpose: 'Anniversary celebrations, March 2027', target: 8000000, start: '2026-09-01', end: '2027-03-31' },
+  { id: 'camp-ahodwo-children', name: "Ahodwo children's block", purpose: 'Two classrooms and a crèche for Sunday school', target: 6000000, start: '2026-10-01', end: '2027-09-30' },
 ];
 
 const giverKey = (n: string) => `giver-${n.toLowerCase().replace(/\s+/g, '-')}`;
@@ -984,6 +985,9 @@ const seedPledges = (): Pledge[] => {
   add('camp-missions', GIVERS.slice(10, 20), 600, 3000, '2026-03-01', '2026-12-31');
   add('camp-anniversary', GIVERS.slice(18, 26), 400, 2000, '2026-09-01', '2027-03-31');
   list.push({ id: 'pl-member-kofi', campaignId: 'camp-building', personId: 'p-5', personName: 'Kofi Agyemang', amount: 240000, frequency: 'Monthly', start: '2026-01-01', end: '2026-12-31', paidBefore: 160000, createdBy: 'Mr. Emmanuel Kusi', createdAt: '2026-01-04T10:00:00Z' });
+  // Member giving samples: one pledge kept up to date, and a visitor's pledge part paid.
+  list.push({ id: 'pl-member-abena', campaignId: 'camp-anniversary', personId: 'pm-abena', personName: 'Abena Owusu', amount: 70000, frequency: 'Monthly', start: '2026-09-01', end: '2027-03-31', paidBefore: 10000, createdBy: 'Abena Owusu', createdAt: '2026-09-06T10:00:00.000Z' });
+  list.push({ id: 'pl-member-kwame', campaignId: 'camp-ahodwo-children', personId: 'pm-kwame', personName: 'Kwame Boakye', amount: 200000, frequency: 'Monthly', start: '2026-10-01', end: '2027-02-28', paidBefore: 0, createdBy: 'Mr. Kofi Owusu', createdAt: '2026-10-04T11:30:00.000Z' });
   return list;
 };
 export const INITIAL_PLEDGES: Pledge[] = seedPledges();

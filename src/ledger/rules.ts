@@ -1,0 +1,732 @@
+import { Campaign, LedgerId, Pledge, fmtGhs } from '../data/financeData';
+import {
+  Actor,
+  DuesPlan,
+  GivingAudit,
+  GivingState,
+  Income,
+  LedgerEntry,
+  LedgerReversal,
+  LedgerSource,
+  METHOD_FINANCE,
+  MonthState,
+  ONLINE,
+  PURPOSE_CATEGORY,
+  PayMethod,
+  PaymentSubmission,
+  PledgeChange,
+  Proof,
+  Purpose,
+  SubmissionItem,
+  SubmissionStatus,
+} from './types';
+
+/**
+ * The member giving rules. Every function is pure: it takes the state and returns a new one,
+ * plus any income records to add to Finance. Confirming adds both or neither.
+ * SERVER: each check here runs again on the server; hiding a button is not enough.
+ */
+
+export type Result<T> = ({ ok: true; state: GivingState } & T) | { ok: false; why: string; code?: 'duplicate-ref' | 'maybe-duplicate' | 'over-pledge' | 'not-allowed' };
+
+/** What the rules need from Finance and People. */
+export interface Ctx {
+  today: string;
+  pledges: Pledge[];
+  campaigns: Campaign[];
+  /** Existing income records, to keep every payment counted once. */
+  income: Income[];
+  /** Weeks or months already submitted or closed: late confirmations post to the open period. */
+  isLocked: (ledgerId: LedgerId, date: string) => boolean;
+  /** The member's home branch, for who may see their ledger. */
+  memberBranch: (memberId: string) => LedgerId | undefined;
+}
+
+export const FLAG_DAYS = 3;
+export const PROOF_MAX_KB = 5 * 1024;
+export const PROOF_LINK_MINUTES = 5;
+const LIVE: SubmissionStatus[] = ['Waiting', 'Need more details'];
+
+const no = (why: string, code?: Extract<Result<object>, { ok: false }>['code']) => ({ ok: false as const, why, code });
+const sum = (list: { amount: number }[]) => list.reduce((a, x) => a + x.amount, 0);
+const day = (iso: string) => iso.slice(0, 10);
+
+export function emptyState(): GivingState {
+  return { seq: 0, submissions: [], ledger: [], reversals: [], merged: {}, pledgeTerms: {}, pledgeChanges: [], projects: {}, duesPlans: [], exemptions: [], queries: [], audit: [] };
+}
+
+/** References are unique per way of paying, ignoring spaces, dashes and capitals. */
+export const normRef = (ref: string) => ref.replace(/[\s-]+/g, '').toLowerCase();
+
+/** The member record a merged id now points to. */
+export function resolveId(s: GivingState, id: string): string {
+  let cur = id;
+  for (let i = 0; i < 10 && s.merged[cur]; i++) cur = s.merged[cur];
+  return cur;
+}
+
+function audit(s: GivingState, by: string, action: string, target: string, at: string, before?: string, after?: string): GivingState {
+  const row: GivingAudit = { at, by, action, target, before, after };
+  return { ...s, audit: [row, ...s.audit] };
+}
+
+function next(s: GivingState, prefix: string): [string, GivingState] {
+  return [`${prefix}-${s.seq + 1}`, { ...s, seq: s.seq + 1 }];
+}
+
+/* ---------------- who may do what ---------------- */
+
+export const isFinance = (a: Actor) => a.role === 'branch-treasurer' || a.role === 'hq-finance';
+
+/** Finance work for one branch: HQ finance everywhere, a branch treasurer for their own branch only. */
+export const inScope = (a: Actor, branchId: LedgerId | undefined) => a.role === 'hq-finance' || (a.role === 'branch-treasurer' && !!branchId && a.branchId === branchId);
+
+/**
+ * Who may see one member's ledger, statement or proof: the member, their branch treasurer, HQ finance.
+ * Admin, pastors and leaders see totals only.
+ */
+export function canSeeMember(a: Actor, memberId: string, ctx: Pick<Ctx, 'memberBranch'>): boolean {
+  if (a.role === 'member') return !!a.personId && a.personId === memberId;
+  return inScope(a, ctx.memberBranch(memberId));
+}
+
+/** Opening someone else's ledger is recorded. */
+export function openLedger(s: GivingState, a: Actor, memberId: string, ctx: Pick<Ctx, 'memberBranch'>, at: string): Result<{ lines: LedgerEntry[] }> {
+  if (!canSeeMember(a, memberId, ctx)) return no('You cannot open this ledger.', 'not-allowed');
+  const state = a.personId === memberId ? s : audit(s, a.name, 'Opened ledger', memberId, at);
+  return { ok: true, state, lines: ledgerOf(s, memberId) };
+}
+
+/** Proof images open through a link that expires after a few minutes. */
+export function proofLink(s: GivingState, a: Actor, submissionId: string, ctx: Pick<Ctx, 'memberBranch'>, at: string): Result<{ url: string; expires: string }> {
+  const sub = s.submissions.find((x) => x.id === submissionId);
+  if (!sub?.proof) return no('No screenshot.');
+  const allowed = canSeeMember(a, sub.memberId, ctx) || inScope(a, sub.branchId);
+  if (!allowed) return no('You cannot open this screenshot.', 'not-allowed');
+  const expires = new Date(Date.parse(at) + PROOF_LINK_MINUTES * 60000).toISOString();
+  // SERVER: a signed, private storage link. In the browser it only names the file.
+  const url = `proof:${sub.proof.id}?until=${encodeURIComponent(expires)}`;
+  return { ok: true, state: audit(s, a.name, 'Opened screenshot', sub.id, at), url, expires };
+}
+
+export function proofProblem(p: Pick<Proof, 'kind' | 'sizeKb'>): string {
+  if (!['jpg', 'png', 'pdf'].includes(p.kind)) return 'Use a JPG, PNG or PDF.';
+  if (p.sizeKb > PROOF_MAX_KB) return 'The file must be 5 MB or smaller.';
+  return '';
+}
+
+/* ---------------- pledges ---------------- */
+
+/** What the member has pledged now: the original, or the last agreed change. */
+export function pledgeAmount(s: GivingState, p: Pledge): number {
+  const done = s.pledgeChanges.filter((c) => c.pledgeId === p.id && (c.status === 'Done' || c.status === 'Agreed'));
+  return done.length ? done[done.length - 1].to : p.amount;
+}
+
+/** Paid towards a pledge: paper records before the system, plus confirmed ledger lines. */
+export function pledgePaid(s: GivingState, p: Pledge): number {
+  return p.paidBefore + sum(s.ledger.filter((l) => l.pledgeId === p.id));
+}
+
+export function projectStatus(s: GivingState, campaignId: string) {
+  return s.projects[campaignId]?.status ?? 'Open';
+}
+
+/** The member's own pledges they can still pay towards (a closed project still takes payments). */
+export function openPledges(s: GivingState, memberId: string, ctx: Pick<Ctx, 'pledges'>): Pledge[] {
+  return ctx.pledges.filter((p) => resolveId(s, p.personId) === resolveId(s, memberId) && !['Cancelled', 'Draft'].includes(projectStatus(s, p.campaignId)) && pledgeAmount(s, p) > pledgePaid(s, p));
+}
+
+/* ---------------- logging a payment ---------------- */
+
+export interface LogInput {
+  clientKey: string;
+  memberId: string;
+  memberName: string;
+  branchId: LedgerId;
+  method: PayMethod;
+  datePaid: string;
+  items: SubmissionItem[];
+  total: number;
+  reference?: string;
+  senderName?: string;
+  service?: string;
+  receivedBy?: string;
+  envelope?: string;
+  proof?: Proof;
+  /** The member checked the duplicate warning and it is a different payment. */
+  sure?: boolean;
+}
+
+function itemsProblem(s: GivingState, items: SubmissionItem[], total: number, memberId: string, ctx: Pick<Ctx, 'pledges'>): string {
+  if (!items.length) return 'Choose what it is for.';
+  if (!Number.isInteger(total) || total <= 0) return 'Enter the amount.';
+  for (const it of items) {
+    if (!Number.isInteger(it.amount) || it.amount <= 0) return 'Each part needs an amount.';
+    if (it.purpose === 'tithe' && !/^\d{4}-\d{2}$/.test(it.month ?? '')) return 'Choose the month the tithe is for.';
+    if (it.purpose === 'welfare' && !it.months?.length) return 'Choose the month or months for welfare dues.';
+    if (it.purpose === 'pledge' && !it.projectId) {
+      const open = openPledges(s, memberId, ctx);
+      if (!open.some((p) => p.id === it.pledgeId)) return 'Choose one of your open pledges.';
+    }
+  }
+  if (sum(items) !== total) return `The parts add up to ${fmtGhs(sum(items))}, not ${fmtGhs(total)}.`;
+  return '';
+}
+
+/** Is this reference already used, by a payment someone logged or by income Finance recorded? */
+function refTaken(s: GivingState, method: PayMethod, ref: string, ctx: Pick<Ctx, 'income'>, except?: string): boolean {
+  const key = normRef(ref);
+  if (s.submissions.some((x) => x.id !== except && x.reference && x.method === method && normRef(x.reference) === key && !['Cancelled', 'Not confirmed'].includes(x.status))) return true;
+  return ctx.income.some((e) => e.type === 'Income' && e.reference && e.method === METHOD_FINANCE[method] && normRef(e.reference) === key && !e.reversalOf);
+}
+
+/**
+ * A member (or a treasurer for them) logs a payment. It is a claim: Waiting, and counted nowhere.
+ * Sending the same clientKey again returns the same payment.
+ */
+export function logPayment(s: GivingState, input: LogInput, a: Actor, ctx: Ctx, at: string): Result<{ submission: PaymentSubmission; again?: boolean }> {
+  const same = s.submissions.find((x) => x.clientKey === input.clientKey);
+  if (same) return { ok: true, state: s, submission: same, again: true };
+  if (a.role === 'member' ? a.personId !== input.memberId : !inScope(a, input.branchId)) return no('You cannot log a payment for this person.', 'not-allowed');
+  const problem = itemsProblem(s, input.items, input.total, input.memberId, ctx);
+  if (problem) return no(problem);
+  if (!input.datePaid || input.datePaid > ctx.today) return no('The date paid cannot be in the future.');
+  const online = ONLINE.includes(input.method);
+  const reference = input.reference?.trim();
+  if (online && !reference) return no('Enter the transaction reference.');
+  // Never say who logged it.
+  if (online && reference && refTaken(s, input.method, reference, ctx)) return no('This reference has already been logged.', 'duplicate-ref');
+  if (input.proof && proofProblem(input.proof)) return no(proofProblem(input.proof));
+  for (const it of input.items) {
+    const pledge = it.pledgeId ? ctx.pledges.find((p) => p.id === it.pledgeId) : undefined;
+    const project = pledge?.campaignId ?? it.projectId;
+    if (project && projectStatus(s, project) === 'Cancelled') return no('This project was cancelled and takes no more payments.');
+  }
+  if (!input.sure && (s.submissions.some((x) => resolveId(s, x.memberId) === resolveId(s, input.memberId) && x.total === input.total && x.datePaid === input.datePaid && !['Cancelled', 'Not confirmed'].includes(x.status)) || ctx.income.some((e) => e.giverId && resolveId(s, e.giverId) === resolveId(s, input.memberId) && e.amount === input.total && e.date === input.datePaid && e.status === 'Posted')))
+    return no(`A payment of ${fmtGhs(input.total)} on this date is already in your ledger. Please check it is not the same one.`, 'maybe-duplicate');
+
+  const [id, s1] = next(s, 'ps');
+  const submission: PaymentSubmission = {
+    id,
+    clientKey: input.clientKey,
+    memberId: input.memberId,
+    memberName: input.memberName,
+    loggedBy: a.name,
+    loggedById: a.personId ?? a.name,
+    branchId: input.branchId,
+    total: input.total,
+    method: input.method,
+    datePaid: input.datePaid,
+    reference: online ? reference : undefined,
+    senderName: online ? input.senderName?.trim() || undefined : undefined,
+    service: online ? undefined : input.service,
+    receivedBy: online ? undefined : input.receivedBy?.trim() || undefined,
+    envelope: online ? undefined : input.envelope?.trim() || undefined,
+    proof: input.proof,
+    items: input.items.map((it) => ({ ...it })),
+    status: 'Waiting',
+    history: [{ at, by: a.name, action: 'Sent' }],
+    createdAt: at,
+  };
+  const state = audit({ ...s1, submissions: [submission, ...s1.submissions] }, a.name, 'Logged payment', id, at, undefined, `Waiting · ${fmtGhs(input.total)}`);
+  return { ok: true, state, submission };
+}
+
+/* ---------------- finance: checking ---------------- */
+
+function finding(s: GivingState, id: string, a: Actor): PaymentSubmission | string {
+  const sub = s.submissions.find((x) => x.id === id);
+  if (!sub) return 'Payment not found.';
+  if (!isFinance(a) || !inScope(a, sub.branchId)) return 'Only finance for this branch can do this.';
+  return sub;
+}
+
+function setSub(s: GivingState, sub: PaymentSubmission): GivingState {
+  return { ...s, submissions: s.submissions.map((x) => (x.id === sub.id ? sub : x)) };
+}
+
+/** Correct the purpose, month or split before confirming. The member's original is kept and they are told. */
+export function correctItems(s: GivingState, id: string, items: SubmissionItem[], a: Actor, ctx: Ctx, at: string, note?: string): Result<object> {
+  const sub = finding(s, id, a);
+  if (typeof sub === 'string') return no(sub);
+  if (!LIVE.includes(sub.status)) return no('Only a payment still being checked can be changed.');
+  const problem = itemsProblem(s, items, sub.total, sub.memberId, ctx);
+  if (problem) return no(problem);
+  const describe = (list: SubmissionItem[]) => list.map((i) => `${fmtGhs(i.amount)} ${PURPOSE_CATEGORY[i.purpose].toLowerCase()}${i.month ? ` ${i.month}` : ''}${i.months ? ` ${i.months.join(', ')}` : ''}`).join(' + ');
+  const changed: PaymentSubmission = { ...sub, items: items.map((i) => ({ ...i })), originalItems: sub.originalItems ?? sub.items, history: [...sub.history, { at, by: a.name, action: 'Changed by finance', message: note || `Changed to ${describe(items)}.` }] };
+  return { ok: true, state: audit(setSub(s, changed), a.name, 'Changed split', id, at, describe(sub.items), describe(items)) };
+}
+
+export function askDetails(s: GivingState, id: string, message: string, a: Actor, at: string): Result<object> {
+  const sub = finding(s, id, a);
+  if (typeof sub === 'string') return no(sub);
+  if (!LIVE.includes(sub.status)) return no('This payment is no longer being checked.');
+  if (!message.trim()) return no('Write what you need.');
+  const changed: PaymentSubmission = { ...sub, status: 'Need more details', history: [...sub.history, { at, by: a.name, action: 'Asked for details', message: message.trim() }] };
+  return { ok: true, state: audit(setSub(s, changed), a.name, 'Asked for details', id, at, sub.status, 'Need more details') };
+}
+
+/** The member answers and sends it again. */
+export function reply(s: GivingState, id: string, a: Actor, ctx: Ctx, at: string, patch: { message?: string; reference?: string; proof?: Proof }): Result<object> {
+  const sub = s.submissions.find((x) => x.id === id);
+  if (!sub || a.personId !== sub.memberId) return no('Payment not found.', 'not-allowed');
+  if (sub.status !== 'Need more details') return no('Finance has not asked for anything.');
+  const reference = patch.reference?.trim() || sub.reference;
+  if (patch.reference && reference && refTaken(s, sub.method, reference, ctx, sub.id)) return no('This reference has already been logged.', 'duplicate-ref');
+  if (patch.proof && proofProblem(patch.proof)) return no(proofProblem(patch.proof));
+  const changed: PaymentSubmission = { ...sub, reference, proof: patch.proof ?? sub.proof, status: 'Waiting', history: [...sub.history, { at, by: a.name, action: 'Replied', message: patch.message?.trim() || undefined }] };
+  return { ok: true, state: audit(setSub(s, changed), a.name, 'Replied', id, at, sub.status, 'Waiting') };
+}
+
+export function notConfirm(s: GivingState, id: string, reason: string, a: Actor, at: string): Result<object> {
+  const sub = finding(s, id, a);
+  if (typeof sub === 'string') return no(sub);
+  if (!LIVE.includes(sub.status)) return no('This payment is no longer being checked.');
+  if (!reason.trim()) return no('Give a reason the member can read.');
+  const changed: PaymentSubmission = { ...sub, status: 'Not confirmed', history: [...sub.history, { at, by: a.name, action: 'Not confirmed', message: reason.trim() }] };
+  return { ok: true, state: audit(setSub(s, changed), a.name, 'Not confirmed', id, at, sub.status, 'Not confirmed') };
+}
+
+/** The member withdraws a payment while it is still Waiting. */
+export function cancel(s: GivingState, id: string, a: Actor, at: string): Result<object> {
+  const sub = s.submissions.find((x) => x.id === id);
+  if (!sub || a.personId !== sub.memberId) return no('Payment not found.', 'not-allowed');
+  if (!LIVE.includes(sub.status)) return no('Only a payment still waiting can be cancelled.');
+  const changed: PaymentSubmission = { ...sub, status: 'Cancelled', history: [...sub.history, { at, by: a.name, action: 'Cancelled' }] };
+  return { ok: true, state: audit(setSub(s, changed), a.name, 'Cancelled', id, at, sub.status, 'Cancelled') };
+}
+
+/* ---------------- posting: income and ledger together ---------------- */
+
+interface Post {
+  memberId: string;
+  memberName: string;
+  branchId: LedgerId;
+  method: PayMethod;
+  datePaid: string;
+  reference?: string;
+  item: SubmissionItem;
+  source: LedgerSource;
+  submissionId?: string;
+}
+
+/** One income record in Finance and one ledger line, linked to each other. */
+function post(s: GivingState, p: Post, a: Actor, ctx: Ctx, at: string): [GivingState, Income, LedgerEntry] {
+  const [incomeId, s1] = next(s, 'fe-giv');
+  const [lineId, s2] = next(s1, 'gl');
+  // A closed week or month keeps its figures: the income goes into the open period with the real date kept.
+  const late = ctx.isLocked(p.branchId, p.datePaid);
+  const pledge = p.item.pledgeId ? ctx.pledges.find((x) => x.id === p.item.pledgeId) : undefined;
+  const income: Income = {
+    id: incomeId,
+    ledgerId: p.branchId,
+    type: 'Income',
+    date: late ? ctx.today : p.datePaid,
+    category: PURPOSE_CATEGORY[p.item.purpose],
+    method: METHOD_FINANCE[p.method],
+    amount: p.item.amount,
+    giverId: p.memberId,
+    giverName: p.memberName,
+    reference: p.reference,
+    note: [late ? `Paid ${p.datePaid}` : '', p.item.month ? `For ${p.item.month}` : '', p.item.months ? `For ${p.item.months.join(', ')}` : '', pledge && s.projects[pledge.campaignId]?.treasury === 'hq' && p.branchId !== 'hq' ? 'Whole church project: remit to HQ' : ''].filter(Boolean).join(' · ') || undefined,
+    pledgeId: p.item.pledgeId,
+    source: p.source === 'portal' ? 'Member portal' : p.source === 'online payment' ? 'Online' : 'Manual',
+    status: 'Posted',
+    recordedBy: a.name,
+    recordedAt: at,
+  };
+  const line: LedgerEntry = {
+    id: lineId,
+    memberId: p.memberId,
+    purpose: p.item.purpose,
+    amount: p.item.amount,
+    datePaid: p.datePaid,
+    datePosted: day(at),
+    month: p.item.month,
+    months: p.item.months,
+    pledgeId: p.item.pledgeId,
+    projectId: p.item.projectId,
+    method: p.method,
+    source: p.source,
+    branchId: p.branchId,
+    incomeId,
+    submissionId: p.submissionId,
+    by: a.name,
+  };
+  return [{ ...s2, ledger: [line, ...s2.ledger] }, income, line];
+}
+
+export type OverPledge = 'raise' | 'extra';
+
+/** Pledge parts that would take a pledge past what was promised. */
+export function overPledges(s: GivingState, items: SubmissionItem[], ctx: Pick<Ctx, 'pledges'>): string[] {
+  const extra: Record<string, number> = {};
+  for (const it of items) if (it.pledgeId) extra[it.pledgeId] = (extra[it.pledgeId] ?? 0) + it.amount;
+  return Object.entries(extra)
+    .filter(([id, amt]) => {
+      const p = ctx.pledges.find((x) => x.id === id);
+      return p && pledgePaid(s, p) + amt > pledgeAmount(s, p);
+    })
+    .map(([id]) => id);
+}
+
+/**
+ * Confirm a payment: one income record per part, and one ledger line per part, linked. All or nothing.
+ * Nobody confirms a payment in their own name.
+ */
+export function confirm(s: GivingState, id: string, a: Actor, ctx: Ctx, at: string, opts: { overPledge?: OverPledge } = {}): Result<{ income: Income[]; submission: PaymentSubmission }> {
+  const sub = finding(s, id, a);
+  if (typeof sub === 'string') return no(sub, 'not-allowed');
+  if (a.personId && resolveId(s, a.personId) === resolveId(s, sub.memberId)) return no('You cannot confirm a payment in your own name.', 'not-allowed');
+  if (!LIVE.includes(sub.status)) return no('This payment is no longer being checked.');
+  for (const it of sub.items) {
+    const pledge = it.pledgeId ? ctx.pledges.find((p) => p.id === it.pledgeId) : undefined;
+    const project = pledge?.campaignId ?? it.projectId;
+    if (project && projectStatus(s, project) === 'Cancelled') return no('The project was cancelled. Decide what to do with this money before confirming.');
+  }
+  let state = s;
+  let items = sub.items;
+  const over = overPledges(s, items, ctx);
+  if (over.length) {
+    if (!opts.overPledge) return no('This pays more than was pledged. Choose: raise the pledge, record the extra as giving to the project, or change the split.', 'over-pledge');
+    if (opts.overPledge === 'raise') {
+      for (const pid of over) {
+        const p = ctx.pledges.find((x) => x.id === pid)!;
+        const paid = pledgePaid(state, p) + sum(items.filter((i) => i.pledgeId === pid));
+        const [cid, s1] = next(state, 'pc');
+        const change: PledgeChange = { id: cid, pledgeId: pid, kind: 'increase', from: pledgeAmount(state, p), to: paid, reason: 'Paid more than pledged', status: 'Agreed', by: a.name, at };
+        state = audit({ ...s1, pledgeChanges: [...s1.pledgeChanges, change] }, a.name, 'Raised pledge', pid, at, fmtGhs(change.from), fmtGhs(change.to));
+      }
+    } else {
+      // The part above the pledge becomes extra giving to the project.
+      items = items.flatMap((it) => {
+        if (!it.pledgeId || !over.includes(it.pledgeId)) return [it];
+        const p = ctx.pledges.find((x) => x.id === it.pledgeId)!;
+        const room = Math.max(0, pledgeAmount(state, p) - pledgePaid(state, p));
+        const parts: SubmissionItem[] = [];
+        if (room > 0) parts.push({ ...it, amount: Math.min(room, it.amount) });
+        if (it.amount > room) parts.push({ purpose: 'pledge', amount: it.amount - room, projectId: p.campaignId });
+        return parts;
+      });
+    }
+  }
+  const income: Income[] = [];
+  const lineIds: string[] = [];
+  for (const item of items) {
+    const [s2, inc, line] = post(state, { memberId: sub.memberId, memberName: sub.memberName, branchId: sub.branchId, method: sub.method, datePaid: sub.datePaid, reference: sub.reference, item, source: 'portal', submissionId: sub.id }, a, ctx, at);
+    state = s2;
+    income.push(inc);
+    lineIds.push(line.id);
+  }
+  const done: PaymentSubmission = { ...sub, items, status: 'Confirmed', incomeIds: income.map((i) => i.id), history: [...sub.history, { at, by: a.name, action: 'Confirmed' }] };
+  state = audit(setSub(state, done), a.name, 'Confirmed', id, at, sub.status, `Confirmed · ${lineIds.join(', ')}`);
+  return { ok: true, state, income, submission: done };
+}
+
+/**
+ * A payment entered by a treasurer (tithe entry, bulk tithe, income drawer) goes straight to the member's ledger.
+ * Anonymous giving never does, and an income record is only ever in one ledger line.
+ */
+export function recordFromIncome(s: GivingState, inc: Income, a: Actor, at: string, source: LedgerSource = 'treasurer'): Result<{ line?: LedgerEntry }> {
+  if (inc.anonymous || !inc.giverId) return { ok: true, state: s };
+  const purpose = (Object.keys(PURPOSE_CATEGORY) as Purpose[]).find((k) => PURPOSE_CATEGORY[k] === inc.category);
+  if (!purpose || inc.type !== 'Income' || inc.status !== 'Posted') return { ok: true, state: s };
+  if (s.ledger.some((l) => l.incomeId === inc.id)) return { ok: true, state: s };
+  if (inc.reversalOf) {
+    const orig = s.ledger.find((l) => l.incomeId === inc.reversalOf);
+    if (!orig) return { ok: true, state: s };
+    const [lineId, s1] = next(s, 'gl');
+    const line: LedgerEntry = { ...orig, id: lineId, amount: inc.amount, datePosted: day(at), incomeId: inc.id, reversalOf: orig.id, reason: inc.note, source, submissionId: undefined, by: inc.recordedBy };
+    return { ok: true, state: { ...s1, ledger: [line, ...s1.ledger] }, line };
+  }
+  const [lineId, s1] = next(s, 'gl');
+  const method = (Object.keys(METHOD_FINANCE) as PayMethod[]).find((k) => METHOD_FINANCE[k] === inc.method) ?? 'cash';
+  const month = purpose === 'tithe' ? inc.date.slice(0, 7) : undefined;
+  const months = purpose === 'welfare' ? [inc.date.slice(0, 7)] : undefined;
+  const line: LedgerEntry = { id: lineId, memberId: inc.giverId, purpose, amount: inc.amount, datePaid: inc.date, datePosted: day(inc.recordedAt || at), month, months, pledgeId: inc.pledgeId, method, source, branchId: inc.ledgerId, incomeId: inc.id, by: inc.recordedBy };
+  return { ok: true, state: audit({ ...s1, ledger: [line, ...s1.ledger] }, a.name, 'Posted to ledger', inc.giverId, at, undefined, `${inc.category} ${fmtGhs(inc.amount)}`), line };
+}
+
+/** A treasurer adds a payment for a member who has no phone or paid in person. Posted at once. */
+export function addForMember(s: GivingState, input: Omit<LogInput, 'clientKey' | 'sure' | 'proof'>, a: Actor, ctx: Ctx, at: string): Result<{ income: Income[] }> {
+  if (!isFinance(a) || !inScope(a, input.branchId)) return no('Only finance for this branch can do this.', 'not-allowed');
+  if (a.personId && resolveId(s, a.personId) === resolveId(s, input.memberId)) return no('You cannot record a payment in your own name.', 'not-allowed');
+  const problem = itemsProblem(s, input.items, input.total, input.memberId, ctx);
+  if (problem) return no(problem);
+  if (input.datePaid > ctx.today) return no('The date paid cannot be in the future.');
+  if (input.reference && refTaken(s, input.method, input.reference, ctx)) return no('This reference has already been recorded.', 'duplicate-ref');
+  let state = s;
+  const income: Income[] = [];
+  for (const item of input.items) {
+    const [s2, inc] = post(state, { ...input, item, source: 'treasurer' }, a, ctx, at);
+    state = s2;
+    income.push(inc);
+  }
+  return { ok: true, state: audit(state, a.name, 'Recorded payment for member', input.memberId, at, undefined, fmtGhs(input.total)), income };
+}
+
+/* ---------------- matching: one payment, counted once ---------------- */
+
+/** Income already recorded that looks like this logged payment: same reference, or same person, amount and close date. */
+export function matchesFor(s: GivingState, sub: PaymentSubmission, ctx: Pick<Ctx, 'income'>): Income[] {
+  const near = (d: string) => Math.abs(Date.parse(d) - Date.parse(sub.datePaid)) <= FLAG_DAYS * 86400000;
+  return ctx.income.filter(
+    (e) =>
+      e.type === 'Income' &&
+      e.status === 'Posted' &&
+      !e.reversalOf &&
+      e.amount > 0 &&
+      ((!!sub.reference && !!e.reference && normRef(e.reference) === normRef(sub.reference)) || (!!e.giverId && resolveId(s, e.giverId) === resolveId(s, sub.memberId) && e.amount === sub.total && near(e.date))),
+  );
+}
+
+/** Waiting payments that look like the same money: another log or income already recorded. */
+export function possibleDuplicates(s: GivingState, ctx: Pick<Ctx, 'income'>): PaymentSubmission[] {
+  return s.submissions.filter((x) => LIVE.includes(x.status) && (matchesFor(s, x, ctx).length > 0 || s.submissions.some((y) => y.id !== x.id && y.status !== 'Cancelled' && resolveId(s, y.memberId) === resolveId(s, x.memberId) && y.total === x.total && y.datePaid === x.datePaid)));
+}
+
+/** Waiting payments a treasurer's new entry may be the same as, shown before they save it. */
+export function waitingLike(s: GivingState, entry: { memberId: string; amount: number; date: string; reference?: string }): PaymentSubmission[] {
+  return s.submissions.filter((x) => LIVE.includes(x.status) && ((!!entry.reference && !!x.reference && normRef(x.reference) === normRef(entry.reference)) || (resolveId(s, x.memberId) === resolveId(s, entry.memberId) && x.total === entry.amount && Math.abs(Date.parse(x.datePaid) - Date.parse(entry.date)) <= FLAG_DAYS * 86400000)));
+}
+
+/**
+ * Link a logged payment to income Finance already recorded, instead of recording it twice.
+ * The ledger keeps the one line it already has.
+ */
+export function linkToIncome(s: GivingState, id: string, incomeId: string, a: Actor, ctx: Ctx, at: string): Result<object> {
+  const sub = finding(s, id, a);
+  if (typeof sub === 'string') return no(sub, 'not-allowed');
+  if (a.personId && resolveId(s, a.personId) === resolveId(s, sub.memberId)) return no('You cannot confirm a payment in your own name.', 'not-allowed');
+  if (!LIVE.includes(sub.status)) return no('This payment is no longer being checked.');
+  const inc = ctx.income.find((e) => e.id === incomeId);
+  if (!inc || !matchesFor(s, sub, ctx).some((e) => e.id === incomeId)) return no('That record does not match this payment.');
+  if (s.submissions.some((x) => x.incomeIds?.includes(incomeId))) return no('That record is already linked to another payment.');
+  let state = s;
+  if (!s.ledger.some((l) => l.incomeId === incomeId)) {
+    const r = recordFromIncome(s, inc, a, at);
+    if (!r.ok) return r;
+    state = r.state;
+  }
+  const done: PaymentSubmission = { ...sub, status: 'Confirmed', incomeIds: [incomeId], history: [...sub.history, { at, by: a.name, action: 'Confirmed', message: 'Matched to a payment already recorded by finance.' }] };
+  return { ok: true, state: audit(setSub(state, done), a.name, 'Linked to income', id, at, sub.status, `Confirmed · ${incomeId}`) };
+}
+
+/* ---------------- reversals ---------------- */
+
+export function requestReversal(s: GivingState, lineId: string, reason: string, a: Actor, at: string, correct?: LedgerReversal['correct']): Result<{ reversal: LedgerReversal }> {
+  const line = s.ledger.find((l) => l.id === lineId);
+  if (!line) return no('Entry not found.');
+  if (!isFinance(a) || !inScope(a, line.branchId)) return no('Only finance for this branch can do this.', 'not-allowed');
+  if (line.reversalOf || s.ledger.some((l) => l.reversalOf === lineId)) return no('This entry is already reversed.');
+  if (s.reversals.some((r) => r.lineId === lineId && r.status === 'Pending')) return no('A reversal is already waiting for approval.');
+  if (!reason.trim()) return no('Give the reason.');
+  if (correct && (!Number.isInteger(correct.amount) || correct.amount <= 0)) return no('Enter the correct amount.');
+  const [id, s1] = next(s, 'gr');
+  const reversal: LedgerReversal = { id, lineId, reason: reason.trim(), correct, requestedBy: a.name, requestedAt: at, status: 'Pending' };
+  return { ok: true, state: audit({ ...s1, reversals: [reversal, ...s1.reversals] }, a.name, 'Asked to reverse', lineId, at, fmtGhs(line.amount), reason.trim()), reversal };
+}
+
+/**
+ * A second person in HQ finance approves: a negative line and negative income are added, then the correct entry.
+ * The original stays, so the history shows what happened.
+ */
+export function decideReversal(s: GivingState, id: string, approve: boolean, a: Actor, ctx: Ctx, at: string): Result<{ income: Income[]; reversedIncome?: { id: string; reversedBy: string } }> {
+  const req = s.reversals.find((r) => r.id === id);
+  const line = req && s.ledger.find((l) => l.id === req.lineId);
+  if (!req || !line || req.status !== 'Pending') return no('Request not found.');
+  if (a.role !== 'hq-finance') return no('Only HQ finance approves reversals.', 'not-allowed');
+  if (req.requestedBy === a.name) return no('Someone else must approve your request.', 'not-allowed');
+  const setReq = (st: GivingState, status: LedgerReversal['status']) => ({ ...st, reversals: st.reversals.map((r) => (r.id === id ? { ...r, status, decidedBy: a.name, decidedAt: at } : r)) });
+  if (!approve) return { ok: true, state: audit(setReq(s, 'Rejected'), a.name, 'Reversal declined', line.id, at), income: [] };
+  const orig = ctx.income.find((e) => e.id === line.incomeId);
+  const [incomeId, s1] = next(s, 'fe-giv');
+  const [lineId, s2] = next(s1, 'gl');
+  let state = s2;
+  const neg: Income = {
+    ...(orig ?? ({} as Income)),
+    id: incomeId,
+    ledgerId: line.branchId,
+    type: 'Income',
+    category: PURPOSE_CATEGORY[line.purpose],
+    method: METHOD_FINANCE[line.method],
+    amount: -line.amount,
+    giverId: line.memberId,
+    // Reversals post in the open period, never into a closed one.
+    date: ctx.today,
+    reversalOf: line.incomeId,
+    reversedBy: undefined,
+    note: `Reversal: ${req.reason}`,
+    source: orig?.source ?? 'Manual',
+    status: 'Posted',
+    recordedBy: a.name,
+    recordedAt: at,
+  };
+  const negLine: LedgerEntry = { ...line, id: lineId, amount: -line.amount, datePosted: day(at), incomeId, reversalOf: line.id, reason: req.reason, by: a.name };
+  state = { ...state, ledger: [negLine, ...state.ledger] };
+  const income = [neg];
+  if (req.correct) {
+    const sub = line.submissionId ? s.submissions.find((x) => x.id === line.submissionId) : undefined;
+    const [s3, inc] = post(state, { memberId: line.memberId, memberName: orig?.giverName ?? sub?.memberName ?? '', branchId: line.branchId, method: line.method, datePaid: line.datePaid, reference: undefined, item: req.correct, source: line.source, submissionId: line.submissionId }, a, ctx, at);
+    state = s3;
+    income.push(inc);
+  }
+  // A payment whose every line is reversed shows as Reversed.
+  if (line.submissionId) {
+    const sub = state.submissions.find((x) => x.id === line.submissionId);
+    const mine = state.ledger.filter((l) => l.submissionId === line.submissionId && !l.reversalOf);
+    const allReversed = mine.every((l) => state.ledger.some((r) => r.reversalOf === l.id)) && !req.correct;
+    if (sub && allReversed) state = setSub(state, { ...sub, status: 'Reversed', history: [...sub.history, { at, by: a.name, action: 'Reversed', message: req.reason }] });
+    else if (sub) state = setSub(state, { ...sub, history: [...sub.history, { at, by: a.name, action: 'Corrected', message: req.reason }] });
+  }
+  state = audit(setReq(state, 'Approved'), a.name, 'Reversal approved', line.id, at, fmtGhs(line.amount), req.correct ? fmtGhs(req.correct.amount) : fmtGhs(0));
+  return { ok: true, state, income, reversedIncome: { id: line.incomeId, reversedBy: incomeId } };
+}
+
+/* ---------------- totals: confirmed only, worked out from the ledger ---------------- */
+
+export function ledgerOf(s: GivingState, memberId: string): LedgerEntry[] {
+  const me = resolveId(s, memberId);
+  return s.ledger.filter((l) => resolveId(s, l.memberId) === me).sort((a, b) => b.datePaid.localeCompare(a.datePaid) || b.id.localeCompare(a.id));
+}
+
+export function submissionsOf(s: GivingState, memberId: string): PaymentSubmission[] {
+  const me = resolveId(s, memberId);
+  return s.submissions.filter((x) => resolveId(s, x.memberId) === me);
+}
+
+/** Totals never include anything Waiting: they come from confirmed ledger lines only. */
+export function totals(s: GivingState, memberId: string, year: string) {
+  const lines = ledgerOf(s, memberId).filter((l) => l.datePaid.startsWith(year));
+  const by = (p: Purpose) => sum(lines.filter((l) => l.purpose === p));
+  return { tithe: by('tithe'), welfare: by('welfare'), pledge: by('pledge'), all: sum(lines) };
+}
+
+/** For the activity rules: yes or no only, never an amount. */
+export function tithePaid(s: GivingState, memberId: string, month: string): boolean {
+  const lines = ledgerOf(s, memberId).filter((l) => l.purpose === 'tithe' && (l.month ?? l.datePaid.slice(0, 7)) === month);
+  return sum(lines) > 0;
+}
+
+/* ---------------- welfare dues ---------------- */
+
+export function rateFor(plan: DuesPlan, month: string): number {
+  const live = plan.rates.filter((r) => r.from <= month).sort((a, b) => a.from.localeCompare(b.from));
+  return live.length ? live[live.length - 1].amount : 0;
+}
+
+/** A new rate starts this month or later; earlier months keep the rate they had. */
+export function changeRate(s: GivingState, planId: string, from: string, amount: number, a: Actor, at: string, today: string): Result<object> {
+  if (a.role !== 'hq-finance') return no('Only HQ finance changes dues.', 'not-allowed');
+  const plan = s.duesPlans.find((p) => p.id === planId);
+  if (!plan) return no('Plan not found.');
+  if (from < today.slice(0, 7)) return no('A new rate can only start this month or later.');
+  if (!Number.isInteger(amount) || amount <= 0) return no('Enter the new amount.');
+  const before = rateFor(plan, from);
+  const changed: DuesPlan = { ...plan, rates: [...plan.rates.filter((r) => r.from < from), { from, amount }] };
+  const state = { ...s, duesPlans: s.duesPlans.map((p) => (p.id === planId ? changed : p)) };
+  return { ok: true, state: audit(state, a.name, 'Changed dues rate', planId, at, `${fmtGhs(before)} a month`, `${fmtGhs(amount)} a month from ${from}`) };
+}
+
+const monthsOf = (year: string) => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+
+/** Paid towards each month: each welfare payment fills its months in order at that month's rate. */
+function welfarePaid(s: GivingState, memberId: string, plan: DuesPlan): Record<string, number> {
+  const paid: Record<string, number> = {};
+  const lines = ledgerOf(s, memberId).filter((l) => l.purpose === 'welfare' && !l.reversalOf);
+  for (const l of [...lines].reverse()) {
+    let left = l.amount + sum(s.ledger.filter((r) => r.reversalOf === l.id));
+    const months = [...(l.months ?? [l.datePaid.slice(0, 7)])].sort();
+    months.forEach((m, i) => {
+      const room = Math.max(0, rateFor(plan, m) - (paid[m] ?? 0));
+      const put = i === months.length - 1 ? left : Math.min(room, left);
+      paid[m] = (paid[m] ?? 0) + put;
+      left -= put;
+    });
+  }
+  return paid;
+}
+
+export function exemptIn(s: GivingState, memberId: string, planId: string, month: string): boolean {
+  return s.exemptions.some((e) => resolveId(s, e.memberId) === resolveId(s, memberId) && e.planId === planId && e.from <= month && (!e.to || e.to >= month));
+}
+
+/** The 12 month grid. Waiting payments show as Waiting, never as Paid. */
+export function duesMonths(s: GivingState, memberId: string, plan: DuesPlan, year: string): { month: string; state: MonthState; rate: number; paid: number }[] {
+  const paid = welfarePaid(s, memberId, plan);
+  const waiting = new Set(submissionsOf(s, memberId).filter((x) => LIVE.includes(x.status)).flatMap((x) => x.items.filter((i) => i.purpose === 'welfare').flatMap((i) => i.months ?? [])));
+  return monthsOf(year).map((month) => {
+    const rate = rateFor(plan, month);
+    const got = paid[month] ?? 0;
+    const state: MonthState = month < plan.start || !rate || exemptIn(s, memberId, plan.id, month) ? 'Not required' : got >= rate ? 'Paid' : waiting.has(month) ? 'Waiting' : got > 0 ? 'Part paid' : 'Not paid';
+    return { month, state, rate, paid: got };
+  });
+}
+
+/** The last month paid in an unbroken run from the plan's start (exempt months count as covered). */
+export function paidUpTo(s: GivingState, memberId: string, plan: DuesPlan, today: string): string | null {
+  const paid = welfarePaid(s, memberId, plan);
+  let last: string | null = null;
+  const end = Object.keys(paid).sort().pop() ?? today.slice(0, 7);
+  for (let m = plan.start; m <= end; m = addMonth(m)) {
+    if (exemptIn(s, memberId, plan.id, m) || (paid[m] ?? 0) >= rateFor(plan, m)) last = m;
+    else break;
+  }
+  return last;
+}
+
+export function addMonth(m: string, n = 1): string {
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(Date.UTC(y, mo - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/* ---------------- pledge changes ---------------- */
+
+/** Raising a pledge happens at once; reducing or cancelling asks finance. */
+export function changePledge(s: GivingState, pledge: Pledge, to: number, a: Actor, at: string, reason?: string): Result<{ change: PledgeChange }> {
+  if (a.personId !== pledge.personId && !(isFinance(a))) return no('Pledge not found.', 'not-allowed');
+  const from = pledgeAmount(s, pledge);
+  if (!Number.isInteger(to) || to < 0 || to === from) return no('Enter the new amount.');
+  if (s.pledgeChanges.some((c) => c.pledgeId === pledge.id && c.status === 'Requested')) return no('A change is already waiting for finance.');
+  const kind: PledgeChange['kind'] = to > from ? 'increase' : to === 0 ? 'cancel' : 'reduce';
+  const [id, s1] = next(s, 'pc');
+  const change: PledgeChange = { id, pledgeId: pledge.id, kind, from, to, reason: reason?.trim() || undefined, status: kind === 'increase' ? 'Done' : 'Requested', by: a.name, at };
+  return { ok: true, state: audit({ ...s1, pledgeChanges: [...s1.pledgeChanges, change] }, a.name, kind === 'increase' ? 'Raised pledge' : 'Asked to change pledge', pledge.id, at, fmtGhs(from), fmtGhs(to)), change };
+}
+
+export function decidePledgeChange(s: GivingState, id: string, agree: boolean, a: Actor, at: string): Result<object> {
+  const c = s.pledgeChanges.find((x) => x.id === id);
+  if (!c || c.status !== 'Requested') return no('Request not found.');
+  if (!isFinance(a)) return no('Only finance can decide.', 'not-allowed');
+  const state = { ...s, pledgeChanges: s.pledgeChanges.map((x) => (x.id === id ? { ...x, status: agree ? ('Agreed' as const) : ('Declined' as const) } : x)) };
+  return { ok: true, state: audit(state, a.name, agree ? 'Agreed pledge change' : 'Declined pledge change', c.pledgeId, at, fmtGhs(c.from), agree ? fmtGhs(c.to) : fmtGhs(c.from)) };
+}
+
+/** Money already received for a cancelled project, for finance to decide on. Never moved automatically. */
+export function heldForCancelled(s: GivingState, campaignId: string, ctx: Pick<Ctx, 'pledges'>): number {
+  const ids = new Set(ctx.pledges.filter((p) => p.campaignId === campaignId).map((p) => p.id));
+  return sum(s.ledger.filter((l) => (l.pledgeId && ids.has(l.pledgeId)) || l.projectId === campaignId));
+}
+
+/* ---------------- member records ---------------- */
+
+/** Two member records merged: ledgers join without changing, losing or doubling a line. */
+export function mergeMembers(s: GivingState, keepId: string, dropId: string, a: Actor, at: string): Result<object> {
+  if (a.role !== 'hq-finance' && a.role !== 'admin') return no('Not allowed.', 'not-allowed');
+  if (resolveId(s, keepId) === resolveId(s, dropId)) return no('These are the same record.');
+  return { ok: true, state: audit({ ...s, merged: { ...s.merged, [dropId]: resolveId(s, keepId) } }, a.name, 'Merged ledgers', keepId, at, dropId, keepId) };
+}
+
+/** A member asks about an entry ("Something is wrong"). Only finance sees it. */
+export function askAbout(s: GivingState, memberId: string, about: string, text: string, a: Actor, at: string): Result<object> {
+  if (a.personId !== memberId) return no('Not allowed.', 'not-allowed');
+  if (!text.trim()) return no('Say what looks wrong.');
+  const [id, s1] = next(s, 'gq');
+  return { ok: true, state: audit({ ...s1, queries: [{ id, memberId, about, text: text.trim(), at, status: 'Open' }, ...s1.queries] }, a.name, 'Asked about an entry', about, at) };
+}
+
+/** How long a payment has been waiting, in whole days. */
+export const ageDays = (sub: PaymentSubmission, today: string) => Math.floor((Date.parse(today) - Date.parse(day(sub.createdAt))) / 86400000);
+export const isLive = (sub: PaymentSubmission) => LIVE.includes(sub.status);
