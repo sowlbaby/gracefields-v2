@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 import { ROLE_MAP } from '../config/roles';
 import { setMember } from '../member/session';
 import { RoleConfig, UserRoleId } from '../types';
@@ -37,7 +37,7 @@ export function AuthRoleProvider({ children }: { children: ReactNode }) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
 
-  const setRoleId = (nextRole: UserRoleId) => {
+  const setRoleId = useCallback((nextRole: UserRoleId) => {
     if (nextRole === 'member') setMember({ session: null, signedOut: false });
     setRoleIdState(nextRole);
     try {
@@ -45,25 +45,25 @@ export function AuthRoleProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage access errors
     }
-  };
+  }, []);
 
-  return (
-    <AuthRoleContext.Provider
-      value={{
-        roleId,
-        role: ROLE_MAP[roleId],
-        setRoleId,
-        selectedBranchId,
-        setSelectedBranchId,
-        searchQuery,
-        setSearchQuery,
-        sidebarOpen,
-        setSidebarOpen,
-      }}
-    >
-      {children}
-    </AuthRoleContext.Provider>
+  // One value object per change, so the whole app below does not re-render on every render of this provider.
+  const value = useMemo(
+    () => ({
+      roleId,
+      role: ROLE_MAP[roleId],
+      setRoleId,
+      selectedBranchId,
+      setSelectedBranchId,
+      searchQuery,
+      setSearchQuery,
+      sidebarOpen,
+      setSidebarOpen,
+    }),
+    [roleId, setRoleId, selectedBranchId, searchQuery, sidebarOpen],
   );
+
+  return <AuthRoleContext.Provider value={value}>{children}</AuthRoleContext.Provider>;
 }
 
 export function useAuthRole(): AuthRoleContextValue {

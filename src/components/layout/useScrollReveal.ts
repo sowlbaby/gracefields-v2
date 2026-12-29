@@ -69,16 +69,29 @@ export function useScrollReveal(rootRef: RefObject<HTMLElement | null>, key: str
     const root = rootRef.current;
     if (!root || seen.size > 0 || prefersReducedMotion() || !('IntersectionObserver' in window)) return;
 
+    // Blocks already on screen when first seen show at once (only their numbers count up), so the first
+    // screen paints straight away; blocks further down are hidden then and fade up as they scroll in.
+    const unchecked = new WeakSet<Element>();
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
-          .filter((e) => e.isIntersecting)
+          .filter((e) => {
+            if (!unchecked.has(e.target)) return e.isIntersecting;
+            unchecked.delete(e.target);
+            if (e.isIntersecting) {
+              observer.unobserve(e.target);
+              countUpNumbers(e.target as HTMLElement);
+            } else {
+              e.target.classList.add('gf-reveal');
+            }
+            return false;
+          })
           .sort(
             (a, b) =>
               a.boundingClientRect.top - b.boundingClientRect.top ||
               a.boundingClientRect.left - b.boundingClientRect.left,
           );
-        if (visible.length) seen.add(key);
+        if (entries.some((e) => e.isIntersecting)) seen.add(key);
         visible.forEach((entry, i) => {
           const el = entry.target as HTMLElement;
           observer.unobserve(el);
@@ -106,7 +119,7 @@ export function useScrollReveal(rootRef: RefObject<HTMLElement | null>, key: str
         if (outer && root.contains(outer)) return;
         if (el.closest('[role="dialog"], .fixed')) return;
         el.dataset.gfRevealed = 'true';
-        el.classList.add('gf-reveal');
+        unchecked.add(el);
         observer.observe(el);
       });
     };

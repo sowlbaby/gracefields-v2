@@ -1,4 +1,4 @@
-import { ReactNode, TouchEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, ReactNode, Suspense, TouchEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -28,7 +28,6 @@ import { useAuthRole } from '../context/AuthRoleContext';
 import { UserRoleId } from '../types';
 import { AdminDataQualityCard } from '../components/dashboard/AdminDataQualityCard';
 import { AdministrationZone, useAdminSummary } from '../components/dashboard/AdministrationZone';
-import { BranchesZone } from '../components/dashboard/BranchesZone';
 import { CareZone } from '../components/dashboard/CareZone';
 import {
   CustomiseDrawer,
@@ -62,6 +61,9 @@ function formatClockTime(date: Date): string {
     minute: '2-digit',
   });
 }
+
+// The branches map (Leaflet) downloads only when that section is shown, not with the rest of the dashboard.
+const BranchesZone = lazy(() => import('../components/dashboard/BranchesZone').then((m) => ({ default: m.BranchesZone })));
 
 const ROLE_ALLOWED_ZONES: Record<UserRoleId, DashboardZoneId[]> = {
   leadership: [
@@ -714,13 +716,15 @@ export function LeadershipDashboardPage() {
         );
       case 'branches':
         return (
-          <BranchesZone
-            selectedBranchId={selectedBranchId}
-            searchQuery={searchQuery}
-            loading={loading}
-            onBranchSelect={handleBranchScopeSelect}
-            onNavigate={navigate}
-          />
+          <Suspense fallback={<div className="gf-dash-card h-[420px] bg-white/80" aria-hidden="true" />}>
+            <BranchesZone
+              selectedBranchId={selectedBranchId}
+              searchQuery={searchQuery}
+              loading={loading}
+              onBranchSelect={handleBranchScopeSelect}
+              onNavigate={navigate}
+            />
+          </Suspense>
         );
     }
   };

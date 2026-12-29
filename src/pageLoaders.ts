@@ -16,19 +16,29 @@ export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ def
 }
 
 const whenIdle = (f: () => void) => {
-  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(f, { timeout: 2000 });
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(f);
   else setTimeout(f, 200);
 };
 
+/** After the page has loaded and settled, so the background downloads never compete with the first screen. */
+const afterLoad = (f: () => void) => {
+  const go = () => setTimeout(() => whenIdle(f), 3000);
+  if (document.readyState === 'complete') go();
+  else window.addEventListener('load', go, { once: true });
+};
+
 let started = false;
-/** One page at a time while the browser is idle; skipped when the phone asks to save data. */
+/**
+ * One page at a time while the browser is idle; skipped when the phone asks to save data. Only in the
+ * built app: the development server sends every source file separately, so warming would fetch thousands.
+ */
 export function preloadPages() {
-  if (started || isLowData()) return;
+  if (started || import.meta.env.DEV || isLowData()) return;
   started = true;
   const queue = [...loaders];
   const next = () => {
     const load = queue.shift();
     if (load) load().catch(() => undefined).finally(() => whenIdle(next));
   };
-  whenIdle(next);
+  afterLoad(next);
 }

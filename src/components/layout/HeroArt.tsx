@@ -29,5 +29,5 @@ export function HeroArt() {
   const nav = ALL_NAV_ITEMS.find((item) => (item.path === '/' ? pathname === '/' : pathname.startsWith(item.path)));
   const art = nav && ART_BY_NAV[nav.id];
   if (!art) return null;
-  return <img src={`${import.meta.env.BASE_URL}illustrations/hero/${art}.webp`} alt="" aria-hidden="true" className="gf-hero-art" data-hero-art={art} />;
+  return <img src={`${import.meta.env.BASE_URL}illustrations/hero/${art}.webp`} alt="" aria-hidden="true" width={660} height={440} decoding="async" className="gf-hero-art" data-hero-art={art} />;
 }

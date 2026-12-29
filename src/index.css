@@ -583,7 +583,8 @@ input[type="number"].gf-input {
   to { opacity: 1; }
 }
 
-/* Blocks start hidden; useScrollReveal adds .gf-reveal-in as they enter the viewport.
+/* Blocks below the first screen start hidden; useScrollReveal adds .gf-reveal-in as they enter the viewport.
+   Opacity and translate only, so the browser can animate them without repainting (no blur).
    Uses `translate` (not `transform`) so it never fights hover lifts, and ends at `none`. */
 .gf-reveal {
   opacity: 0;
@@ -594,9 +595,8 @@ input[type="number"].gf-input {
 }
 
 @keyframes gf-reveal-up {
-  from { opacity: 0; translate: 0 18px; filter: blur(3px); }
-  60% { filter: blur(0); }
-  to { opacity: 1; translate: none; filter: none; }
+  from { opacity: 0; translate: 0 18px; }
+  to { opacity: 1; translate: none; }
 }
 
 .gf-scroll-progress {
@@ -605,8 +605,9 @@ input[type="number"].gf-input {
   transition: transform 80ms linear;
 }
 
-/* Navy hero bands: slow drifting aurora painted as extra background layers.
-   No positioning, so overlapping cards (negative margins) still stack above the band. */
+/* Navy hero bands: aurora glows painted as extra background layers.
+   No positioning, so overlapping cards (negative margins) still stack above the band.
+   Held still: drifting them meant repainting the whole band on every frame, all the time. */
 .gf-hero-gradient {
   background:
     radial-gradient(38% 70% at 85% 10%, rgba(166, 206, 57, 0.22), transparent 70%),
@@ -614,13 +615,7 @@ input[type="number"].gf-input {
     radial-gradient(24% 50% at 55% 0%, rgba(240, 162, 59, 0.12), transparent 70%),
     linear-gradient(135deg, #1B2A4E 0%, #243866 100%);
   background-size: 140% 140%, 140% 140%, 140% 140%, 100% 100%;
-  animation: gf-aurora 18s ease-in-out infinite alternate;
-}
-
-@keyframes gf-aurora {
-  0% { background-position: 0% 0%, 0% 0%, 0% 0%, 0 0; }
-  50% { background-position: 60% 40%, 40% 60%, 50% 30%, 0 0; }
-  100% { background-position: 100% 100%, 100% 0%, 100% 60%, 0 0; }
+  background-position: 60% 40%, 40% 60%, 50% 30%, 0 0;
 }
 
 /* Tactile press on every button */
@@ -968,12 +963,7 @@ button:not(:disabled):active {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'%3E%3Cg transform='rotate(-14 440 340)' fill='none'%3E%3Cellipse cx='440' cy='340' rx='145' ry='100' stroke='%232B4373' stroke-width='30'/%3E%3Cellipse cx='440' cy='340' rx='232' ry='160' stroke='%232B4373' stroke-width='30'/%3E%3Cellipse cx='440' cy='340' rx='319' ry='220' stroke='%232B4373' stroke-width='30'/%3E%3Cellipse cx='440' cy='340' rx='406' ry='280' stroke='%232B4373' stroke-width='30'/%3E%3Cellipse cx='440' cy='340' rx='284.2' ry='196' stroke='%23A6CE39' stroke-width='6'/%3E%3C/g%3E%3C/svg%3E") no-repeat,
     linear-gradient(135deg, #1B2A4E 0%, #243866 100%);
   background-size: 140% 140%, 140% 140%, 140% 140%, auto 100%, 100% 100%;
-  animation-name: gf-aurora-fields;
-}
-@keyframes gf-aurora-fields {
-  0% { background-position: 0% 0%, 0% 0%, 0% 0%, 100% 100%, 0 0; }
-  50% { background-position: 60% 40%, 40% 60%, 50% 30%, 100% 100%, 0 0; }
-  100% { background-position: 100% 100%, 100% 0%, 100% 60%, 100% 100%, 0 0; }
+  background-position: 60% 40%, 40% 60%, 50% 30%, 100% 100%, 0 0;
 }
 /* On phones the hero is mostly buttons and tabs; keep the bands small in the corner, clear of the labels. */
 @media (max-width: 1023px) {
