@@ -129,6 +129,19 @@ export interface CareCase {
   handover?: { toId: string; summary: string; at: string; by: string };
   history?: { at: string; by: string; action: string }[];
   closedReason?: string;
+  /** Rule 12: one copy at a time, asked for with a reason and approved by someone else on the case. */
+  exports?: CaseExport[];
+}
+
+export interface CaseExport {
+  id: string;
+  by: string;
+  reason: string;
+  at: string;
+  status: 'Waiting' | 'Approved' | 'Refused' | 'Used';
+  decidedBy?: string;
+  decidedAt?: string;
+  usedAt?: string;
 }
 
 export interface CaseDetails {

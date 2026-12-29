@@ -37,7 +37,7 @@ These need the server. Each place is marked `SERVER:` in the code.
 
 ## Decisions to note
 
-- **Single case export (rule 12).** No export of care records exists, so there is no bulk export of notes. Exporting one case with approval, a reason, a watermark and a log entry is not built.
+- **Single case export (rule 12).** Built 29 Dec 2026 (`src/care/caseExport.ts`, the Export one copy card on a case's Summary). Someone named on the case asks with a reason; a senior pastor named on the case or the lead carer approves, never the person who asked; the approval lasts 24 hours and opens one watermarked copy for printing or saving as PDF. Asking, deciding and the copy are logged on the case and the copy in the view log, without content. The copy is never saved in the browser. Temporary access (cover, emergency) cannot export. Marriage and family notes are left out, since each person's notes are kept apart. There is still no bulk export. Tests: `caseExport.test.ts`. SERVER: checks all of this again and makes the file itself.
 - **Journal views are not logged.** Only the owner can ever open their journal, so their own reads are not added to the audit log.
 - **Media.** Approved testimonies go to the Head of Media (set in care config). There is no Media persona, so this is unit tested only.
 - **Emergency numbers.** The default Ghana numbers in Settings (Police 191, Ambulance 193, Fire 192) need confirming by the church.

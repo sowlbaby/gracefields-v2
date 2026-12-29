@@ -13,23 +13,23 @@ Date: 26 December 2026. One audit for both instructions: `docs/member-portal-spe
 | 1 | Fingerprint or face (passkey): Security > turn on, lock screen offers it above the PIN (28 Dec 2026) | Finished |
 | 2 | Home, Check in (live attendance, Bible study separate, location), offline check in, My card | Finished |
 | 3 | Services list and detail, My duties (confirm, decline, swap, days away), Updates, notifications (return after sign in), Help | Finished |
-| 3 | Help videos under 90 seconds | Not started (no videos supplied) |
+| 3 | Help videos under 90 seconds | Waiting for videos |
 | 4 | Me, Profile, Family, Groups (join, leave, move), Attendance, Privacy, Security, Church Secretary request panel | Finished |
-| 5 | Prayer and care: existing member prayer screen works; "one pastor" choice, visit for someone else, preferred time, ask for support (P1 to P5) | Half finished |
-| 5 | Journey screen | Not started (Home card only) |
+| 5 | Prayer and care: "one pastor" choice, visit for someone else, preferred time, ask for support (P1 to P5) | Finished (3f886e4) |
+| 5 | Journey screen | Finished (3f886e4) |
 | 5 | Joining groups | Finished (done in Phase 4) |
-| 6 | Giving history: existing card; PIN each time and Show | Half finished |
-| 6 | Statements by year, Documents, "Ask about a record" | Not started |
-| 6 | Ways to give (until online giving is live) | Not started |
-| 7 | Events list and registration: staff pages open to members, not member styled; My registrations; feedback and certificate | Half finished |
-| 7 | Children's check in and pickup codes in the member app | Not started (staff desk exists) |
-| 8 | Chat: communication chat reused in the portal; Phase 8 checks and under 18 rules | Half finished |
-| 9 | Online giving (needs church approval) | Not started |
-| 9 | Twi (all wording is in the wording file; no translation yet) | Not started |
+| 6 | Giving history, PIN each time and Show | Finished (ec218db) |
+| 6 | Statements by year, Documents, "Ask about a record" | Finished (ec218db) |
+| 6 | Ways to give (until online giving is live) | Finished (ec218db) |
+| 7 | Events list and registration, My registrations, feedback and certificate | Finished (483cc99). Bookings matched on person records only (29 Dec 2026) |
+| 7 | Children's check in and pickup codes in the member app | Finished (483cc99) |
+| 8 | Chat in the portal, Phase 8 checks and under 18 rules | Finished (6f2cfda) |
+| 9 | Online giving | Waiting for church approval |
+| 9 | Twi (all wording is in the wording file) | Waiting for translations |
 | 10 | Part 13 checks and full regression: 13 pass, check 12 needs real phones (`docs/member-portal-checks.md`, 29 Dec 2026) | Finished |
 | – | Low data mode (Part 10): Me > Data use; follows Data Saver or 2G, or always on or off (28 Dec 2026) | Finished |
 
-Phases 1 and 2 are pushed (dc2e4c1). Phases 3 and 4 are committed locally only (1aad748).
+Status updated 29 December 2026: Phases 1 to 8 and 10 are pushed. What is left waits on the church (online giving, Twi, help videos) or on real phones (check 12).
 
 ## 2. Every phone screen
 

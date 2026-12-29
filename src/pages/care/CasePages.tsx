@@ -45,6 +45,7 @@ import { initials } from '../../care/requests';
 import { careCtx, readCare, useCare, writeCare } from '../../care/store';
 import { CareCase, CaseDetails, CaseType, NoteType } from '../../care/types';
 import { visitsFor } from '../../care/visits';
+import { CaseExportCard } from './CaseExportCard';
 import { CCard, NotFound, PrivacyBadge } from './careUi';
 import { area, btnGhost, btnMain, chip, fmtDay, fmtWhen, input, label } from './careStyles';
 import { WorriedLink } from './SafeguardingPages';
@@ -694,6 +695,7 @@ function Summary({ c, run }: { c: CareCase; run: Run }) {
             </button>
           </CCard>
         )}
+        <CaseExportCard c={c} ctx={ctx} />
         {lead && (
           <CCard title={closed ? 'Reopen' : 'Close case'}>
             {closed ? (

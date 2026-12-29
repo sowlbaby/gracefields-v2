@@ -763,7 +763,26 @@ button:not(:disabled):active {
 }
 
 /* ---------- Print (report PDF export) ---------- */
+/* A care case copy (rule 12): a sheet over the page; printing shows only the sheet. */
+.gf-export-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow-y: auto;
+  background: #fff;
+}
+body.gf-printing-export {
+  overflow: hidden;
+}
+
 @media print {
+  body.gf-printing-export > :not(.gf-export-sheet) {
+    display: none !important;
+  }
+  body.gf-printing-export .gf-export-sheet {
+    position: static;
+    overflow: visible;
+  }
   aside,
   header,
   nav,
