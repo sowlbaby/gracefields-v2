@@ -28,7 +28,6 @@ import { useAuthRole } from '../context/AuthRoleContext';
 import { UserRoleId } from '../types';
 import { AdminDataQualityCard } from '../components/dashboard/AdminDataQualityCard';
 import { AdministrationZone, useAdminSummary } from '../components/dashboard/AdministrationZone';
-import { CareZone } from '../components/dashboard/CareZone';
 import {
   CustomiseDrawer,
   DEFAULT_ZONE_LAYOUT,
@@ -40,9 +39,6 @@ import {
   DynamicIsland,
   IslandSectionItem,
 } from '../components/dashboard/DynamicIsland';
-import { GrowthZone } from '../components/dashboard/GrowthZone';
-import { MinistryZone } from '../components/dashboard/MinistryZone';
-import { ThisWeekZone } from '../components/dashboard/ThisWeekZone';
 import { TodayZone } from '../components/dashboard/TodayZone';
 import { RevealZone, SectionTitle } from '../components/dashboard/ZonePrimitives';
 import { BRANCHES } from '../data/mockData';
@@ -59,12 +55,16 @@ function formatClockTime(date: Date): string {
   });
 }
 
-// Sections with full charts (Recharts) or the branches map (Leaflet) download when they are first shown,
-// so the dashboard's first screen does not wait for either library.
+// Sections below the first screen download when they are first shown, so the dashboard's first screen
+// waits for neither their code nor the libraries they use (Recharts for the charts, Leaflet for the map).
 const BranchesZone = lazy(() => import('../components/dashboard/BranchesZone').then((m) => ({ default: m.BranchesZone })));
 const OverviewZone = lazy(() => import('../components/dashboard/OverviewZone').then((m) => ({ default: m.OverviewZone })));
 const PeopleZone = lazy(() => import('../components/dashboard/PeopleZone').then((m) => ({ default: m.PeopleZone })));
 const FinanceZone = lazy(() => import('../components/dashboard/FinanceZone').then((m) => ({ default: m.FinanceZone })));
+const ThisWeekZone = lazy(() => import('../components/dashboard/ThisWeekZone').then((m) => ({ default: m.ThisWeekZone })));
+const GrowthZone = lazy(() => import('../components/dashboard/GrowthZone').then((m) => ({ default: m.GrowthZone })));
+const MinistryZone = lazy(() => import('../components/dashboard/MinistryZone').then((m) => ({ default: m.MinistryZone })));
+const CareZone = lazy(() => import('../components/dashboard/CareZone').then((m) => ({ default: m.CareZone })));
 
 /** Holds a section's place while it builds or downloads. */
 const ZonePlaceholder = () => <div className="gf-dash-card h-[280px] bg-white/60" aria-hidden="true" />;

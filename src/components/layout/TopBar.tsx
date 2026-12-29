@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
@@ -27,10 +27,12 @@ import { usePageTitle } from './HeroTitle';
 import { NotificationBell } from './NotificationBell';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { Modal } from '../ui';
-import { ChangePasswordForm } from '../settings/SystemPanels';
 import { endSession } from '../../settings/session';
 import { UserRoleId } from '../../types';
 import { ThemeChoice, useTheme } from '../../theme';
+
+// Loads when the password window first opens, not with the top bar on every page.
+const ChangePasswordForm = lazy(() => import('../settings/SystemPanels').then((m) => ({ default: m.ChangePasswordForm })));
 
 const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { id: 'light', label: 'Light', icon: Sun },
@@ -430,7 +432,9 @@ export function TopBar({ searchSlot }: TopBarProps = {}) {
         </div>
       </div>
       <Modal open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Change password" size="sm">
-        <ChangePasswordForm />
+        <Suspense fallback={<p className="py-6 text-center text-[13px] text-[#5C636B]">Loading…</p>}>
+          <ChangePasswordForm />
+        </Suspense>
       </Modal>
     </header>
   );

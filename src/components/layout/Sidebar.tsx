@@ -29,7 +29,7 @@ import { useHiddenNav } from '../../context/SettingsContext';
 import { useAuthRole } from '../../context/AuthRoleContext';
 import { endSession } from '../../settings/session';
 import { useChurch, useTerms } from '../../settings/useProcessRules';
-import { LogoBadge } from '../settings/SystemPanels';
+import { LogoBadge } from '../settings/LogoBadge';
 import { NavItemConfig } from '../../types';
 
 const ICON_MAP: Record<NavItemConfig['icon'], ComponentType<{ className?: string }>> = {

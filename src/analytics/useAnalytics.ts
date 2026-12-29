@@ -8,7 +8,7 @@ import { buildViewer } from './access';
 import { Filters, filtersToSearch, parseFilters } from './filters';
 import { loadDataset } from './generate';
 import { METRICS } from './registry';
-import { AnalyticsSettings, Ctx } from './service';
+import type { AnalyticsSettings, Ctx } from './service';
 import { buildIndex, Index } from './summaries';
 
 let ready: Index | null = null;

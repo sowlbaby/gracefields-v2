@@ -125,7 +125,8 @@ export function RevealZone({
           observer.disconnect();
         }
       },
-      { threshold: 0.02, rootMargin: '400px 0px 400px 0px' },
+      // A short lead: enough to build a section as it scrolls in, without building ones a phone cannot see yet.
+      { threshold: 0.02, rootMargin: '150px 0px 150px 0px' },
     );
 
     observer.observe(el);

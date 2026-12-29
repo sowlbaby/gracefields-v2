@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   CalendarCheck,
   FileSpreadsheet,
@@ -10,7 +11,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { UserRoleId } from '../../types';
-import { DATE_RANGE_OPTIONS, DateRangeId, SparkPoint } from '../../data/leadershipData';
+import { DATE_RANGE_OPTIONS, DateRangeId } from '../../data/leadershipData';
 import { useDashboardAnalytics } from '../../analytics/useDashboardAnalytics';
 import { STATE_TEXT } from '../../analytics/rules';
 import { BRANCHES } from '../../data/mockData';
@@ -49,8 +50,18 @@ interface KpiDef {
   tileBg: string;
   tileColor: string;
   sparkColor: string;
-  sparkData: SparkPoint[];
+  /** Metric for the 8 week sparkline, worked out by the card's own Sparkline (see KpiSpark). */
+  sparkKey: string;
   path: string;
+}
+
+/**
+ * Each card works out its own 8 weeks in its own component, so when the figures arrive React can pause
+ * between cards instead of computing all four in one long block.
+ */
+function KpiSpark({ weekly, metricKey, color, id }: { weekly: (key: string) => { v: number }[]; metricKey: string; color: string; id: string }) {
+  const values = useMemo(() => weekly(metricKey).map((p) => p.v), [weekly, metricKey]);
+  return <Sparkline values={values} color={color} id={id} />;
 }
 
 export function TodayZone({
@@ -69,7 +80,7 @@ export function TodayZone({
 
   // Every figure comes from the analytics service, so the dashboard and Analytics always agree.
   const a = useDashboardAnalytics(periodId, selectedBranchId);
-  const card = (id: string, key: string, label: string, style: Omit<KpiDef, 'id' | 'label' | 'value' | 'trend' | 'trendGood' | 'sparkData' | 'path'>): KpiDef => {
+  const card = (id: string, key: string, label: string, style: Omit<KpiDef, 'id' | 'label' | 'value' | 'trend' | 'trendGood' | 'sparkKey' | 'path'>): KpiDef => {
     const r = a.metric(key);
     const c = r?.compare;
     const dir = c?.change ? Math.sign(c.change.abs) : 0;
@@ -79,7 +90,7 @@ export function TodayZone({
       value: !r ? '' : r.state === 'ok' ? r.display.replace(/ (people|members|visitors|attendances)$/, '') : STATE_TEXT[r.state],
       trend: !c ? '' : c.state !== 'ok' || !c.change ? 'No history' : dir === 0 ? 'No change' : c.changeDisplay,
       trendGood: dir === 0 || !r || r.def.good === 'neutral' ? null : (dir > 0) === (r.def.good === 'up'),
-      sparkData: a.weekly(key).map((p, i) => ({ i, v: p.v })),
+      sparkKey: key,
       path: `/analytics/${r?.def.tab ?? 'summary'}${a.search}`,
       ...style,
     };
@@ -243,7 +254,7 @@ export function TodayZone({
                   </div>
 
                   <div className="h-[34px] w-full" aria-hidden="true">
-                    <Sparkline values={card.sparkData.map((p) => p.v)} color={card.sparkColor} id={gradId} />
+                    <KpiSpark weekly={a.weekly} metricKey={card.sparkKey} color={card.sparkColor} id={gradId} />
                   </div>
                 </article>
               );
