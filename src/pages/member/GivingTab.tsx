@@ -1,19 +1,35 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Eye, EyeOff, HandCoins, MessageSquareText } from 'lucide-react';
+import { ChevronRight, Download, Eye, EyeOff, Globe, HandCoins, Heart, HeartHandshake, Landmark, MessageSquareText, Target } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { DEMO_TODAY, fmtDate, fmtGhs } from '../../data/financeData';
+import { DEMO_TODAY, FinanceEntry, fmtDate, fmtGhs } from '../../data/financeData';
 import { printStatement } from '../../components/finance/exportUtils';
 import { useMyGiving } from '../../components/finance/MyGivingCard';
-import { GiveFlow } from './GiveFlow';
 import { askOffice } from '../../member/records';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { useSettingValue } from '../../settings/useProcessRules';
-import { BottomSheet, Button, EmptyState, StatusPill } from '../../components/pwa';
-import { ErrorText, Note, Secondary, TextButton, card, field, label } from '../../components/member/memberUi';
+import { BottomSheet, Button, EmptyState, FieldPattern, StatusPill, focusDark, focusLight } from '../../components/pwa';
+import { ErrorText, Note, card, field, label } from '../../components/member/memberUi';
 
 const YEAR = DEMO_TODAY.slice(0, 4);
 const HIDDEN = 'GH₵ ••••';
+
+/** One quiet icon per kind of gift, on the blue used for money pages. */
+const ICON: Record<string, typeof HandCoins> = { Tithes: HandCoins, 'General offerings': Landmark, Thanksgiving: Heart, Pledges: Target, 'Missions/outreaches/crusades': Globe, 'Welfare income': HeartHandshake };
+const SHORT: Record<string, string> = { 'General offerings': 'Offering', 'Missions/outreaches/crusades': 'Missions', 'Welfare income': 'Welfare' };
+const monthOf = (iso: string) => new Date(`${iso.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+/** Gifts newest first, grouped by month with each month's total. */
+function byMonth(gifts: FinanceEntry[]) {
+  const out: { month: string; total: number; gifts: FinanceEntry[] }[] = [];
+  for (const e of gifts) {
+    const m = monthOf(e.date);
+    const g = out.at(-1)?.month === m ? out.at(-1)! : (out.push({ month: m, total: 0, gifts: [] }), out.at(-1)!);
+    g.gifts.push(e);
+    g.total += e.amount;
+  }
+  return out;
+}
 
 type Person = { id: string; fullName: string; membershipNo?: string; phone?: string; branchId?: string };
 
@@ -28,7 +44,6 @@ export function GivingTab({ person }: { person: Person }) {
   const g = useMyGiving(person);
   const online = useSettingValue<boolean>('portal.onlineGiving');
   const [show, setShow] = useState(false);
-  const [giving, setGiving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [what, setWhat] = useState('');
   const [error, setError] = useState('');
@@ -56,26 +71,23 @@ export function GivingTab({ person }: { person: Person }) {
     setNote('Sent to the Treasurer. They will reply.');
   };
 
-  if (giving) return <GiveFlow person={person} onBack={() => setGiving(false)} />;
   return (
     <div className="mx-auto max-w-xl space-y-5" data-member-giving>
-      <section className={`${card} p-5`} data-giving-total>
+      {/* T9: calm. The one navy card holds the year's total, hidden until Show, and the one lemon button. */}
+      <section className="relative isolate overflow-hidden rounded-p-hero bg-p-navy p-5 text-p-on-navy" data-giving-total>
+        <FieldPattern tone="navy" crop="hero" className="-z-10" />
         <div className="flex items-center justify-between gap-3">
-          <p className="text-p-body font-semibold text-p-quiet">Given in {YEAR}</p>
-          <button type="button" onClick={() => setShow(!show)} aria-pressed={show} className="p-press inline-flex min-h-11 items-center gap-2 rounded-full border border-p-line px-4 text-p-body font-bold text-p-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-p-navy" data-giving-show>
+          <p className="text-p-body font-semibold text-p-on-navy-quiet">Given in {YEAR}</p>
+          <button type="button" onClick={() => setShow(!show)} aria-pressed={show} className={`p-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-p-blue px-4 text-p-body font-bold text-p-on-navy ${focusDark}`} data-giving-show>
             {show ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
             {show ? 'Hide' : 'Show'}
           </button>
         </div>
-        <p className="mt-2 text-p-hero font-bold tabular-nums text-p-navy" data-giving-amount>{money(g.total)}</p>
-        <p className="text-p-label font-medium text-p-quiet">Includes January to September from the paper books.</p>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <Secondary onClick={statement} data-giving-statement><Download className="h-5 w-5" aria-hidden="true" />Statement</Secondary>
-          {online ? (
-            <Secondary onClick={() => setGiving(true)} data-giving-give><HandCoins className="h-5 w-5" aria-hidden="true" />Give</Secondary>
-          ) : (
-            <Secondary onClick={() => navigate('/mobile/member?tab=give')} data-giving-give><HandCoins className="h-5 w-5" aria-hidden="true" />Give</Secondary>
-          )}
+        <p className="mt-2 break-words text-p-amount font-bold tabular-nums text-p-on-navy" data-giving-amount>{money(g.total)}</p>
+        <p className="mt-1 text-p-label font-medium text-p-on-navy-quiet">Includes January to September from the paper books.</p>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <Button icon={HandCoins} onClick={() => navigate(online ? '/mobile/member?tab=pay' : '/mobile/member?tab=give')} data-giving-give>Give</Button>
+          <Button tone="white" icon={Download} onClick={statement} data-giving-statement>Statement</Button>
         </div>
       </section>
       {note && <Note>{note}</Note>}
@@ -86,18 +98,19 @@ export function GivingTab({ person }: { person: Person }) {
           {g.pledges.map(({ p, campaign, paid, balance, status }) => {
             const pct = Math.min(100, Math.round((paid / p.amount) * 100));
             return (
-              <div key={p.id} className={`${card} p-4`} data-giving-pledge>
+              <div key={p.id} className={`${card} p-5`} data-giving-pledge>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-p-lead font-semibold text-p-navy">{campaign}</p>
                   <StatusPill tone={status === 'Behind' ? 'wait' : 'ok'}>{status}</StatusPill>
                 </div>
-                <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-p-page" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${campaign} pledge`}>
+                <p className="mt-3 text-p-body text-p-text">
+                  <span className="text-p-lead font-bold tabular-nums text-p-navy">{money(paid)}</span> of <span className="font-semibold tabular-nums">{money(p.amount)}</span>
+                  <span className="float-right font-bold tabular-nums text-p-navy">{pct}%</span>
+                </p>
+                <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-p-soft-blue" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${campaign} pledge`}>
                   <div className="h-full rounded-full bg-p-navy" style={{ width: `${pct}%` }} />
                 </div>
-                <p className="mt-2 text-p-body text-p-text">
-                  Paid <span className="font-bold tabular-nums">{money(paid)}</span> · Balance <span className="font-bold tabular-nums">{money(balance)}</span>
-                </p>
-                <p className="text-p-label font-medium text-p-quiet">By {fmtDate(p.end)}</p>
+                <p className="mt-2 text-p-label font-medium text-p-quiet">Balance <span className="font-bold tabular-nums">{money(balance)}</span> · by {fmtDate(p.end)}</p>
               </div>
             );
           })}
@@ -107,24 +120,47 @@ export function GivingTab({ person }: { person: Person }) {
       <section className="space-y-3" aria-label="Gifts">
         <h2 className="text-p-title font-bold text-p-navy">Gifts since October</h2>
         {g.gifts.length ? (
-          <ul className={`${card} divide-y divide-p-line overflow-hidden`}>
-            {g.gifts.map((e) => (
-              <li key={e.id} className="flex min-h-16 items-center justify-between gap-3 px-4 py-3" data-giving-gift>
-                <div className="min-w-0">
-                  <p className="text-p-body font-semibold text-p-navy">{e.category}</p>
-                  <p className="text-p-label font-medium text-p-quiet">{fmtDate(e.date)} · {e.method}</p>
+          <div className="space-y-4">
+            {byMonth(g.gifts).map((m) => (
+              <div key={m.month} data-giving-month={m.month}>
+                <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                  <h3 className="text-p-body font-bold text-p-navy">{m.month}</h3>
+                  <span className="text-p-label font-bold tabular-nums text-p-quiet">{money(m.total)}</span>
                 </div>
-                <span className="shrink-0 text-p-body font-bold tabular-nums text-p-navy">{money(e.amount)}</span>
-              </li>
+                <ul className={`${card} divide-y divide-p-line overflow-hidden`}>
+                  {m.gifts.map((e) => {
+                    const Icon = ICON[e.category] ?? HandCoins;
+                    return (
+                      <li key={e.id} className="flex min-h-16 items-center gap-3 px-4 py-3" data-giving-gift>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue text-p-navy" aria-hidden="true">
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-p-body font-semibold text-p-navy">{SHORT[e.category] ?? e.category}</p>
+                          <p className="text-p-label font-medium text-p-quiet">{fmtDate(e.date)} · {e.source === 'Online' ? 'Online' : e.method}</p>
+                        </div>
+                        <span className="shrink-0 text-p-body font-bold tabular-nums text-p-navy">{money(e.amount)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         ) : (
           <EmptyState title="No named gifts yet" detail="Gifts given with your name show here." />
         )}
         <p className="text-p-label font-medium text-p-quiet">Anonymous gifts are not linked to you, so they do not show here.</p>
       </section>
 
-      <TextButton className="-ml-3" onClick={() => setAsking(true)} data-giving-ask><MessageSquareText className="mr-1.5 h-5 w-5" aria-hidden="true" />Ask about a record</TextButton>
+      <button type="button" onClick={() => setAsking(true)} className={`${card} p-press flex min-h-16 w-full items-center gap-3 px-4 text-left ${focusLight}`} data-giving-ask>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-p-ctl bg-p-soft-blue text-p-navy" aria-hidden="true"><MessageSquareText className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-p-body font-semibold text-p-navy">Ask about a record</span>
+          <span className="block text-p-label font-medium text-p-quiet">Something missing or wrong? Only the Treasurer sees it.</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-p-quiet" aria-hidden="true" />
+      </button>
 
       {asking && (
         <BottomSheet open title="Ask about a record" onClose={() => setAsking(false)}>

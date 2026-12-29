@@ -60,6 +60,9 @@
   --text-p-body--line-height: 1.5;
   --text-p-label: 0.8125rem;
   --text-p-label--line-height: 1.35;
+  /* Money being given or a year's total: the one figure on a giving screen. */
+  --text-p-amount: 2.5rem;
+  --text-p-amount--line-height: 1.1;
 
   /* Below 375px wide the side margin drops from 20px to 16px. */
   --breakpoint-p-sm: 375px;

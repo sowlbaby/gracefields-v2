@@ -111,6 +111,7 @@ export const en = {
   'title.register': 'Register',
   'title.children': 'Children',
   'title.giving': 'Giving',
+  'title.pay': 'Give',
   'title.details': 'My details',
   'title.preferences': 'Notifications',
   'title.install': 'Install app',
