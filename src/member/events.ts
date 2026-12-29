@@ -10,8 +10,14 @@ export const regPersonId = (a: MemberAccount) => (a.userId === 'u-agyemang' ? 'p
 /** The phone his bookings carry, so the event team sees one number. */
 const regPhone = (a: MemberAccount) => (a.userId === 'u-agyemang' ? '024 412 0412' : a.phone);
 
-/** E3: my registrations, and the ones I booked for my household. Cancelled ones stay, to show refund status. */
-export const myRegs = (regs: Registration[], a: MemberAccount) => regs.filter((r) => r.personId === regPersonId(a) || r.bookedBy === a.fullName);
+/**
+ * E3: my registrations, and the ones I booked for my household. Cancelled ones stay, to show refund status.
+ * Matched on person records only: two people with the same name never see each other's bookings.
+ */
+export const myRegs = (regs: Registration[], a: MemberAccount) => {
+  const me = regPersonId(a);
+  return regs.filter((r) => r.personId === me || r.bookedById === me);
+};
 
 /** E2: events this person can see. Drafts, group and invite only events never show; visitors see public ones only. */
 export function canSee(e: ChurchEvent, a: MemberAccount) {

@@ -7,7 +7,7 @@ import { FormField, PayMethod, SVC_TODAY, eventSetup, fmtDay } from '../../data/
 import { EVENT_BANK, EVENT_MOMO, Registration, holdsPlace, regGate } from '../../data/eventRegData';
 import { eventDates } from '../../components/services/eventsUi';
 import { QrCode, RegistrationField, fieldError, visibleFields } from '../../components/services/registrationUi';
-import { Goer, REG_TONE, REG_WORDS, canSee, myRegs, ticketFor, whoCanGo } from '../../member/events';
+import { Goer, REG_TONE, REG_WORDS, canSee, myRegs, regPersonId, ticketFor, whoCanGo } from '../../member/events';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { BottomSheet, Button, ChoiceCard, EmptyState, StatusPill, SuccessScreen } from '../../components/pwa';
 import { CheckCard, ErrorText, Note, card, field, label } from '../../components/member/memberUi';
@@ -109,7 +109,7 @@ export function EventRegister() {
     setShowErrors(false);
     if (at < steps.length - 1) return setStep(steps[at + 1]);
     const people = chosen.map(({ key: _k, relation: _r, typed: _t, ...p }) => p);
-    const res = register(e.id, people, { method: total > 0 && !waiting ? (method as PayMethod) : 'Free', reference: reference.trim() || undefined }, a.fullName, a.fullName);
+    const res = register(e.id, people, { method: total > 0 && !waiting ? (method as PayMethod) : 'Free', reference: reference.trim() || undefined }, a.fullName, a.fullName, regPersonId(a));
     if (typeof res === 'string') return setError(res);
     setDone(res);
   };

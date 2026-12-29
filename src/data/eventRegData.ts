@@ -43,6 +43,8 @@ export interface Registration {
   registeredAt: string;
   /** Registered by someone else in the same booking. */
   bookedBy?: string;
+  /** Person record of whoever booked, when they booked from the member app. Bookings are matched on this, never the name. */
+  bookedById?: string;
   waitPos?: number;
   promoteDeadline?: string;
 }
@@ -185,8 +187,8 @@ function memberBooking(e: ChurchEvent, start: number): Registration[] {
   const base = { eventId: e.id, phone: '024 412 0412', branch: 'Ahodwo (Main)' as Scope, contact: 'Member' as const, approval: 'Not needed' as const, notes: [], registeredAt: '2026-11-18T19:20:00Z', answers: { 'f-tshirt': 'L' } };
   return [
     { ...base, id: `${e.id}-kofi`, regNo: regNoFor(e.id, start), name: 'Kofi Agyemang', gender: 'Male', age: 34, personId: 'p-5', ticketId: 't-early', amount: 120, team: 'Blue', room: 'Dorm A', status: 'Confirmed', payments: [{ id: 'kofi-p1', at: '2026-11-18T19:25:00Z', amount: 120, method: 'MoMo', reference: 'MP254118930', receipt: `RCP-${regPrefix(e.id)}-${start}`, by: 'Deaconess Comfort Ansah' }], history: [{ at: '2026-11-18T19:20:00Z', by: 'Kofi Agyemang', action: 'Registered with 2 others' }] },
-    { ...base, id: `${e.id}-esi`, regNo: regNoFor(e.id, start + 1), name: 'Esi Agyemang', gender: 'Female', age: 14, ticketId: 't-student', amount: 100, team: 'Blue', status: 'Confirmed', bookedBy: 'Kofi Agyemang', payments: [{ id: 'esi-p1', at: '2026-11-18T19:25:00Z', amount: 50, method: 'MoMo', reference: 'MP254118931', receipt: `RCP-${regPrefix(e.id)}-${start + 1}`, by: 'Deaconess Comfort Ansah' }], answers: { 'f-tshirt': 'S', 'f-guardian': 'Kofi Agyemang · 024 412 0412' }, history: [{ at: '2026-11-18T19:20:00Z', by: 'Kofi Agyemang', action: 'Registered by Kofi Agyemang' }] },
-    { ...base, id: `${e.id}-kwame`, regNo: regNoFor(e.id, start + 2), name: 'Kwame Agyemang', gender: 'Male', age: 9, ticketId: 't-child', amount: 50, status: 'Pending payment', bookedBy: 'Kofi Agyemang', payments: [], answers: { 'f-tshirt': 'XS', 'f-guardian': 'Kofi Agyemang · 024 412 0412' }, history: [{ at: '2026-11-18T19:20:00Z', by: 'Kofi Agyemang', action: 'Registered by Kofi Agyemang' }] },
+    { ...base, id: `${e.id}-esi`, regNo: regNoFor(e.id, start + 1), name: 'Esi Agyemang', gender: 'Female', age: 14, ticketId: 't-student', amount: 100, team: 'Blue', status: 'Confirmed', bookedBy: 'Kofi Agyemang', bookedById: 'p-5', payments: [{ id: 'esi-p1', at: '2026-11-18T19:25:00Z', amount: 50, method: 'MoMo', reference: 'MP254118931', receipt: `RCP-${regPrefix(e.id)}-${start + 1}`, by: 'Deaconess Comfort Ansah' }], answers: { 'f-tshirt': 'S', 'f-guardian': 'Kofi Agyemang · 024 412 0412' }, history: [{ at: '2026-11-18T19:20:00Z', by: 'Kofi Agyemang', action: 'Registered by Kofi Agyemang' }] },
+    { ...base, id: `${e.id}-kwame`, regNo: regNoFor(e.id, start + 2), name: 'Kwame Agyemang', gender: 'Male', age: 9, ticketId: 't-child', amount: 50, status: 'Pending payment', bookedBy: 'Kofi Agyemang', bookedById: 'p-5', payments: [], answers: { 'f-tshirt': 'XS', 'f-guardian': 'Kofi Agyemang · 024 412 0412' }, history: [{ at: '2026-11-18T19:20:00Z', by: 'Kofi Agyemang', action: 'Registered by Kofi Agyemang' }] },
   ];
 }
 

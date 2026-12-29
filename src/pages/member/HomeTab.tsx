@@ -12,6 +12,7 @@ import { myGroupsOf } from '../../member/groups';
 import { finishList, profileOf, useRecords } from '../../member/records';
 import { balanceOf } from '../../data/eventRegData';
 import { nextService } from '../../member/checkin';
+import { myRegs } from '../../member/events';
 import { useMemberCheckIn } from '../../member/useCheckIn';
 import { showsGiving, useMemberAccount, useTabOn } from '../../member/useMemberApp';
 import { scopeName } from '../../settings/branches';
@@ -102,7 +103,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
   const pending = duties.filter(({ d }) => d.status === 'Pending');
   // A duty still to confirm in the coming week.
   const servingSoon = pending.find(({ s }) => s.date <= addDays(SVC_TODAY, 6));
-  const owing = regs.filter((r) => (r.personId === (a.userId === 'u-agyemang' ? 'p-5' : a.personId) || r.bookedBy === user.name) && r.status !== 'Cancelled' && balanceOf(r) > 0);
+  const owing = myRegs(regs, a).filter((r) => r.status !== 'Cancelled' && balanceOf(r) > 0);
 
   /* The hero: the one most important thing right now. */
   const openOnes = sessions.filter((s) => stateFor(s) === 'open');

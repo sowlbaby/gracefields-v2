@@ -76,6 +76,16 @@ describe('Part 13 check 3: changing an id never returns another person’s data'
     assert.equal(myRegs(regs, yaw).filter((r) => r.eventId === 'ev-camp').length, 0);
   });
 
+  it('two people with the same full name never see each other’s bookings', () => {
+    const twin = { ...efua, userId: 'u-twin', personId: 'p-twin' };
+    const regs = [
+      { id: 'r1', eventId: 'ev-camp', personId: efua.personId, status: 'Confirmed' },
+      { id: 'r2', eventId: 'ev-camp', personId: 'p-child', bookedBy: efua.fullName, bookedById: efua.personId, status: 'Confirmed' },
+    ] as unknown as Registration[];
+    assert.deepEqual(myRegs(regs, efua).map((r) => r.id), ['r1', 'r2']);
+    assert.equal(myRegs(regs, twin).length, 0);
+  });
+
   it('documents come from the signed in person’s own list; another person’s document is not offered', () => {
     const mine = documentsFor(kofi, '2026', true, []).map((d) => d.id);
     const theirs = documentsFor(accountOf('u-m-akua')!, '2026', true, []).map((d) => d.id);
