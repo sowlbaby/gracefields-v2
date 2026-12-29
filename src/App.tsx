@@ -106,6 +106,7 @@ const ReadingPlansTab = lazyPage(() => import('./pages/word/ReadingPlansTab').th
 const RequisitionsPage = lazyPage(() => import('./pages/RequisitionsPage').then((m) => ({ default: m.RequisitionsPage })));
 const ReconcilePage = lazyPage(() => import('./pages/ReconcilePage').then((m) => ({ default: m.ReconcilePage })));
 const ReceiptsPage = lazyPage(() => import('./pages/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })));
+const GivingAccountsPage = lazyPage(() => import('./pages/GivingAccountsPage').then((m) => ({ default: m.GivingAccountsPage })));
 const BudgetsPage = lazyPage(() => import('./pages/BudgetsPage').then((m) => ({ default: m.BudgetsPage })));
 const ProjectsPage = lazyPage(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
 const FollowUpTasksPage = lazyPage(() => import('./pages/FollowUpTasksPage').then((m) => ({ default: m.FollowUpTasksPage })));
@@ -262,6 +263,7 @@ export default function App() {
                         <Route path="/finance/pledges" element={<FeatureGate feature="finance"><PledgesPage /></FeatureGate>} />
                         <Route path="/finance/reconcile" element={<FeatureGate feature="finance"><ReconcilePage /></FeatureGate>} />
                         <Route path="/finance/receipts" element={<FeatureGate feature="finance"><ReceiptsPage /></FeatureGate>} />
+                        <Route path="/finance/online-giving" element={<FeatureGate feature="finance"><GivingAccountsPage /></FeatureGate>} />
                         <Route path="/finance/budgets" element={<FeatureGate feature="finance"><BudgetsPage /></FeatureGate>} />
                         <Route path="/finance/projects" element={<FeatureGate feature="finance"><ProjectsPage /></FeatureGate>} />
                       </Route>

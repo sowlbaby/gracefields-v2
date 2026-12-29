@@ -1,4 +1,4 @@
-import { ReactNode, createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Budgets,
   INITIAL_BUDGETS,
@@ -50,6 +50,8 @@ import {
   approvalLimit,
 } from '../data/financeData';
 import { useSettings } from './SettingsContext';
+import { markRecorded, PROVIDERS, toRecord } from '../giving/giving';
+import { readGiving, subscribeGiving, writeGiving } from '../giving/store';
 import { getSetting } from '../settings/resolver';
 import { ScopeId } from '../settings/types';
 import { expenseSteps, WithApprovals } from '../settings/approvals';
@@ -160,7 +162,8 @@ interface FinanceValue {
   projects: Project[];
   saveProject: (p: Project, by: string) => void;
   /** Simulates the provider callback: posts the gift as a Payment link entry and, if receipts are on, queues the SMS. */
-  giveOnline: (g: { ledgerId: LedgerId; category: FinanceEntry['category']; amount: number; giverId: string; giverName: string; channel: string; pledgeId?: string }) => { entry: FinanceEntry; receiptNo?: string };
+  /** `method`, `reference` and `provider` come from the provider's confirmation (src/giving). */
+  giveOnline: (g: { ledgerId: LedgerId; category: FinanceEntry['category']; amount: number; giverId: string; giverName: string; channel: string; pledgeId?: string; method?: 'MoMo' | 'Payment link'; reference?: string; provider?: string }) => { entry: FinanceEntry; receiptNo?: string };
 }
 
 const FinanceContext = createContext<FinanceValue | null>(null);
@@ -561,11 +564,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   );
   const giveOnline = useCallback<FinanceValue['giveOnline']>(
     (g) => {
-      const reference = `${ONLINE_PROVIDER.name.slice(0, 3).toUpperCase()}${Date.now().toString().slice(-9)}`;
+      const provider = g.provider ?? ONLINE_PROVIDER.name;
+      const reference = g.reference ?? `${provider.slice(0, 3).toUpperCase()}${Date.now().toString().slice(-9)}`;
       const [entry] = addEntries([
-        { ledgerId: g.ledgerId, type: 'Income', date: DEMO_TODAY, category: g.category, method: 'Payment link', amount: g.amount, giverId: g.giverId, giverName: g.giverName, pledgeId: g.pledgeId, reference, note: g.channel, source: 'Online', recordedBy: `${ONLINE_PROVIDER.name} (online giving)` },
+        { ledgerId: g.ledgerId, type: 'Income', date: DEMO_TODAY, category: g.category, method: g.method ?? 'Payment link', amount: g.amount, giverId: g.giverId, giverName: g.giverName, pledgeId: g.pledgeId, reference, note: g.channel, source: 'Online', recordedBy: `${provider} (online giving)` },
       ]);
-      logAudit('Online gift', `${g.giverName} · ${g.channel}`, `${ONLINE_PROVIDER.name} (online giving)`, { entryId: entry.id });
+      logAudit('Online gift', `${g.giverName} · ${g.channel}`, `${provider} (online giving)`, { entryId: entry.id });
       if (!receipts.enabled[g.ledgerId]) return { entry };
       const receiptNo = formatReceiptNo(receipts.numberFormat, g.ledgerId, receipts.nextNumber);
       setReceipts((r) => ({ ...r, nextNumber: r.nextNumber + 1 }));
@@ -573,6 +577,26 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     },
     [addEntries, logAudit, receipts],
   );
+
+  // Online gifts go into the ledger only once the provider confirms them, and only once each.
+  const giveOnlineLive = useRef(giveOnline);
+  giveOnlineLive.current = giveOnline;
+  useEffect(() => {
+    const record = () => {
+      const due = toRecord(readGiving().payments);
+      if (!due.length) return;
+      let payments = readGiving().payments;
+      for (const p of due) {
+        const provider = PROVIDERS[p.provider].name;
+        const paidWith = p.kind === 'momo' ? `${p.network} MoMo ${p.phoneMasked}` : 'Card';
+        const { entry, receiptNo } = giveOnlineLive.current({ ledgerId: p.ledgerId, category: p.category, amount: p.amount, giverId: p.giverId, giverName: p.giverName, pledgeId: p.pledgeId, channel: `Online · ${provider} · ${paidWith}${p.testMode ? ' · test' : ''}`, method: p.kind === 'momo' ? 'MoMo' : 'Payment link', reference: p.providerRef ?? p.reference, provider });
+        payments = markRecorded(payments, p.id, entry.id, receiptNo);
+      }
+      writeGiving({ payments });
+    };
+    record();
+    return subscribeGiving(record);
+  }, []);
 
   // Settings > Finance rules, copied where the shared finance helpers read them. Done during
   // render so children see the new values in the same pass; the key makes consumers re-render.

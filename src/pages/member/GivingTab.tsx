@@ -5,7 +5,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { DEMO_TODAY, fmtDate, fmtGhs } from '../../data/financeData';
 import { printStatement } from '../../components/finance/exportUtils';
 import { useMyGiving } from '../../components/finance/MyGivingCard';
-import { GiveOnline } from '../../components/finance/GiveOnline';
+import { GiveFlow } from './GiveFlow';
 import { askOffice } from '../../member/records';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { useSettingValue } from '../../settings/useProcessRules';
@@ -56,7 +56,7 @@ export function GivingTab({ person }: { person: Person }) {
     setNote('Sent to the Treasurer. They will reply.');
   };
 
-  if (giving) return <GiveOnline person={person} onBack={() => setGiving(false)} />;
+  if (giving) return <GiveFlow person={person} onBack={() => setGiving(false)} />;
   return (
     <div className="mx-auto max-w-xl space-y-5" data-member-giving>
       <section className={`${card} p-5`} data-giving-total>

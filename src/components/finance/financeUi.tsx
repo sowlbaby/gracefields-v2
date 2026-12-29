@@ -42,7 +42,7 @@ import { HeroArt } from '../layout/HeroArt';
 
 /* ---------------- hero ---------------- */
 
-type Section = 'overview' | 'collections' | 'ledgers' | 'pledges' | 'requisitions' | 'reports' | 'monthly' | 'money' | 'reconcile' | 'periods' | 'reversals' | 'library' | 'receipts' | 'budgets' | 'projects';
+type Section = 'overview' | 'collections' | 'ledgers' | 'pledges' | 'requisitions' | 'reports' | 'monthly' | 'money' | 'reconcile' | 'periods' | 'reversals' | 'library' | 'receipts' | 'online' | 'budgets' | 'projects';
 /** Everyday sections sit in the bar; less frequent ones go under More so the bar fits on one row. */
 const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Section }[] = [
   { label: 'Overview', path: '/finance', icon: LayoutGrid, kind: 'overview' },
@@ -59,6 +59,7 @@ const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Se
   { label: 'Reversals', path: '/finance/reversals', icon: RotateCcw, kind: 'reversals' },
   { label: 'Library', path: '/finance/library', icon: Library, kind: 'library' },
   { label: 'Receipts', path: '/finance/receipts', icon: MessageSquareText, kind: 'receipts' },
+  { label: 'Online giving', path: '/finance/online-giving', icon: Smartphone, kind: 'online' },
   { label: 'Budgets', path: '/finance/budgets', icon: Gauge, kind: 'budgets' },
   { label: 'Projects', path: '/finance/projects', icon: Building, kind: 'projects' },
 ];
