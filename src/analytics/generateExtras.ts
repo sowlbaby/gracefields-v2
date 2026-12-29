@@ -156,9 +156,16 @@ function duplicates(r: Rng, people: APerson[]): ADuplicate[] {
   return out;
 }
 
-export function generateExtras(people: APerson[], groups: AGroup[], visitors: AVisitor[]) {
+/** Paused between parts so the dataset can be built in slices; the parts run in the same order either way. */
+export function* extrasSteps(people: APerson[], groups: AGroup[], visitors: AVisitor[]) {
   const r = rng(20261224);
-  return { duties: rosters(r, groups), schedules: schedules(r), programmes: programmes(r, people, visitors), duplicates: duplicates(r, people) };
+  const duties = rosters(r, groups);
+  yield;
+  const sched = schedules(r);
+  yield;
+  const progs = programmes(r, people, visitors);
+  yield;
+  return { duties, schedules: sched, programmes: progs, duplicates: duplicates(r, people) };
 }
 
 /* ---------------- profile facts ---------------- */

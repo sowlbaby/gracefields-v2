@@ -9,7 +9,7 @@ import { useSettingValue } from '../../settings/useProcessRules';
 import { MobileBottomNav } from '../dashboard/MobileBottomNav';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
-import { anyPageSeen, useScrollReveal } from './useScrollReveal';
+import { useScrollReveal } from './useScrollReveal';
 
 const SIDEBAR_STORAGE_KEY = 'gf-sidebar-collapsed';
 
@@ -95,8 +95,6 @@ function ContentLoading() {
 export function AppShell() {
   const { pathname } = useLocation();
   const contentRef = useRef<HTMLDivElement>(null);
-  // The entrance plays when the app opens, not on every page change.
-  const animate = !anyPageSeen();
   useScrollReveal(contentRef, pathname);
   useEffect(() => preloadPages(), []);
 
@@ -149,7 +147,7 @@ export function AppShell() {
           <div className={`gf-shell-content flex min-h-screen flex-col transition-[padding] duration-200 ease-out ${pad}`}>
             <TopBar />
             <main className="flex-1 px-5 pb-28 sm:px-8 lg:pb-12">
-              <div ref={contentRef} key={pathname} className={`${animate ? 'gf-page-enter ' : ''}mx-auto w-full max-w-[1400px]`}>
+              <div ref={contentRef} key={pathname} className="mx-auto w-full max-w-[1400px]">
                 <MemberGate><DesktopOnly><Outlet /></DesktopOnly></MemberGate>
               </div>
             </main>

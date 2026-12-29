@@ -40,11 +40,8 @@ import {
   DynamicIsland,
   IslandSectionItem,
 } from '../components/dashboard/DynamicIsland';
-import { FinanceZone } from '../components/dashboard/FinanceZone';
 import { GrowthZone } from '../components/dashboard/GrowthZone';
 import { MinistryZone } from '../components/dashboard/MinistryZone';
-import { OverviewZone } from '../components/dashboard/OverviewZone';
-import { PeopleZone } from '../components/dashboard/PeopleZone';
 import { ThisWeekZone } from '../components/dashboard/ThisWeekZone';
 import { TodayZone } from '../components/dashboard/TodayZone';
 import { RevealZone, SectionTitle } from '../components/dashboard/ZonePrimitives';
@@ -62,8 +59,15 @@ function formatClockTime(date: Date): string {
   });
 }
 
-// The branches map (Leaflet) downloads only when that section is shown, not with the rest of the dashboard.
+// Sections with full charts (Recharts) or the branches map (Leaflet) download when they are first shown,
+// so the dashboard's first screen does not wait for either library.
 const BranchesZone = lazy(() => import('../components/dashboard/BranchesZone').then((m) => ({ default: m.BranchesZone })));
+const OverviewZone = lazy(() => import('../components/dashboard/OverviewZone').then((m) => ({ default: m.OverviewZone })));
+const PeopleZone = lazy(() => import('../components/dashboard/PeopleZone').then((m) => ({ default: m.PeopleZone })));
+const FinanceZone = lazy(() => import('../components/dashboard/FinanceZone').then((m) => ({ default: m.FinanceZone })));
+
+/** Holds a section's place while it builds or downloads. */
+const ZonePlaceholder = () => <div className="gf-dash-card h-[280px] bg-white/60" aria-hidden="true" />;
 
 const ROLE_ALLOWED_ZONES: Record<UserRoleId, DashboardZoneId[]> = {
   leadership: [
@@ -613,6 +617,8 @@ export function LeadershipDashboardPage() {
       const secEl = document.getElementById(`section-${sectionId}`);
       if (secEl) {
         handleJumpToSection(sectionId);
+        // The section builds once it is jumped to; then the card can be found and lit.
+        window.setTimeout(scrollAndGlow, 400);
       } else if (fallbackPath) {
         navigate(fallbackPath);
       }
@@ -716,15 +722,13 @@ export function LeadershipDashboardPage() {
         );
       case 'branches':
         return (
-          <Suspense fallback={<div className="gf-dash-card h-[420px] bg-white/80" aria-hidden="true" />}>
-            <BranchesZone
-              selectedBranchId={selectedBranchId}
-              searchQuery={searchQuery}
-              loading={loading}
-              onBranchSelect={handleBranchScopeSelect}
-              onNavigate={navigate}
-            />
-          </Suspense>
+          <BranchesZone
+            selectedBranchId={selectedBranchId}
+            searchQuery={searchQuery}
+            loading={loading}
+            onBranchSelect={handleBranchScopeSelect}
+            onNavigate={navigate}
+          />
         );
     }
   };
@@ -833,7 +837,7 @@ export function LeadershipDashboardPage() {
                     }
                   />
                 )}
-                {renderZone(currentItem.id)}
+                <Suspense fallback={<ZonePlaceholder />}>{renderZone(currentItem.id)}</Suspense>
               </div>
 
               {/* Soft faded/blurred next section context */}
@@ -864,53 +868,60 @@ export function LeadershipDashboardPage() {
             return (
               <RevealZone
                 key={item.id}
-                immediate={item.id === 'today' || item.id === 'overview'}
+                immediate={item.id === 'today'}
                 forceVisible={isGlowing || activeSectionId === item.id}
                 className={idx === 0 ? '' : 'mt-8'}
               >
-                <div
-                  id={showHeading ? undefined : `section-${item.id}`}
-                  className={`transition-shadow ${showHeading ? 'space-y-4' : ''} ${
-                    isGlowing ? 'gf-section-glow' : ''
-                  }`}
-                >
-                  {showHeading && (
-                    <SectionTitle
-                      id={`section-${item.id}`}
-                      title={heading.title}
-                      meta={
-                        item.id === 'branches' ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center rounded-full border border-[#C9D2E0] bg-white px-2.5 py-0.5 text-[11.5px] font-semibold text-[#2B4373]">
-                              {BRANCH_PERFORMANCE.length} locations
-                            </span>
-                            {(() => {
-                              const unsubmitted =
-                                lateReportsCount + pendingReportsCount;
-                              return unsubmitted > 0 ? (
-                                <span className="inline-flex items-center rounded-full border border-[#E5534B]/30 bg-[#E5534B]/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#B42318]">
-                                  {lateReportsCount > 0 && pendingReportsCount > 0
-                                    ? `${lateReportsCount} late · ${pendingReportsCount} due`
-                                    : `${unsubmitted} reports late`}
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center rounded-full border border-[#3BA776]/30 bg-[#3BA776]/12 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#1F6B4A]">
-                                  All submitted
-                                </span>
-                              );
-                            })()}
-                          </div>
-                        ) : undefined
-                      }
-                      onSeeAll={
-                        heading.seeAllPath
-                          ? () => navigate(heading.seeAllPath!)
-                          : undefined
-                      }
-                    />
-                  )}
-                  {renderZone(item.id)}
-                </div>
+                {(near) => (
+                  <div
+                    id={showHeading ? undefined : `section-${item.id}`}
+                    className={`transition-shadow ${showHeading ? 'space-y-4' : ''} ${
+                      isGlowing ? 'gf-section-glow' : ''
+                    }`}
+                  >
+                    {showHeading && (
+                      <SectionTitle
+                        id={`section-${item.id}`}
+                        title={heading.title}
+                        meta={
+                          item.id === 'branches' ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center rounded-full border border-[#C9D2E0] bg-white px-2.5 py-0.5 text-[11.5px] font-semibold text-[#2B4373]">
+                                {BRANCH_PERFORMANCE.length} locations
+                              </span>
+                              {(() => {
+                                const unsubmitted =
+                                  lateReportsCount + pendingReportsCount;
+                                return unsubmitted > 0 ? (
+                                  <span className="inline-flex items-center rounded-full border border-[#E5534B]/30 bg-[#E5534B]/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#B42318]">
+                                    {lateReportsCount > 0 && pendingReportsCount > 0
+                                      ? `${lateReportsCount} late · ${pendingReportsCount} due`
+                                      : `${unsubmitted} reports late`}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center rounded-full border border-[#3BA776]/30 bg-[#3BA776]/12 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#1F6B4A]">
+                                    All submitted
+                                  </span>
+                                );
+                              })()}
+                            </div>
+                          ) : undefined
+                        }
+                        onSeeAll={
+                          heading.seeAllPath
+                            ? () => navigate(heading.seeAllPath!)
+                            : undefined
+                        }
+                      />
+                    )}
+                    {/* Sections build when they near the screen; the heading stays for the section menu and links. */}
+                    {near ? (
+                      <Suspense fallback={<ZonePlaceholder />}>{renderZone(item.id)}</Suspense>
+                    ) : (
+                      <ZonePlaceholder />
+                    )}
+                  </div>
+                )}
               </RevealZone>
             );
           })}

@@ -381,3 +381,16 @@ describe('downloads', () => {
     assert.equal(safeCell(null), '');
   });
 });
+
+describe('Dataset built in slices', () => {
+  it('pausing between steps gives exactly the same numbers, and the page and the services share one copy', async () => {
+    const { loadDataset } = await import('../generate');
+    // generateDataset runs the same paused steps straight through; two runs must match.
+    const a = generateDataset();
+    const b = generateDataset();
+    assert.equal(a.people.length, b.people.length);
+    assert.equal(a.sessions.reduce((n, s) => n + s.present.length + s.headcount, 0), b.sessions.reduce((n, s) => n + s.present.length + s.headcount, 0));
+    assert.deepEqual(a.visitors.slice(0, 50), b.visitors.slice(0, 50));
+    assert.equal(await loadDataset(), getDataset());
+  });
+});

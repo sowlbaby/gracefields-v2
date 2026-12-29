@@ -4,7 +4,7 @@ import { BRANCH_IDS } from '../settings/branches';
 import { residentPastorOf } from '../settings/org';
 import { SEED_STATE } from '../settings/seed';
 import { BranchId } from '../settings/types';
-import { generateExtras } from './generateExtras';
+import { extrasSteps } from './generateExtras';
 import { rng, Rng } from './rng';
 import { CHRISTMAS_SUNDAYS } from './specialDays';
 import { addDays, DATA_START, dayNumber, eachDay, firstSunday, NOW, sundaysBetween, TODAY, weekday } from './time';
@@ -80,7 +80,11 @@ export function branchOn(p: APerson, date: string): BranchId {
   return b;
 }
 
-export function generateDataset(): Dataset {
+/**
+ * The generator, paused at each `yield` so it can be run in slices (loadDataset) or all at once
+ * (generateDataset). Pausing never changes the numbers: the steps run in the same order either way.
+ */
+function* datasetSteps(): Generator<void, Dataset, void> {
   const r = rng(20261223);
   const people: APerson[] = [];
   const events: MembershipEvent[] = [];
@@ -189,6 +193,7 @@ export function generateDataset(): Dataset {
       }
     }
   }
+  yield;
   // Branch 3: about a quarter of the regulars stop coming from mid November 2026.
   people.forEach((p, i) => {
     if (p.branches[0].branchId === 'branch-3' && !p.recordId && prop[i] >= 0.45 && r.chance(0.4)) lapsed.add(i);
@@ -211,6 +216,7 @@ export function generateDataset(): Dataset {
   };
 
   for (const sunday of sundaysBetween(VISITORS_FROM, lastSunday)) {
+    yield;
     for (const b of BRANCH_IDS) {
       const plan = PLAN[b];
       const n = r.poisson(plan.visitorsPerWeek * boost(sunday));
@@ -317,6 +323,7 @@ export function generateDataset(): Dataset {
     const pool = people.filter((p) => p.branches.some((s) => s.branchId === b) && p.member.length).map((p) => p.i);
     const days = eachDay(DATA_START, TODAY).filter((d) => weekday(d) === 0 || weekday(d) === 3 || special[d]);
     for (const date of days) {
+      yield;
       const types: ServiceType[] = special[date] ? ['special'] : weekday(date) === 0 ? ['sunday', 'bible-study'] : ['midweek'];
       let mainPresent: Set<number> | null = null;
       // Members of this branch on the day, shared by the Sunday service and Bible study.
@@ -367,6 +374,7 @@ export function generateDataset(): Dataset {
   const meetings: AMeeting[] = [];
   const meetingDay = (kind: GroupKind) => (kind === 'Homecell' ? 3 : kind === 'Department' ? 6 : 2);
   for (const b of BRANCH_IDS) {
+    yield;
     const plan = PLAN[b];
     const members = people.filter((p) => memberOn(p, TODAY) && branchOn(p, TODAY) === b);
     const cells: AGroup[] = [];
@@ -403,6 +411,7 @@ export function generateDataset(): Dataset {
   const care: ACareItem[] = [];
   const sizeWeights: [BranchId, number][] = BRANCH_IDS.map((b) => [b, PLAN[b].members]);
   for (const monday of eachDay(addDays(DATA_START, (8 - weekday(DATA_START)) % 7), TODAY, 7)) {
+    yield;
     const items: ['prayer' | 'case', number][] = [['prayer', r.poisson(5.5)], ['case', r.poisson(1.3)]];
     for (const [kind, n] of items) {
       for (let k = 0; k < n; k++) {
@@ -428,14 +437,54 @@ export function generateDataset(): Dataset {
     }
   }
 
-  return { start: DATA_START, today: TODAY, people, events: events.sort((a, b) => a.date.localeCompare(b.date)), sessions, visitors, groups, meetings, care, ...generateExtras(people, groups, visitors) };
+  yield;
+  events.sort((a, b) => a.date.localeCompare(b.date));
+  yield;
+  const extras = yield* extrasSteps(people, groups, visitors);
+  return { start: DATA_START, today: TODAY, people, events, sessions, visitors, groups, meetings, care, ...extras };
+}
+
+export function generateDataset(): Dataset {
+  const steps = datasetSteps();
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
 }
 
 let cached: Dataset | null = null;
+let building: Promise<Dataset> | null = null;
 /** The sample dataset, built once on first use. */
 export function getDataset(): Dataset {
   if (!cached) cached = generateDataset();
   return cached;
+}
+
+/**
+ * The same dataset, built in slices of about 40ms with a break between each, so opening a page never
+ * freezes it while the figures are made. If something needs it at once meanwhile, getDataset wins.
+ */
+export function loadDataset(): Promise<Dataset> {
+  if (cached) return Promise.resolve(cached);
+  building ??= new Promise<Dataset>((resolve, reject) => {
+    const steps = datasetSteps();
+    const slice = () => {
+      try {
+        const until = performance.now() + 40;
+        while (!cached) {
+          const s = steps.next();
+          if (s.done) cached = s.value;
+          else if (performance.now() > until) return void setTimeout(slice, 0);
+        }
+        resolve(cached);
+      } catch (e) {
+        building = null;
+        reject(e);
+      }
+    };
+    setTimeout(slice, 0);
+  });
+  return building;
 }
 
 /* ---------------- facts worked out per check in ---------------- */

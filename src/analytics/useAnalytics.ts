@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useFinance } from '../context/FinanceContext';
 import { useSettings } from '../context/SettingsContext';
@@ -6,7 +6,7 @@ import { activityRule } from '../settings/processes';
 import { getSetting } from '../settings/resolver';
 import { buildViewer } from './access';
 import { Filters, filtersToSearch, parseFilters } from './filters';
-import { getDataset } from './generate';
+import { loadDataset } from './generate';
 import { METRICS } from './registry';
 import { AnalyticsSettings, Ctx } from './service';
 import { buildIndex, Index } from './summaries';
@@ -14,22 +14,16 @@ import { buildIndex, Index } from './summaries';
 let ready: Index | null = null;
 let pending: Promise<Index> | null = null;
 
-/** Build the sample data and summary tables once, after the page has painted. */
+/** Build the sample data and summary tables once, after the page has painted, a slice at a time. */
 export function loadIndex(): Promise<Index> {
   if (ready) return Promise.resolve(ready);
-  if (!pending) {
-    pending = new Promise<Index>((resolve, reject) =>
-      window.setTimeout(() => {
-        try {
-          ready = buildIndex(getDataset());
-          resolve(ready);
-        } catch (e) {
-          pending = null;
-          reject(e);
-        }
-      }, 0),
-    );
-  }
+  pending ??= loadDataset()
+    // The summary tables in a task of their own, after the last slice of the dataset.
+    .then((ds) => new Promise<Index>((resolve) => setTimeout(() => resolve((ready = buildIndex(ds))), 0)))
+    .catch((e: unknown) => {
+      pending = null;
+      throw e;
+    });
   return pending;
 }
 
@@ -41,7 +35,8 @@ export function useAnalyticsIndex() {
     if (index) return;
     let live = true;
     loadIndex().then(
-      (i) => live && setIndex(i),
+      // Not urgent: React renders every chart and figure that waited on it in small pieces.
+      (i) => live && startTransition(() => setIndex(i)),
       (e: unknown) => live && setError(e instanceof Error ? e.message : 'Could not build the figures'),
     );
     return () => {

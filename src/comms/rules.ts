@@ -8,9 +8,13 @@ export const PRIVATE_NUDGE = 'This looks private. Send it to a pastor instead?';
 /** Passwords are never sent, in any channel. */
 export const mentionsPassword = (text: string) => /\bpass(word|code)\s*[:=]?\s*\S{4,}/i.test(text);
 
+/** One formatter per time zone: making one is slow, and this runs for every message. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
 /** Hour and minute where the branch is, as HH:MM. */
 export function localTime(nowIso: string, timeZone: string): string {
-  const f = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  let f = clocks.get(timeZone);
+  if (!f) clocks.set(timeZone, (f = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })));
   return f.format(new Date(nowIso));
 }
 

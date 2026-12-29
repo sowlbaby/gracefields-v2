@@ -84,10 +84,14 @@ export function messageFor(c: Pick<Campaign, 'body' | 'kind' | 'fields' | 'fallb
   return ch === 'email' ? `${body}\n\nUnsubscribe: ${unsubscribeLink(r.key)}` : body;
 }
 
+const wallClocks = new Map<string, Intl.DateTimeFormat>();
+
 /** The next time the clock reads HH:MM where the branch is, as an ISO time. */
 export function nextLocal(nowIso: string, timeZone: string, hhmm: string): string {
   const now = new Date(nowIso);
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((p) => [p.type, p.value]));
+  let clock = wallClocks.get(timeZone);
+  if (!clock) wallClocks.set(timeZone, (clock = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })));
+  const parts = Object.fromEntries(clock.formatToParts(now).map((p) => [p.type, p.value]));
   const wall = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
   const offset = wall - Math.floor(now.getTime() / 60000) * 60000;
   const [h, m] = hhmm.split(':').map(Number);

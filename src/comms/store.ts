@@ -66,13 +66,30 @@ export const EMPTY_COMMS: CommsStore = { log: { campaigns: [], deliveries: [] },
 let cache: CommsStore | null = null;
 const listeners = new Set<() => void>();
 
+/**
+ * The sample history is built by sending every sample message through the service, which is slow, so
+ * it is built only when something first reads it (the top bar on every page reads only notices and chat).
+ */
+function lazyLog(make: () => CommsLog): CommsLog {
+  let made: CommsLog | undefined;
+  const get = () => (made ??= make());
+  return {
+    get campaigns() {
+      return get().campaigns;
+    },
+    get deliveries() {
+      return get().deliveries;
+    },
+  };
+}
+
 export function readComms(): CommsStore {
   if (cache) return cache;
   let s = EMPTY_COMMS;
   try {
     const raw = window.localStorage.getItem(KEY);
     const seed = commsSettings(SEED_STATE);
-    s = raw ? { ...EMPTY_COMMS, ...JSON.parse(raw) } : { ...EMPTY_COMMS, log: sampleLog(seed) };
+    s = raw ? { ...EMPTY_COMMS, ...JSON.parse(raw) } : { ...EMPTY_COMMS, log: lazyLog(() => sampleLog(seed)) };
     // Stores saved before announcements existed get the sample ones too.
     if (!raw || !('announcements' in JSON.parse(raw))) s = { ...s, announcements: sampleAnnouncements(seed) };
     if (!raw || !('chat' in JSON.parse(raw))) s = { ...s, chat: sampleChat() };
@@ -139,7 +156,10 @@ export function commsSettings(state: typeof SEED_STATE, store?: CommsStore): Com
     senderId: (b) => String(getSetting(state, 'comm.senderId', b).value),
     smsRate: Number(v('smsRate')),
     reserveCredit: Number(v('reserveCredit')),
-    credit: store ? creditLeft(store) : undefined,
+    // Worked out when a send asks, so reading the settings never builds the sample history.
+    get credit() {
+      return store ? creditLeft(store) : undefined;
+    },
     approvalPath: (recipients, branchId, submittedBy) => testPath(state, { chainId: 'bulk-sms', branchId, recipients, submittedBy }).steps.map((x) => ({ position: x.position, people: x.people, skipped: x.skipped, blocked: x.blocked })),
     timeZone: (b) => String(getSetting(state, 'comm.timeZone', b).value),
     // Saved settings from before email existed have no entry: treat as connected, like the seed.

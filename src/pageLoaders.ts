@@ -20,9 +20,14 @@ const whenIdle = (f: () => void) => {
   else setTimeout(f, 200);
 };
 
-/** After the page has loaded and settled, so the background downloads never compete with the first screen. */
+/**
+ * After the page has loaded, its fonts have arrived and it has settled, so the background downloads never
+ * compete with the first screen. On a slow connection they would hold up the fonts, and the late swap to
+ * the brand font then counts as the page's largest paint.
+ */
 const afterLoad = (f: () => void) => {
-  const go = () => setTimeout(() => whenIdle(f), 3000);
+  const settle = () => setTimeout(() => whenIdle(f), 3000);
+  const go = () => void (document.fonts?.ready ?? Promise.resolve()).then(settle, settle);
   if (document.readyState === 'complete') go();
   else window.addEventListener('load', go, { once: true });
 };

@@ -1,4 +1,3 @@
-import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import {
   CalendarCheck,
   FileSpreadsheet,
@@ -15,7 +14,7 @@ import { DATE_RANGE_OPTIONS, DateRangeId, SparkPoint } from '../../data/leadersh
 import { useDashboardAnalytics } from '../../analytics/useDashboardAnalytics';
 import { STATE_TEXT } from '../../analytics/rules';
 import { BRANCHES } from '../../data/mockData';
-import { CardSkeleton } from './ZonePrimitives';
+import { CardSkeleton, Sparkline } from './ZonePrimitives';
 import { HeroArt } from '../layout/HeroArt';
 
 interface TodayZoneProps {
@@ -244,35 +243,7 @@ export function TodayZone({
                   </div>
 
                   <div className="h-[34px] w-full" aria-hidden="true">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart
-                        data={card.sparkData}
-                        margin={{ top: 2, right: 0, left: 0, bottom: 0 }}
-                      >
-                        <defs>
-                          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                            <stop
-                              offset="0%"
-                              stopColor={card.sparkColor}
-                              stopOpacity={0.22}
-                            />
-                            <stop
-                              offset="100%"
-                              stopColor={card.sparkColor}
-                              stopOpacity={0.01}
-                            />
-                          </linearGradient>
-                        </defs>
-                        <Area
-                          type="monotone"
-                          dataKey="v"
-                          stroke={card.sparkColor}
-                          strokeWidth={2}
-                          fill={`url(#${gradId})`}
-                          isAnimationActive={false}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
+                    <Sparkline values={card.sparkData.map((p) => p.v)} color={card.sparkColor} id={gradId} />
                   </div>
                 </article>
               );

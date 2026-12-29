@@ -124,17 +124,19 @@ export const weekOf = (isoDate: string) => {
   const diff = (Date.UTC(+isoDate.slice(0, 4), +isoDate.slice(5, 7) - 1, +isoDate.slice(8, 10)) - weekStart(1).getTime()) / 86400000;
   return Math.floor(diff / 7) + 1;
 };
-const dayMonth = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Accra' });
+// Formatters are made once: toLocaleDateString with options builds a new one on every call, which is slow.
+const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Accra' });
+const DATE = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Accra' });
+const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' });
+const dayMonth = (d: Date) => DAY_MONTH.format(d);
 export const weekLabel = (w: number) => {
   const s = weekStart(w);
   const e = new Date(s);
   e.setUTCDate(s.getUTCDate() + 6);
   return `Week ${w}, ${s.getUTCDate()} to ${dayMonth(e)}`;
 };
-export const fmtDate = (isoDate: string) =>
-  new Date(`${isoDate}T12:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Accra' });
-export const fmtDateTime = (isoTs: string) =>
-  new Date(isoTs).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' });
+export const fmtDate = (isoDate: string) => DATE.format(new Date(`${isoDate}T12:00:00Z`));
+export const fmtDateTime = (isoTs: string) => DATE_TIME.format(new Date(isoTs));
 /** Report for week w is due on the Tuesday after it ends. */
 /**
  * Rules from Settings > Finance. FinanceProvider copies the published values in here on every
@@ -429,10 +431,16 @@ function generateEntries(): { entries: FinanceEntry[]; sheets: CollectionSheet[]
     for (let w = CURRENT_WEEK - 11; w <= CURRENT_WEEK; w++) {
       const rand = seeded(`${ledger.id}-${w}`);
       const monday = weekStart(w);
+      // Each date is worked out once per week: this runs for every sample entry while the app starts.
+      const days = new Map<number, string>();
       const day = (k: number) => {
-        const d = new Date(monday);
-        d.setUTCDate(d.getUTCDate() + k);
-        return iso(d);
+        let out = days.get(k);
+        if (out === undefined) {
+          const d = new Date(monday);
+          d.setUTCDate(d.getUTCDate() + k);
+          days.set(k, (out = iso(d)));
+        }
+        return out;
       };
       // December uplift and slow growth over the quarter.
       const uplift = (w >= 49 ? 1.12 : 1) * (1 + (w - 41) * 0.006) * (0.9 + rand() * 0.2);
@@ -630,10 +638,16 @@ function generateHistory(): FinanceEntry[] {
     for (let w = HISTORY_START_WEEK; w < CURRENT_WEEK - 11; w++) {
       const rand = seeded(`hist-${ledger.id}-${w}`);
       const monday = weekStart(w);
+      // Each date is worked out once per week: this runs for every sample entry while the app starts.
+      const days = new Map<number, string>();
       const day = (k: number) => {
-        const d = new Date(monday);
-        d.setUTCDate(d.getUTCDate() + k);
-        return iso(d);
+        let out = days.get(k);
+        if (out === undefined) {
+          const d = new Date(monday);
+          d.setUTCDate(d.getUTCDate() + k);
+          days.set(k, (out = iso(d)));
+        }
+        return out;
       };
       const growth = 0.9 + ((w - HISTORY_START_WEEK) / (CURRENT_WEEK - 11 - HISTORY_START_WEEK)) * 0.1;
       const weekly = WEEKLY_BASE[ledger.id] * season(w) * growth * (0.9 + rand() * 0.2);

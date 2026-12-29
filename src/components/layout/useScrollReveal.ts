@@ -17,7 +17,6 @@ const NUMBER_PATTERN = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/;
 
 /** The fade in and count up play for the first page after the app opens; page changes after that show at once. */
 const seen = new Set<string>();
-export const anyPageSeen = () => seen.size > 0;
 
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
