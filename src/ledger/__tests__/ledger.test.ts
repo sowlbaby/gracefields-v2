@@ -120,6 +120,7 @@ describe('member giving ledger', () => {
     assert.equal(again.ok, false);
     assert.equal(!again.ok && again.code, 'duplicate-ref');
     assert.doesNotMatch(!again.ok ? again.why : '', /abena|owusu/i);
+    assert.equal(logPayment(w.state, tithe({ clientKey: 'k-4', memberId: 'p-5', memberName: 'Kofi Agyemang', reference: 'MP 261222 1010 Z90001' }), KOFI, ctx(), AT).ok, false, 'dots left out');
     // A reference the treasurer already recorded counts too.
     const kofiOld = w.income.find((e) => e.giverId === 'p-5' && e.reference && e.method === 'MoMo')!;
     assert.equal(logPayment(w.state, tithe({ clientKey: 'k-3', reference: kofiOld.reference }), ABENA, ctx(), AT).ok, false);
@@ -311,5 +312,33 @@ describe('member giving ledger', () => {
     const snapshot = JSON.stringify(w.state.ledger);
     apply(ok(confirm(w.state, w.state.submissions.find((x) => x.clientKey === 'seed-kofi')!.id, treasurer, ctx(), AT)));
     assert.ok(JSON.stringify(w.state.ledger).endsWith(snapshot.slice(1)), 'old lines unchanged, new ones in front');
+  });
+});
+
+describe('member ledger rows', () => {
+  it('waiting payments show with their status and never add to a month total', async () => {
+    const { memberRows, byMonth } = await import('../view');
+    const { w } = world();
+    const rows = memberRows(w.state, 'p-5');
+    const kofi = rows.find((r) => r.submission?.clientKey === 'seed-kofi')!;
+    assert.equal(kofi.status, 'Waiting');
+    assert.deepEqual(kofi.purposes, ['tithe', 'welfare', 'pledge']);
+    const dec = byMonth(rows).find((m) => m.month === '2026-12')!;
+    assert.equal(dec.total, dec.rows.filter((r) => r.counts).reduce((a, r) => a + r.amount, 0));
+    assert.ok(dec.rows.some((r) => !r.counts));
+  });
+
+  it('a reversal shows the original as Reversed and the correction line, and the month nets to the right total', async () => {
+    const { memberRows, byMonth } = await import('../view');
+    const { w } = world();
+    const rows = memberRows(w.state, 'pm-ama');
+    assert.deepEqual(rows.map((r) => [r.status, r.amount]).sort(), [['Confirmed', 15000], ['Reversed', -20000], ['Reversed', 20000]]);
+    assert.equal(byMonth(rows).reduce((a, m) => a + m.total, 0), 15000);
+  });
+
+  it("a member's tithe entered by a treasurer shows in their ledger", async () => {
+    const { memberRows } = await import('../view');
+    const { w } = world();
+    assert.ok(memberRows(w.state, 'pm-efua').some((r) => r.line?.source === 'treasurer' && r.status === 'Confirmed'));
   });
 });

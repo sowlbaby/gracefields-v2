@@ -165,7 +165,7 @@ export function HomeTab({ news }: { news: ReactNode }) {
         { id: 'word', label: 'Word', art: 'bible', soft: 'teal', to: '/mobile/member?tab=word' },
         { id: 'groups', label: 'Groups', art: 'homecell', soft: 'lemon', to: '/mobile/member?tab=groups' },
         { id: 'events', label: 'Events', art: 'camp', soft: 'amber', to: '/mobile/member?tab=events' },
-        ...(showGiving ? [{ id: 'give', label: 'Give', art: 'offering' as ArtName, soft: 'blue' as const, to: onlineGiving ? '/mobile/member?tab=pay' : '/mobile/member?tab=give' }] : []),
+        ...(showGiving ? [{ id: 'give', label: onlineGiving ? 'My giving' : 'Give', art: 'offering' as ArtName, soft: 'blue' as const, to: onlineGiving ? '/mobile/member?tab=giving' : '/mobile/member?tab=give' }] : []),
         { id: 'attendance', label: 'Attendance', art: 'calendar', soft: 'blue', to: '/mobile/member?tab=attendance' },
         { id: 'card', label: 'My card', art: 'checkin', soft: 'lemon', to: '/mobile/member?tab=card' },
       ];

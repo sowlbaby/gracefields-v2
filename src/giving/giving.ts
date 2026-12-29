@@ -1,4 +1,4 @@
-import { IncomeCategory, LEDGERS, LedgerId, MOMO_NETWORKS, MomoNetwork } from '../data/financeData';
+import { LEDGERS, LedgerId, MOMO_NETWORKS, MomoNetwork } from '../data/financeData';
 
 /**
  * Online giving (member spec M8, Phase 9, approved by the church on 29 Dec 2026).
@@ -6,9 +6,9 @@ import { IncomeCategory, LEDGERS, LedgerId, MOMO_NETWORKS, MomoNetwork } from '.
  * a second person approves any new account or changed payment details before members can use them,
  * so nobody can quietly send gifts to a different wallet.
  *
- * SERVER: holds every secret key, starts each payment with the provider, and records a gift only when the
- * provider confirms it to the server (webhook, then a status check). The app never sees a MoMo PIN or card
- * details. Until the server exists, a simulated provider stands in (see outcomeFor), and accounts run in test mode.
+ * Members see these as the official payment details when they log a payment (src/ledger).
+ * SERVER: holds every secret key. When a provider is connected, its verified payments go through
+ * postVerified in src/ledger/rules.ts. Nothing here starts or fakes a payment.
  */
 
 /* ---------------- providers ---------------- */
@@ -170,135 +170,6 @@ export function feeFor(a: PayDetails, amount: number) {
   const fee = Math.round((amount * a.feePercent) / 100);
   return { fee, total: a.feePaidBy === 'giver' ? amount + fee : amount };
 }
-
-/* ---------------- payments ---------------- */
-
-export type PayState = 'waiting' | 'successful' | 'failed' | 'cancelled' | 'checking';
-
-export interface OnlinePayment {
-  id: string;
-  /** One per review screen: a second tap returns the same payment instead of charging again. */
-  key: string;
-  ledgerId: LedgerId;
-  accountId: string;
-  provider: ProviderId;
-  kind: PayKind;
-  network?: MomoNetwork;
-  /** MoMo number shown masked; the full number goes only to the provider. */
-  phoneMasked?: string;
-  amount: number;
-  fee: number;
-  total: number;
-  category: IncomeCategory;
-  giverId: string;
-  giverName: string;
-  pledgeId?: string;
-  /** Our reference, sent to the provider. Never contains a name. */
-  reference: string;
-  providerRef?: string;
-  state: PayState;
-  reason?: string;
-  testMode: boolean;
-  createdAt: string;
-  updatedAt: string;
-  /** The finance entry, once the gift is recorded. Recorded once only. */
-  entryId?: string;
-  receiptNo?: string;
-  /** Simulated provider only: the full number, to decide the test outcome. Not kept by the server. */
-  testPhone?: string;
-}
-
-export const mask = (digits: string) => `${digits.slice(0, 3)} *** ${digits.slice(-4)}`;
-const shortOf = (l: LedgerId) => LEDGERS.find((x) => x.id === l)?.short ?? 'GF';
-
-export interface StartInput {
-  key: string;
-  option: PayOption;
-  amount: number;
-  category: IncomeCategory;
-  giverId: string;
-  giverName: string;
-  phone?: string;
-  pledgeId?: string;
-}
-
-export type StartResult = { ok: true; payment: OnlinePayment; payments: OnlinePayment[]; again: boolean } | { ok: false; why: string };
-
-/** Starts a payment. The same key never starts a second one. */
-export function startPayment(payments: OnlinePayment[], input: StartInput, at: string, seq = payments.length + 1): StartResult {
-  const same = payments.find((p) => p.key === input.key);
-  if (same) return { ok: true, payment: same, payments, again: true };
-  if (!(input.amount > 0)) return { ok: false, why: 'Choose or enter an amount above 0.' };
-  if (input.amount > 5_000_000) return { ok: false, why: 'For gifts over GHS 50,000, please speak to the Treasurer.' };
-  const a = input.option.account;
-  if (a.status !== 'Live') return { ok: false, why: 'This way to pay is not available right now.' };
-  const digits = (input.phone ?? '').replace(/\D/g, '');
-  if (input.option.kind === 'momo' && !/^0\d{9}$/.test(digits)) return { ok: false, why: 'Enter a 10 digit MoMo number, for example 055 219 4012.' };
-  const { fee, total } = feeFor(a, input.amount);
-  const p: OnlinePayment = {
-    id: `op-${seq}`,
-    key: input.key,
-    ledgerId: a.ledgerId,
-    accountId: a.id,
-    provider: a.provider,
-    kind: input.option.kind,
-    network: input.option.network,
-    phoneMasked: input.option.kind === 'momo' ? mask(digits) : undefined,
-    amount: input.amount,
-    fee,
-    total,
-    category: input.category,
-    giverId: input.giverId,
-    giverName: input.giverName,
-    pledgeId: input.pledgeId,
-    reference: `GF-${shortOf(a.ledgerId)}-${at.replace(/\D/g, '').slice(2, 12)}-${seq}`,
-    state: 'waiting',
-    testMode: a.testMode,
-    createdAt: at,
-    updatedAt: at,
-    testPhone: input.option.kind === 'momo' ? digits : undefined,
-  };
-  return { ok: true, payment: p, payments: [...payments, p], again: false };
-}
-
-/**
- * The simulated provider's answer. Test numbers, as providers' sandboxes use:
- * ending 0000 fails (not enough money), 1111 is cancelled on the phone, 2222 stays unconfirmed until checked.
- */
-export function outcomeFor(p: OnlinePayment): { state: PayState; reason?: string } {
-  const tail = p.testPhone?.slice(-4);
-  if (tail === '0000') return { state: 'failed', reason: 'Not enough money in the wallet.' };
-  if (tail === '1111') return { state: 'cancelled', reason: 'The prompt was declined on the phone.' };
-  if (tail === '2222') return { state: 'checking' };
-  return { state: 'successful' };
-}
-
-const PREFIX: Record<ProviderId, string> = { 'momo-api': 'MM', paystack: 'PSK', payswitch: 'PSW', moolre: 'MLR' };
-
-/** The provider's confirmation. Only waiting or checking payments move; a settled one never changes again. */
-export function applyOutcome(payments: OnlinePayment[], id: string, outcome: { state: PayState; reason?: string }, at: string): OnlinePayment[] {
-  return payments.map((p) => {
-    if (p.id !== id || (p.state !== 'waiting' && p.state !== 'checking')) return p;
-    const providerRef = outcome.state === 'successful' ? `${PREFIX[p.provider]}${p.reference.replace(/\D/g, '').slice(-9)}` : p.providerRef;
-    return { ...p, state: outcome.state, reason: outcome.reason, providerRef, updatedAt: at, testPhone: outcome.state === 'checking' ? p.testPhone : undefined };
-  });
-}
-
-/** "Check again" on an unconfirmed payment asks the provider for its status. The test provider confirms it then. */
-export const checkAgain = (payments: OnlinePayment[], id: string, at: string) => applyOutcome(payments, id, { state: 'successful' }, at);
-
-/** Successful payments not yet in the ledger. */
-export const toRecord = (payments: OnlinePayment[]) => payments.filter((p) => p.state === 'successful' && !p.entryId);
-
-export const markRecorded = (payments: OnlinePayment[], id: string, entryId: string, receiptNo?: string) => payments.map((p) => (p.id === id && !p.entryId ? { ...p, entryId, receiptNo } : p));
-
-export const STATE_WORDS: Record<PayState, string> = {
-  waiting: 'Waiting',
-  successful: 'Successful',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-  checking: 'Still checking',
-};
 
 /* ---------------- sample accounts ---------------- */
 

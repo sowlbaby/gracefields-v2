@@ -1,5 +1,5 @@
 import { Campaign, Pledge } from '../data/financeData';
-import { Ctx, Result, addForMember, changeRate, confirm, askDetails, decideReversal, emptyState, logPayment, recordFromIncome, requestReversal } from './rules';
+import { Ctx, Result, addForMember, changeRate, confirm, askDetails, decideReversal, emptyState, logPayment, recordManyFromIncome, requestReversal } from './rules';
 import { Actor, GivingState, Income } from './types';
 
 /**
@@ -39,19 +39,6 @@ export interface SampleGiving {
   income: Income[];
 }
 
-/** Every named tithe, welfare and pledge income already in Finance becomes a ledger line (entered by treasurers). */
-function fromExisting(s: GivingState, entries: Income[]): GivingState {
-  let state = s;
-  // Originals first, so reversals find the line they correct.
-  const named = entries.filter((e) => e.type === 'Income' && e.giverId && !e.anonymous && e.status === 'Posted').sort((a, b) => Number(!!a.reversalOf) - Number(!!b.reversalOf));
-  for (const e of named) {
-    const r = recordFromIncome(state, e, { name: e.recordedBy, role: 'hq-finance' }, e.recordedAt);
-    if (r.ok) state = r.state;
-  }
-  // Seeding is not something a person did: keep the audit log for real actions.
-  return { ...state, audit: s.audit };
-}
-
 export function sampleGiving(entries: Income[], pledges: Pledge[], campaigns: Campaign[]): SampleGiving {
   const { treasurer, hq, go } = SAMPLE_ACTORS;
   let state: GivingState = {
@@ -69,9 +56,11 @@ export function sampleGiving(entries: Income[], pledges: Pledge[], campaigns: Ca
     },
     duesPlans: [{ id: SAMPLE_DUES_PLAN, name: 'Welfare dues', rates: [{ from: '2026-10', amount: 2500 }], covers: 'Support for members at bereavement, hospital stays and weddings', start: '2026-10', branches: 'all' }],
   };
-  state = fromExisting(state, entries);
+  // Every named tithe, welfare and pledge income already in Finance (entered by treasurers).
+  state = recordManyFromIncome(state, entries);
   const income: Income[] = [];
-  const ctxAt = (today: string): Ctx => ({ today, pledges, campaigns, income: [...entries, ...income], isLocked: () => false, memberBranch: () => 'ahodwo' });
+  // The samples' own references and dates never clash with Finance's, so each step checks only what the samples made.
+  const ctxAt = (today: string): Ctx => ({ today, pledges, campaigns, income, isLocked: () => false, memberBranch: () => 'ahodwo' });
   const base = { branchId: 'ahodwo' as const };
 
   // Abena: tithe, welfare dues and her pledge each month, confirmed the next day.

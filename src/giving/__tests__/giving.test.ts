@@ -1,25 +1,17 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   addAccount,
-  applyOutcome,
   approveAccount,
   changeDetails,
-  checkAgain,
   detailsOf,
   feeFor,
-  markRecorded,
   optionsFor,
-  outcomeFor,
-  OnlinePayment,
   rejectAccount,
   Result,
   sampleAccounts,
   setOn,
-  startPayment,
-  StartInput,
-  toRecord,
 } from '../giving';
 
 const AT = '2026-12-29T10:00:00.000Z';
@@ -89,72 +81,19 @@ describe('payment accounts per branch', () => {
   });
 });
 
-describe('giving online', () => {
-  const opt = (key: string) => optionsFor(sampleAccounts(), 'ahodwo').find((o) => o.key === key)!;
-  const input = (over: Partial<StartInput> = {}): StartInput => ({ key: 'k1', option: opt('momo-MTN'), amount: 10000, category: 'Tithes', giverId: 'p-5', giverName: 'Kofi Agyemang', phone: '0552194012', ...over });
-
-  it('shows the fee: absorbed by the church, or added for the giver', () => {
-    assert.deepEqual(feeFor(opt('momo-MTN').account, 10000), { fee: 100, total: 10000 });
-    assert.deepEqual(feeFor(opt('card').account, 10000), { fee: 195, total: 10195 });
+describe('no online payment yet', () => {
+  it('fees are worked out for when a provider is connected', () => {
+    const a = optionsFor(sampleAccounts(), 'ahodwo').find((o) => o.key === 'card')!.account;
+    assert.deepEqual(feeFor(a, 10000), { fee: 195, total: 10195 });
   });
 
-  it('a second tap never charges twice', () => {
-    const first = startPayment([], input(), AT);
-    assert.ok(first.ok);
-    const second = startPayment(first.payments, input(), AT);
-    assert.ok(second.ok && second.again);
-    assert.equal(second.ok && second.payments.length, 1);
-  });
-
-  it('checks the amount and the MoMo number; the reference never has a name and the number is masked', () => {
-    assert.equal(startPayment([], input({ amount: 0 }), AT).ok, false);
-    assert.equal(startPayment([], input({ phone: '12345' }), AT).ok, false);
-    const r = startPayment([], input(), AT);
-    assert.ok(r.ok);
-    if (!r.ok) return;
-    assert.doesNotMatch(r.payment.reference, /kofi|agyemang/i);
-    assert.equal(r.payment.phoneMasked, '055 *** 4012');
-    assert.equal(r.payment.state, 'waiting');
-  });
-
-  it('every state: successful, failed, cancelled and still checking, then confirmed on check', () => {
-    const run = (phone: string) => {
-      const r = startPayment([], input({ phone }), AT);
-      assert.ok(r.ok);
-      if (!r.ok) throw new Error();
-      return applyOutcome(r.payments, r.payment.id, outcomeFor(r.payment), AT)[0];
-    };
-    assert.equal(run('0552194012').state, 'successful');
-    assert.equal(run('0550000000').state, 'failed');
-    assert.equal(run('0551111111').state, 'cancelled');
-    const checking = run('0552222222');
-    assert.equal(checking.state, 'checking');
-    assert.equal(checkAgain([checking], checking.id, AT)[0].state, 'successful');
-  });
-
-  it('a settled payment never changes, and a gift is recorded once only', () => {
-    const r = startPayment([], input(), AT);
-    if (!r.ok) throw new Error();
-    let list: OnlinePayment[] = applyOutcome(r.payments, r.payment.id, { state: 'successful' }, AT);
-    assert.equal(applyOutcome(list, r.payment.id, { state: 'failed' }, AT)[0].state, 'successful');
-    assert.equal(toRecord(list).length, 1);
-    assert.ok(list[0].providerRef?.startsWith('MM'));
-    list = markRecorded(list, r.payment.id, 'e-1');
-    list = markRecorded(list, r.payment.id, 'e-2');
-    assert.equal(list[0].entryId, 'e-1');
-    assert.equal(toRecord(list).length, 0);
-  });
-
-  it('only live accounts take payments', () => {
-    const o = opt('momo-MTN');
-    assert.equal(startPayment([], input({ option: { ...o, account: { ...o.account, status: 'Off' } } }), AT).ok, false);
-  });
-
-  it('the app never asks for a MoMo PIN or card details, and giving is not saved in the browser', () => {
-    const screens = ['src/pages/member/GiveFlow.tsx', 'src/giving/giving.ts', 'src/giving/store.ts', 'src/pages/GivingAccountsPage.tsx'].map((f) => readFileSync(f, 'utf8'));
-    for (const s of screens) {
-      assert.doesNotMatch(s, /(localStorage|sessionStorage|indexedDB)\s*\.\s*(setItem|open)/);
-      assert.doesNotMatch(s, /aria-label="(MoMo )?PIN"|cvv|card number|expiry/i);
+  it('nothing in the app starts or fakes a payment, asks for a PIN or card details, or saves giving in the browser', () => {
+    const files = ['src/giving/giving.ts', 'src/giving/store.ts', 'src/pages/GivingAccountsPage.tsx', 'src/ledger/rules.ts', 'src/ledger/store.ts', 'src/ledger/useLedger.ts', 'src/pages/member/GivingTab.tsx', 'src/pages/member/LogPayment.tsx', 'src/pages/member/LedgerTab.tsx'];
+    for (const f of files) {
+      const s = readFileSync(f, 'utf8');
+      assert.doesNotMatch(s, /(localStorage|sessionStorage|indexedDB)\s*\.\s*(setItem|open)/, f);
+      assert.doesNotMatch(s, /aria-label="(MoMo )?PIN"|cvv|card number"|expiry|simulateProvider|startPayment/i, f);
     }
+    assert.ok(!existsSync('src/pages/member/GiveFlow.tsx'));
   });
 });

@@ -25,10 +25,10 @@ function CheckInSync() {
 export const UNDER_ME = ['profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'documents', 'details', 'preferences', 'privacy', 'security', 'install', 'help', 'data'];
 const UNDER_HOME = ['prayer', 'news', 'card', 'give', 'events', 'bible', 'word'];
 /** Payment hides the bottom bar (redesign Part 3): the page keeps one fixed button instead. */
-const NO_BAR = ['pay'];
+const NO_BAR = ['log'];
 const TITLES: Record<string, MemberKey> = {
   profile: 'title.profile', family: 'title.family', groups: 'title.groups', privacy: 'title.privacy', security: 'title.security',
-  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', pay: 'title.pay', details: 'title.details', preferences: 'title.preferences', install: 'title.install', data: 'title.data', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible', word: 'title.word', devotional: 'title.devotional', verse: 'title.verse', plans: 'title.plans', journal: 'title.journal', myverses: 'title.myverses', reminder: 'title.reminder', together: 'title.together', ask: 'title.ask',
+  attendance: 'title.attendance', journey: 'title.journey', documents: 'title.documents', give: 'title.give', giving: 'title.giving', log: 'title.log', ledger: 'title.ledger', details: 'title.details', preferences: 'title.preferences', install: 'title.install', data: 'title.data', prayer: 'title.prayer', news: 'nav.updates', card: 'title.card', service: 'title.service', help: 'title.help', events: 'title.events', event: 'title.event', register: 'title.register', children: 'title.children', bible: 'title.bible', word: 'title.word', devotional: 'title.devotional', verse: 'title.verse', plans: 'title.plans', journal: 'title.journal', myverses: 'title.myverses', reminder: 'title.reminder', together: 'title.together', ask: 'title.ask',
 };
 
 function pathTitle(pathname: string): MemberKey | null {

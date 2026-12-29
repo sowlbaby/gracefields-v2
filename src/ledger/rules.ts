@@ -55,8 +55,8 @@ export function emptyState(): GivingState {
   return { seq: 0, submissions: [], ledger: [], reversals: [], merged: {}, pledgeTerms: {}, pledgeChanges: [], projects: {}, duesPlans: [], exemptions: [], queries: [], audit: [] };
 }
 
-/** References are unique per way of paying, ignoring spaces, dashes and capitals. */
-export const normRef = (ref: string) => ref.replace(/[\s-]+/g, '').toLowerCase();
+/** References are unique per way of paying, ignoring spaces, punctuation and capitals ("MP261223.0815" = "mp 2612230815"). */
+export const normRef = (ref: string) => ref.replace(/[^a-z0-9]+/gi, '').toLowerCase();
 
 /** The member record a merged id now points to. */
 export function resolveId(s: GivingState, id: string): string {
@@ -178,7 +178,8 @@ function itemsProblem(s: GivingState, items: SubmissionItem[], total: number, me
 function refTaken(s: GivingState, method: PayMethod, ref: string, ctx: Pick<Ctx, 'income'>, except?: string): boolean {
   const key = normRef(ref);
   if (s.submissions.some((x) => x.id !== except && x.reference && x.method === method && normRef(x.reference) === key && !['Cancelled', 'Not confirmed'].includes(x.status))) return true;
-  return ctx.income.some((e) => e.type === 'Income' && e.reference && e.method === METHOD_FINANCE[method] && normRef(e.reference) === key && !e.reversalOf);
+  const fin = METHOD_FINANCE[method];
+  return ctx.income.some((e) => e.method === fin && !!e.reference && e.type === 'Income' && !e.reversalOf && normRef(e.reference) === key);
 }
 
 /**
@@ -203,7 +204,7 @@ export function logPayment(s: GivingState, input: LogInput, a: Actor, ctx: Ctx, 
     const project = pledge?.campaignId ?? it.projectId;
     if (project && projectStatus(s, project) === 'Cancelled') return no('This project was cancelled and takes no more payments.');
   }
-  if (!input.sure && (s.submissions.some((x) => resolveId(s, x.memberId) === resolveId(s, input.memberId) && x.total === input.total && x.datePaid === input.datePaid && !['Cancelled', 'Not confirmed'].includes(x.status)) || ctx.income.some((e) => e.giverId && resolveId(s, e.giverId) === resolveId(s, input.memberId) && e.amount === input.total && e.date === input.datePaid && e.status === 'Posted')))
+  if (!input.sure && (s.submissions.some((x) => resolveId(s, x.memberId) === resolveId(s, input.memberId) && x.total === input.total && x.datePaid === input.datePaid && !['Cancelled', 'Not confirmed'].includes(x.status)) || ctx.income.some((e) => e.amount === input.total && e.date === input.datePaid && !!e.giverId && e.status === 'Posted' && resolveId(s, e.giverId) === resolveId(s, input.memberId))))
     return no(`A payment of ${fmtGhs(input.total)} on this date is already in your ledger. Please check it is not the same one.`, 'maybe-duplicate');
 
   const [id, s1] = next(s, 'ps');
@@ -448,6 +449,32 @@ export function recordFromIncome(s: GivingState, inc: Income, a: Actor, at: stri
   return { ok: true, state: audit({ ...s1, ledger: [line, ...s1.ledger] }, a.name, 'Posted to ledger', inc.giverId, at, undefined, `${inc.category} ${fmtGhs(inc.amount)}`), line };
 }
 
+/** Many treasurer entries at once (opening the app, bulk tithe): one pass, same result as recordFromIncome for each. */
+export function recordManyFromIncome(s: GivingState, list: Income[]): GivingState {
+  const byIncome = new Map(s.ledger.map((l) => [l.incomeId, l]));
+  const added: LedgerEntry[] = [];
+  let seq = s.seq;
+  // Originals first, so reversals find the line they correct.
+  const sorted = [...list].sort((x, y) => Number(!!x.reversalOf) - Number(!!y.reversalOf));
+  for (const inc of sorted) {
+    if (inc.anonymous || !inc.giverId || inc.type !== 'Income' || inc.status !== 'Posted' || byIncome.has(inc.id)) continue;
+    const purpose = (Object.keys(PURPOSE_CATEGORY) as Purpose[]).find((k) => PURPOSE_CATEGORY[k] === inc.category);
+    if (!purpose) continue;
+    let line: LedgerEntry;
+    if (inc.reversalOf) {
+      const orig = byIncome.get(inc.reversalOf);
+      if (!orig) continue;
+      line = { ...orig, id: `gl-${++seq}`, amount: inc.amount, datePosted: day(inc.recordedAt), incomeId: inc.id, reversalOf: orig.id, reason: inc.note, source: 'treasurer', submissionId: undefined, by: inc.recordedBy };
+    } else {
+      const method = (Object.keys(METHOD_FINANCE) as PayMethod[]).find((k) => METHOD_FINANCE[k] === inc.method) ?? 'cash';
+      line = { id: `gl-${++seq}`, memberId: inc.giverId, purpose, amount: inc.amount, datePaid: inc.date, datePosted: day(inc.recordedAt), month: purpose === 'tithe' ? inc.date.slice(0, 7) : undefined, months: purpose === 'welfare' ? [inc.date.slice(0, 7)] : undefined, pledgeId: inc.pledgeId, method, source: 'treasurer', branchId: inc.ledgerId, incomeId: inc.id, by: inc.recordedBy };
+    }
+    byIncome.set(inc.id, line);
+    added.push(line);
+  }
+  return added.length ? { ...s, seq, ledger: [...added.reverse(), ...s.ledger] } : s;
+}
+
 /** A treasurer adds a payment for a member who has no phone or paid in person. Posted at once. */
 export function addForMember(s: GivingState, input: Omit<LogInput, 'clientKey' | 'sure' | 'proof'>, a: Actor, ctx: Ctx, at: string): Result<{ income: Income[] }> {
   if (!isFinance(a) || !inScope(a, input.branchId)) return no('Only finance for this branch can do this.', 'not-allowed');
@@ -464,6 +491,38 @@ export function addForMember(s: GivingState, input: Omit<LogInput, 'clientKey' |
     income.push(inc);
   }
   return { ok: true, state: audit(state, a.name, 'Recorded payment for member', input.memberId, at, undefined, fmtGhs(input.total)), income };
+}
+
+/* ---------------- ready for a payment provider ---------------- */
+
+/** What a provider's server tells our server once it has verified a payment. */
+export interface VerifiedPayment {
+  provider: string;
+  reference: string;
+  memberId: string;
+  memberName: string;
+  branchId: LedgerId;
+  method: PayMethod;
+  datePaid: string;
+  items: SubmissionItem[];
+}
+
+/**
+ * The connection point for a payment provider. SERVER ONLY: called by the provider's webhook after the server has
+ * verified the payment with the provider. It confirms automatically, into the same ledger and books.
+ * Nothing in the app calls it: online payment is not built or faked yet.
+ */
+export function postVerified(s: GivingState, v: VerifiedPayment, ctx: Ctx, at: string): Result<{ income: Income[] }> {
+  if (refTaken(s, v.method, v.reference, ctx)) return no('Already recorded.', 'duplicate-ref');
+  const system: Actor = { name: `${v.provider} (verified)`, role: 'hq-finance' };
+  let state = s;
+  const income: Income[] = [];
+  for (const item of v.items) {
+    const [s2, inc] = post(state, { ...v, item, source: 'online payment' }, system, ctx, at);
+    state = s2;
+    income.push(inc);
+  }
+  return { ok: true, state: audit(state, system.name, 'Confirmed by provider', v.memberId, at, undefined, v.reference), income };
 }
 
 /* ---------------- matching: one payment, counted once ---------------- */

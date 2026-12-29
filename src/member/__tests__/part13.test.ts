@@ -144,6 +144,17 @@ describe('Part 13 check 10: giving and prayer are not kept on the phone', () => 
     for (const f of files) assert.ok(!/(localStorage|sessionStorage|indexedDB)\s*\.\s*(setItem|open)/.test(readFileSync(f, 'utf8')), f);
   });
 
+  it('the giving ledger stays in memory; only an unsent log waits on the phone, and sign out removes it', () => {
+    const ledger = readdirSync('src/ledger').filter((n) => /\.tsx?$/.test(n) && n !== 'drafts.ts').map((n) => `src/ledger/${n}`);
+    for (const f of [...ledger, 'src/pages/member/LedgerTab.tsx', 'src/pages/member/LogPayment.tsx', 'src/pages/member/givingUi.tsx']) assert.ok(!/(localStorage|sessionStorage|indexedDB)\s*\.\s*(setItem|open)/.test(readFileSync(f, 'utf8')), f);
+    const drafts = readFileSync('src/ledger/drafts.ts', 'utf8');
+    // One key, holding only unsent logs (never a screenshot), cleared once sent.
+    assert.deepEqual([...drafts.matchAll(/localStorage\.setItem\((\w+)/g)].map((m) => m[1]), ['KEY']);
+    assert.match(drafts, /Omit<LogInput, 'proof'>/);
+    assert.match(drafts, /removeItem\(KEY\)/);
+    assert.match(readFileSync('src/components/member/SignOutSheet.tsx', 'utf8'), /forgetDrafts\(\)/);
+  });
+
   it('the session keeps only who is signed in; the offline cache holds only the app shell and built files', () => {
     const session = readFileSync('src/member/session.ts', 'utf8');
     const saved = session.match(/sessionStorage\.setItem\(KEY, JSON\.stringify\(([^;]+)\)\);/)?.[1] ?? '';

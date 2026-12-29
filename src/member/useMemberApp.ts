@@ -26,7 +26,7 @@ const TAB_FEATURE: Record<string, string> = {
   checkin: 'attendance.self', attendance: 'attendance',
   events: 'events', event: 'events', register: 'events.registration',
   children: 'children', groups: 'groups', prayer: 'prayer', journey: 'assimilation',
-  giving: 'finance', give: 'finance', pay: 'finance', chat: 'communication', bible: 'dailyWord', word: 'dailyWord', devotional: 'dailyWord', verse: 'dailyWord', plans: 'dailyWord', journal: 'dailyWord', myverses: 'dailyWord', reminder: 'dailyWord', together: 'dailyWord.together', ask: 'dailyWord.questions',
+  giving: 'finance', give: 'finance', log: 'finance', ledger: 'finance', chat: 'communication', bible: 'dailyWord', word: 'dailyWord', devotional: 'dailyWord', verse: 'dailyWord', plans: 'dailyWord', journal: 'dailyWord', myverses: 'dailyWord', reminder: 'dailyWord', together: 'dailyWord.together', ask: 'dailyWord.questions',
 };
 
 /** Check 11: a feature switched off for the member's branch disappears, and its address does not open. */

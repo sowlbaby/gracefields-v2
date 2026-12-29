@@ -24,7 +24,7 @@ Date: 26 December 2026. One audit for both instructions: `docs/member-portal-spe
 | 7 | Events list and registration, My registrations, feedback and certificate | Finished (483cc99). Bookings matched on person records only (29 Dec 2026) |
 | 7 | Children's check in and pickup codes in the member app | Finished (483cc99) |
 | 8 | Chat in the portal, Phase 8 checks and under 18 rules | Finished (6f2cfda) |
-| 9 | Online giving: approved by the church 29 Dec 2026. Branch payment accounts (MoMo API, Paystack, PaySwitch, Moolre) with second person approval, member Give flow with fee, every payment state and no double charge (`src/giving`, Finance > Online giving) | Built in test mode. Going live needs the server: provider keys, starting payments and their confirmations |
+| 9 | Giving ledger (replaces the simulated online Give, 29 Dec 2026): members log tithes, welfare dues and pledge payments as claims that finance confirms; My giving, Log a payment (split, offline draft) and My ledger. Branch payment accounts with second person approval are the official payment details. A real provider plugs into `postVerified` (src/ledger/rules.ts) once the server exists | In progress: steps 1 and 2 of 6 pushed |
 | 9 | Twi (all wording is in the wording file) | Waiting for translations |
 | 10 | Part 13 checks and full regression: 13 pass, check 12 needs real phones (`docs/member-portal-checks.md`, 29 Dec 2026) | Finished |
 | – | Low data mode (Part 10): Me > Data use; follows Data Saver or 2G, or always on or off (28 Dec 2026) | Finished |

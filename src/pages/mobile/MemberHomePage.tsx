@@ -24,6 +24,7 @@ import { useSettingValue } from '../../settings/useProcessRules';
 import { scopeName } from '../../settings/branches';
 import { CompactContext } from '../communication/compact';
 import { PinGate } from '../../components/member/PinGate';
+import { GivingDrafts } from '../member/GivingDrafts';
 import { showsGiving, useChatOn, useMemberAccount, useTabOn } from '../../member/useMemberApp';
 import { showPhone } from '../../member/signin';
 import { InstallApp } from '../../components/member/InstallApp';
@@ -49,7 +50,8 @@ const JourneyTab = lazy(() => import('../member/JourneyTab').then((m) => ({ defa
 const GivingTab = lazy(() => import('../member/GivingTab').then((m) => ({ default: m.GivingTab })));
 const DocumentsTab = lazy(() => import('../member/DocumentsTab').then((m) => ({ default: m.DocumentsTab })));
 const WaysToGiveTab = lazy(() => import('../member/WaysToGiveTab').then((m) => ({ default: m.WaysToGiveTab })));
-const GiveFlow = lazy(() => import('../member/GiveFlow').then((m) => ({ default: m.GiveFlow })));
+const LogPayment = lazy(() => import('../member/LogPayment').then((m) => ({ default: m.LogPayment })));
+const LedgerTab = lazy(() => import('../member/LedgerTab').then((m) => ({ default: m.LedgerTab })));
 const EventsTab = lazy(() => import('../member/EventsTab').then((m) => ({ default: m.EventsTab })));
 const EventDetail = lazy(() => import('../member/EventDetail').then((m) => ({ default: m.EventDetail })));
 const EventRegister = lazy(() => import('../member/EventRegister').then((m) => ({ default: m.EventRegister })));
@@ -76,10 +78,10 @@ const WordAsk = lazy(() => import('../member/WordGroup').then((m) => ({ default:
 const CheckInTab = lazy(() => import('../member/CheckInTab').then((m) => ({ default: m.CheckInTab })));
 const MyCard = lazy(() => import('../member/MyCard').then((m) => ({ default: m.MyCard })));
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'plans' | 'journal' | 'myverses' | 'reminder' | 'together' | 'ask' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'pay' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help' | 'data';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'plans', 'journal', 'myverses', 'reminder', 'together', 'ask', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'pay', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help', 'data'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'plans' | 'journal' | 'myverses' | 'reminder' | 'together' | 'ask' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'log' | 'ledger' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help' | 'data';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'plans', 'journal', 'myverses', 'reminder', 'together', 'ask', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'log', 'ledger', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help', 'data'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
-const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'pay', 'documents', 'children'];
+const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'log', 'ledger', 'documents', 'children'];
 
 /** After the first screen, fetch the other sections quietly so the service worker caches them for offline use. */
 function warmSections() {
@@ -106,7 +108,8 @@ function warmSections() {
     import('../member/SecurityTab'),
     import('../member/ServicesTab'),
     import('../member/WaysToGiveTab'),
-    import('../member/GiveFlow'),
+    import('../member/LogPayment'),
+    import('../member/LedgerTab'),
   ]).catch(() => undefined); };
   const idle = (window as Window & { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
   if (idle) idle(go); else window.setTimeout(go, 2000);
@@ -144,7 +147,7 @@ export function MemberHomePage() {
   // A switched off section does not open from its address either.
   if (tab === 'chat' && !chatOn) return <Navigate to="/mobile/member?tab=news" replace />;
   if (!tabOn(tab)) return <Navigate to="/mobile/member" replace />;
-  if (((tab === 'giving' || tab === 'give' || tab === 'pay') && !showGiving) || (tab === 'prayer' && !allowPrayer)) return <Navigate to="/mobile/member" replace />;
+  if (((tab === 'giving' || tab === 'give' || tab === 'log' || tab === 'ledger') && !showGiving) || (tab === 'prayer' && !allowPrayer)) return <Navigate to="/mobile/member" replace />;
   if (account.kind === 'visitor' && NOT_FOR_VISITORS.includes(tab)) return <Navigate to="/mobile/member?tab=me" replace />;
   if (tab === 'details') return <Navigate to="/mobile/member?tab=profile" replace />;
 
@@ -281,16 +284,26 @@ export function MemberHomePage() {
           ),
       )}
 
+      {showGiving && account.kind !== 'visitor' && <GivingDrafts person={me} />}
       {tab === 'giving' && showGiving && (moneyOpensAt(account.userId) ? (
         <p className={`${card} p-5 text-p-body text-p-navy`} data-giving-hold>Your phone number changed. To keep your giving private, it opens again on {new Date(moneyOpensAt(account.userId)!).toLocaleString('en-GB', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>
       ) : (
-        <PinGate title="My giving" testId="giving">
+        <PinGate title="My giving" testId="giving" share="money">
           <GivingTab person={me} />
         </PinGate>
       ))}
       {tab === 'give' && showGiving && <WaysToGiveTab />}
-      {/* Giving needs no PIN: it shows no history or amounts already given. */}
-      {tab === 'pay' && showGiving && (onlineGiving ? <GiveFlow person={me} onBack={() => (window.history.length > 1 ? navigate(-1) : setTab('giving'))} /> : <Navigate to="/mobile/member?tab=give" replace />)}
+      {/* Logging and the ledger use the same PIN as My giving, opened once for a few minutes. */}
+      {tab === 'log' && showGiving && !moneyOpensAt(account.userId) && (onlineGiving ? (
+        <PinGate title="Log a payment" testId="log" share="money">
+          <LogPayment person={me} onBack={() => (window.history.length > 1 ? navigate(-1) : setTab('giving'))} />
+        </PinGate>
+      ) : <Navigate to="/mobile/member?tab=give" replace />)}
+      {tab === 'ledger' && showGiving && !moneyOpensAt(account.userId) && (
+        <PinGate title="My ledger" testId="ledger" share="money">
+          <LedgerTab person={me} />
+        </PinGate>
+      )}
       {tab === 'documents' && account.kind !== 'visitor' && (
         <div data-member-section="documents">
           {moneyOpensAt(account.userId) ? (

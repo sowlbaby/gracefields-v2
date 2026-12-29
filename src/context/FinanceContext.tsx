@@ -3,9 +3,7 @@ import {
   Budgets,
   INITIAL_BUDGETS,
   INITIAL_PROJECTS,
-  ONLINE_PROVIDER,
   Project,
-  formatReceiptNo,
   ACCOUNTS,
   Campaign,
   INITIAL_CAMPAIGNS,
@@ -50,8 +48,8 @@ import {
   approvalLimit,
 } from '../data/financeData';
 import { useSettings } from './SettingsContext';
-import { markRecorded, PROVIDERS, toRecord } from '../giving/giving';
-import { readGiving, subscribeGiving, writeGiving } from '../giving/store';
+import { recordManyFromIncome } from '../ledger/rules';
+import { readLedger, seedGiving, writeLedger } from '../ledger/store';
 import { getSetting } from '../settings/resolver';
 import { ScopeId } from '../settings/types';
 import { expenseSteps, WithApprovals } from '../settings/approvals';
@@ -161,9 +159,8 @@ interface FinanceValue {
   setBudgets: (changes: Budgets, by: string, detail: string) => void;
   projects: Project[];
   saveProject: (p: Project, by: string) => void;
-  /** Simulates the provider callback: posts the gift as a Payment link entry and, if receipts are on, queues the SMS. */
-  /** `method`, `reference` and `provider` come from the provider's confirmation (src/giving). */
-  giveOnline: (g: { ledgerId: LedgerId; category: FinanceEntry['category']; amount: number; giverId: string; giverName: string; channel: string; pledgeId?: string; method?: 'MoMo' | 'Payment link'; reference?: string; provider?: string }) => { entry: FinanceEntry; receiptNo?: string };
+  /** Member giving: income made by the ledger rules (confirmations, reversals), added with the ledger in one step. */
+  postLedgerIncome: (list: FinanceEntry[], reversed?: { id: string; reversedBy: string }) => void;
 }
 
 const FinanceContext = createContext<FinanceValue | null>(null);
@@ -173,7 +170,7 @@ const overLimit = (e: NewEntry) => e.type === 'Expense' && e.amount > approvalLi
 const isHq = (l: LedgerId) => l === 'hq';
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState<FinanceEntry[]>(INITIAL_ENTRIES);
+  const [entries, setEntries] = useState<FinanceEntry[]>(() => [...seedGiving().income, ...INITIAL_ENTRIES]);
   const [reports, setReports] = useState<WeeklyReport[]>(INITIAL_REPORTS);
   const [transfers, setTransfers] = useState<Transfer[]>(INITIAL_TRANSFERS);
   const [reversals, setReversals] = useState(INITIAL_REVERSALS);
@@ -562,41 +559,27 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     },
     [logAudit],
   );
-  const giveOnline = useCallback<FinanceValue['giveOnline']>(
-    (g) => {
-      const provider = g.provider ?? ONLINE_PROVIDER.name;
-      const reference = g.reference ?? `${provider.slice(0, 3).toUpperCase()}${Date.now().toString().slice(-9)}`;
-      const [entry] = addEntries([
-        { ledgerId: g.ledgerId, type: 'Income', date: DEMO_TODAY, category: g.category, method: g.method ?? 'Payment link', amount: g.amount, giverId: g.giverId, giverName: g.giverName, pledgeId: g.pledgeId, reference, note: g.channel, source: 'Online', recordedBy: `${provider} (online giving)` },
-      ]);
-      logAudit('Online gift', `${g.giverName} · ${g.channel}`, `${provider} (online giving)`, { entryId: entry.id });
-      if (!receipts.enabled[g.ledgerId]) return { entry };
-      const receiptNo = formatReceiptNo(receipts.numberFormat, g.ledgerId, receipts.nextNumber);
-      setReceipts((r) => ({ ...r, nextNumber: r.nextNumber + 1 }));
-      return { entry, receiptNo };
+  const postLedgerIncome = useCallback<FinanceValue['postLedgerIncome']>(
+    (list, reversed) => {
+      setEntries((all) => [...list, ...(reversed ? all.map((e) => (e.id === reversed.id ? { ...e, reversedBy: reversed.reversedBy } : e)) : all)]);
+      for (const e of list) logAudit('Create', `${e.category} ${e.amount < 0 ? 'reversal' : `for ${e.giverName ?? 'a member'}`} · member giving`, e.recordedBy, { entryId: e.id });
     },
-    [addEntries, logAudit, receipts],
+    [logAudit],
   );
 
-  // Online gifts go into the ledger only once the provider confirms them, and only once each.
-  const giveOnlineLive = useRef(giveOnline);
-  giveOnlineLive.current = giveOnline;
+  // Treasurer entries with a member's name (income drawer, bulk tithe, collection sheets) go straight to that
+  // member's ledger. Anonymous giving never does. Entries the ledger made itself are already there.
+  const ledgerSeen = useRef<Set<string> | null>(null);
   useEffect(() => {
-    const record = () => {
-      const due = toRecord(readGiving().payments);
-      if (!due.length) return;
-      let payments = readGiving().payments;
-      for (const p of due) {
-        const provider = PROVIDERS[p.provider].name;
-        const paidWith = p.kind === 'momo' ? `${p.network} MoMo ${p.phoneMasked}` : 'Card';
-        const { entry, receiptNo } = giveOnlineLive.current({ ledgerId: p.ledgerId, category: p.category, amount: p.amount, giverId: p.giverId, giverName: p.giverName, pledgeId: p.pledgeId, channel: `Online · ${provider} · ${paidWith}${p.testMode ? ' · test' : ''}`, method: p.kind === 'momo' ? 'MoMo' : 'Payment link', reference: p.providerRef ?? p.reference, provider });
-        payments = markRecorded(payments, p.id, entry.id, receiptNo);
-      }
-      writeGiving({ payments });
-    };
-    record();
-    return subscribeGiving(record);
-  }, []);
+    if (!ledgerSeen.current) {
+      ledgerSeen.current = new Set(entries.map((e) => e.id));
+      return;
+    }
+    const fresh = entries.filter((e) => !ledgerSeen.current!.has(e.id));
+    if (!fresh.length) return;
+    fresh.forEach((e) => ledgerSeen.current!.add(e.id));
+    writeLedger(recordManyFromIncome(readLedger(), fresh));
+  }, [entries]);
 
   // Settings > Finance rules, copied where the shared finance helpers read them. Done during
   // render so children see the new values in the same pass; the key makes consumers re-render.
@@ -623,14 +606,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       entries, reports, transfers, reversals, sheets, months, churchMonths, audit, level, setLevel, isLocked, addEntry, addEntries, reverseEntry, decideReversal, decideExpense,
       createSheet, updateSheet, postSheet, actOnReport, updateReportNotes, recordTransfer, confirmTransfer, closeMonth, advanceChurchMonth, logAudit,
       campaigns, pledges, addCampaign, addPledge, remindPledgers, linkPledgePayment, requisitions, createRequisition, actOnRequisition,
-      reconciliations, isReconciled, saveReconciliation, receipts, updateReceipts, budgets, setBudgets, projects, saveProject, giveOnline,
+      reconciliations, isReconciled, saveReconciliation, receipts, updateReceipts, budgets, setBudgets, projects, saveProject, postLedgerIncome,
     }),
     [
       rulesKey,
       entries, reports, transfers, reversals, sheets, months, churchMonths, audit, level, isLocked, addEntry, addEntries, reverseEntry, decideReversal, decideExpense,
       createSheet, updateSheet, postSheet, actOnReport, updateReportNotes, recordTransfer, confirmTransfer, closeMonth, advanceChurchMonth, logAudit,
       campaigns, pledges, addCampaign, addPledge, remindPledgers, linkPledgePayment, requisitions, createRequisition, actOnRequisition,
-      reconciliations, isReconciled, saveReconciliation, receipts, updateReceipts, budgets, setBudgets, projects, saveProject, giveOnline,
+      reconciliations, isReconciled, saveReconciliation, receipts, updateReceipts, budgets, setBudgets, projects, saveProject, postLedgerIncome,
     ],
   );
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

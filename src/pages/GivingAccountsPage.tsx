@@ -6,48 +6,38 @@ import { canSeeEntries, financeAccess, financeRole } from '../components/finance
 import { ghostButton, inputClass, labelClass, primaryButton, secondaryButton } from '../components/finance/financeForm';
 import { FinCard, FinanceHeroCard, useToast } from '../components/finance/financeUi';
 import { useAuthRole } from '../context/AuthRoleContext';
-import { LEDGERS, LedgerId, MOMO_NETWORKS, MomoNetwork, fmtGhs } from '../data/financeData';
+import { LEDGERS, LedgerId, MOMO_NETWORKS, MomoNetwork } from '../data/financeData';
 import {
   addAccount,
   approveAccount,
   changeDetails,
-  checkAgain,
   detailsOf,
   GivingAccount,
   PayDetails,
-  PayState,
   PROVIDER_IDS,
   ProviderId,
   PROVIDERS,
   rejectAccount,
   Result,
   setOn,
-  STATE_WORDS,
   waitingApproval,
 } from '../giving/giving';
 import { readGiving, useGiving, writeGiving } from '../giving/store';
 
-const TONE: Record<PayState, string> = {
-  successful: 'bg-[#3BA776]/12 text-[#2C7D58]',
-  waiting: 'bg-[#EEF1F6] text-[#2B4373]',
-  checking: 'bg-[#F0A23B]/15 text-[#8A5A12]',
-  failed: 'bg-[#B03A33]/10 text-[#B03A33]',
-  cancelled: 'bg-[#EEF1F6] text-[#5C636B]',
-};
 const ways = (d: PayDetails) => [...d.networks.map((n) => `${n} MoMo`), ...(d.card ? ['Card'] : [])].join(', ') || 'None';
 const fee = (d: PayDetails) => (d.feePercent ? `${d.feePercent}% · ${d.feePaidBy === 'giver' ? 'giver adds it' : 'church pays'}` : 'No fee');
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
- * Online giving for Treasury: each branch's payment accounts with the providers the church uses (MoMo API,
- * Paystack, PaySwitch, Moolre), the approvals, and every online payment with its state.
+ * Each branch's payment accounts with the providers the church uses (MoMo API, Paystack, PaySwitch, Moolre)
+ * and their approvals. Members see them as the official payment details when they log a payment.
  * SERVER: secret keys are entered on the server only, never on this page.
  */
 export function GivingAccountsPage() {
   const { roleId, role } = useAuthRole();
   const access = financeAccess(roleId);
   const fr = financeRole(roleId);
-  const { accounts, payments } = useGiving();
+  const { accounts } = useGiving();
   const ledgers = useMemo(() => LEDGERS.filter((l) => access?.views.includes(l.id)), [access]);
   const [ledgerId, setLedgerId] = useState<LedgerId>(ledgers[0]?.id ?? 'ahodwo');
   const [editing, setEditing] = useState<GivingAccount | 'new' | null>(null);
@@ -61,7 +51,6 @@ export function GivingAccountsPage() {
   const isApprover = fr.isChurchTreasurer || fr.isGO;
   const mine = accounts.filter((a) => a.ledgerId === ledgerId);
   const waiting = accounts.filter((a) => waitingApproval(a) && access.views.includes(a.ledgerId));
-  const branchPayments = payments.filter((p) => p.ledgerId === ledgerId).slice().reverse();
   const now = () => new Date().toISOString();
   const run = (r: Result<GivingAccount>, done: string) => {
     if (!r.ok) return showToast(r.why);
@@ -72,8 +61,8 @@ export function GivingAccountsPage() {
   return (
     <div className="pb-10" data-giving-accounts>
       <FinanceHeroCard
-        title="Online giving"
-        subtitle="Each branch's payment accounts, and every gift given in the app. Gifts are recorded only when the provider confirms them."
+        title="Payment details"
+        subtitle="Each branch's official accounts. Members see them when they log a payment. Changes need a second person to approve."
         toolbar={
           ledgers.length > 1 ? (
             <select value={ledgerId} onChange={(e) => setLedgerId(e.target.value as LedgerId)} aria-label="Branch" className="h-10 rounded-full border border-white/30 bg-white/10 px-4 text-[13px] font-bold text-white" data-giving-branch>
@@ -90,7 +79,7 @@ export function GivingAccountsPage() {
       {accounts.some((a) => a.testMode) && (
         <p className="mt-6 flex items-start gap-2 rounded-2xl bg-[#F0A23B]/12 px-4 py-3 text-[13px] font-semibold text-[#8A5A12]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          Test mode: payments use the providers' test systems and no money moves. Accounts go live once the server holds the providers' keys.
+          Not live yet: members log what they paid and finance confirms it. Payments in the app start once the server holds the providers' keys.
         </p>
       )}
 
@@ -193,35 +182,6 @@ export function GivingAccountsPage() {
           <p className="mt-3 text-[12px] text-[#5C636B]">Members are offered each way to pay through the first live account that takes it, in this order.</p>
         </FinCard>
 
-        <FinCard title="Online payments">
-          {branchPayments.length ? (
-            <ul className="divide-y divide-[#EEF1F6]" data-giving-payments>
-              {branchPayments.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px]" data-giving-payment={p.state}>
-                  <div className="min-w-0">
-                    <p className="font-bold text-[#1B2A4E]">
-                      {access.individual ? p.giverName : 'Named giver'} · {fmtGhs(p.amount)} {p.category.toLowerCase()}
-                    </p>
-                    <p className="text-[#5C636B]">
-                      {when(p.createdAt)} · {PROVIDERS[p.provider].name} · {p.kind === 'momo' ? `${p.network} MoMo ${p.phoneMasked}` : 'Card'} · {p.providerRef ?? p.reference}
-                      {p.entryId ? ' · in the ledger' : ''}
-                    </p>
-                  </div>
-                  <span className="flex items-center gap-2">
-                    {p.state === 'checking' && canEdit && (
-                      <button type="button" className={ghostButton} onClick={() => writeGiving({ payments: checkAgain(readGiving().payments, p.id, now()) })}>
-                        Check with provider
-                      </button>
-                    )}
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${TONE[p.state]}`}>{STATE_WORDS[p.state]}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[13px] text-[#5C636B]">No online gifts for this branch yet.</p>
-          )}
-        </FinCard>
       </div>
 
       {editing && (

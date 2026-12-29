@@ -13,11 +13,20 @@ export const PREVIEW_PIN = '000000';
 /**
  * T9: giving and documents ask for the PIN each time they open. Calm and light, no names or amounts.
  * The gate forgets the PIN when the page closes, so the next visit asks again.
+ * Screens with the same `share` (the giving screens) open together for a few minutes, in memory only.
  */
-export function PinGate({ title, children, testId }: { title: string; children: ReactNode; testId: string }) {
+const SHARE_MINUTES = 5;
+const unlocked = new Map<string, number>();
+
+export function PinGate({ title, children, testId, share }: { title: string; children: ReactNode; testId: string; share?: string }) {
   const navigate = useNavigate();
   const a = useMemberAccount();
-  const [open, setOpen] = useState(false);
+  const shareKey = share ? `${a.userId}:${share}` : '';
+  const [open, setOpenState] = useState(() => !!shareKey && (unlocked.get(shareKey) ?? 0) > Date.now());
+  const setOpen = (v: boolean) => {
+    if (v && shareKey) unlocked.set(shareKey, Date.now() + SHARE_MINUTES * 60000);
+    setOpenState(v);
+  };
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   // Real sign in always makes a PIN, so no PIN means the preview role picker.
