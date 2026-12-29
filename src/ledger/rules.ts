@@ -1,4 +1,4 @@
-import { Campaign, LedgerId, Pledge, fmtGhs } from '../data/financeData';
+import { Campaign, LedgerId, Pledge, PledgeFrequency, fmtGhs } from '../data/financeData';
 import {
   Actor,
   DuesPlan,
@@ -15,9 +15,13 @@ import {
   PayMethod,
   PaymentSubmission,
   PledgeChange,
+  PledgeTerms,
+  ProjectDetails,
+  ProjectStatus,
   Proof,
   Purpose,
   SubmissionItem,
+  ScheduleKind,
   SubmissionStatus,
 } from './types';
 
@@ -341,6 +345,7 @@ function post(s: GivingState, p: Post, a: Actor, ctx: Ctx, at: string): [GivingS
     reference: p.reference,
     note: [late ? `Paid ${p.datePaid}` : '', p.item.month ? `For ${p.item.month}` : '', p.item.months ? `For ${p.item.months.join(', ')}` : '', pledge && s.projects[pledge.campaignId]?.treasury === 'hq' && p.branchId !== 'hq' ? 'Whole church project: remit to HQ' : ''].filter(Boolean).join(' · ') || undefined,
     pledgeId: p.item.pledgeId,
+    projectId: p.item.projectId,
     source: p.source === 'portal' ? 'Member portal' : p.source === 'online payment' ? 'Online' : 'Manual',
     status: 'Posted',
     recordedBy: a.name,
@@ -454,7 +459,7 @@ export function recordFromIncome(s: GivingState, inc: Income, a: Actor, at: stri
   const method = (Object.keys(METHOD_FINANCE) as PayMethod[]).find((k) => METHOD_FINANCE[k] === inc.method) ?? 'cash';
   const month = purpose === 'tithe' ? inc.date.slice(0, 7) : undefined;
   const months = purpose === 'welfare' ? [inc.date.slice(0, 7)] : undefined;
-  const line: LedgerEntry = { id: lineId, memberId: inc.giverId, purpose, amount: inc.amount, datePaid: inc.date, datePosted: day(inc.recordedAt || at), month, months, pledgeId: inc.pledgeId, method, source, branchId: inc.ledgerId, incomeId: inc.id, by: inc.recordedBy };
+  const line: LedgerEntry = { id: lineId, memberId: inc.giverId, purpose, amount: inc.amount, datePaid: inc.date, datePosted: day(inc.recordedAt || at), month, months, pledgeId: inc.pledgeId, projectId: inc.projectId, method, source, branchId: inc.ledgerId, incomeId: inc.id, by: inc.recordedBy };
   return { ok: true, state: audit({ ...s1, ledger: [line, ...s1.ledger] }, a.name, 'Posted to ledger', inc.giverId, at, undefined, `${inc.category} ${fmtGhs(inc.amount)}`), line };
 }
 
@@ -476,7 +481,7 @@ export function recordManyFromIncome(s: GivingState, list: Income[]): GivingStat
       line = { ...orig, id: `gl-${++seq}`, amount: inc.amount, datePosted: day(inc.recordedAt), incomeId: inc.id, reversalOf: orig.id, reason: inc.note, source: 'treasurer', submissionId: undefined, by: inc.recordedBy };
     } else {
       const method = (Object.keys(METHOD_FINANCE) as PayMethod[]).find((k) => METHOD_FINANCE[k] === inc.method) ?? 'cash';
-      line = { id: `gl-${++seq}`, memberId: inc.giverId, purpose, amount: inc.amount, datePaid: inc.date, datePosted: day(inc.recordedAt), month: purpose === 'tithe' ? inc.date.slice(0, 7) : undefined, months: purpose === 'welfare' ? [inc.date.slice(0, 7)] : undefined, pledgeId: inc.pledgeId, method, source: 'treasurer', branchId: inc.ledgerId, incomeId: inc.id, by: inc.recordedBy };
+      line = { id: `gl-${++seq}`, memberId: inc.giverId, purpose, amount: inc.amount, datePaid: inc.date, datePosted: day(inc.recordedAt), month: purpose === 'tithe' ? inc.date.slice(0, 7) : undefined, months: purpose === 'welfare' ? [inc.date.slice(0, 7)] : undefined, pledgeId: inc.pledgeId, projectId: inc.projectId, method, source: 'treasurer', branchId: inc.ledgerId, incomeId: inc.id, by: inc.recordedBy };
     }
     byIncome.set(inc.id, line);
     added.push(line);
@@ -757,6 +762,8 @@ export function changePledge(s: GivingState, pledge: Pledge, to: number, a: Acto
   if (a.personId !== pledge.personId && !(isFinance(a))) return no('Pledge not found.', 'not-allowed');
   const from = pledgeAmount(s, pledge);
   if (!Number.isInteger(to) || to < 0 || to === from) return no('Enter the new amount.');
+  const given = pledgePaid(s, pledge);
+  if (to > 0 && to < given) return no(`${fmtGhs(given)} is already given. The new amount cannot be lower than that.`);
   if (s.pledgeChanges.some((c) => c.pledgeId === pledge.id && c.status === 'Requested')) return no('A change is already waiting for finance.');
   const kind: PledgeChange['kind'] = to > from ? 'increase' : to === 0 ? 'cancel' : 'reduce';
   const [id, s1] = next(s, 'pc');
@@ -798,3 +805,181 @@ export function askAbout(s: GivingState, memberId: string, about: string, text: 
 /** How long a payment has been waiting, in whole days. */
 export const ageDays = (sub: PaymentSubmission, today: string) => Math.floor((Date.parse(today) - Date.parse(day(sub.createdAt))) / 86400000);
 export const isLive = (sub: PaymentSubmission) => LIVE.includes(sub.status);
+
+/* ---------------- pledge projects ---------------- */
+
+export const SCHEDULE_WORDS: Record<ScheduleKind, string> = { once: 'Once', weekly: 'Weekly', monthly: 'Monthly', dates: 'On my own dates' };
+const FREQUENCY: Record<ScheduleKind, PledgeFrequency> = { once: 'One-off', weekly: 'Weekly', monthly: 'Monthly', dates: 'Monthly' };
+const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+const addMonthsTo = (d: string, n: number) => `${addMonth(d.slice(0, 7), n)}-${String(Math.min(28, Number(d.slice(8)))).padStart(2, '0')}`;
+
+/** How a pledge is paid: the member's choice, or the paper card's frequency for pledges from before the app. */
+export function scheduleOf(p: Pledge, terms?: PledgeTerms): ScheduleKind {
+  return terms?.schedule ?? (p.frequency === 'One-off' ? 'once' : p.frequency === 'Weekly' ? 'weekly' : 'monthly');
+}
+
+/** The dates a pledge expects something, with the amount for each (split evenly, the remainder on the last). */
+export function pledgeSchedule(p: Pledge, terms: PledgeTerms | undefined, amount: number): { date: string; amount: number }[] {
+  const kind = scheduleOf(p, terms);
+  let dates: string[] = [];
+  if (kind === 'once') dates = [p.end];
+  else if (kind === 'dates') dates = [...(terms?.dates ?? [])].sort();
+  else {
+    const months = !terms && p.frequency === 'Quarterly' ? 3 : 1;
+    for (let d = p.start, i = 0; d <= p.end && i < 400; i++) {
+      dates.push(d);
+      d = kind === 'weekly' ? addDays(p.start, 7 * (i + 1)) : addMonthsTo(p.start, months * (i + 1));
+    }
+  }
+  if (!dates.length) dates = [p.end];
+  const each = Math.floor(amount / dates.length);
+  return dates.map((date, i) => ({ date, amount: i === dates.length - 1 ? amount - each * (dates.length - 1) : each }));
+}
+
+export type PledgeStanding = 'Completed' | 'On track' | 'Behind' | 'Cancelled';
+
+/** Pledged, paid, left to give, the next date, and (for finance only) whether it is on track. */
+export function pledgeStanding(s: GivingState, p: Pledge, today: string) {
+  const amount = pledgeAmount(s, p);
+  const paid = pledgePaid(s, p);
+  const left = Math.max(0, amount - paid);
+  const schedule = pledgeSchedule(p, s.pledgeTerms[p.id], amount);
+  let cum = 0;
+  let dueNow = 0;
+  let next: { date: string; amount: number } | undefined;
+  for (const d of schedule) {
+    cum += d.amount;
+    if (d.date <= today) dueNow = cum;
+    else if (!next && cum > paid) next = { date: d.date, amount: Math.min(d.amount, left) };
+  }
+  const status: PledgeStanding = amount === 0 ? 'Cancelled' : paid >= amount ? 'Completed' : paid >= dueNow * 0.9 ? 'On track' : 'Behind';
+  return { amount, paid, left, next, status, schedule, pending: s.pledgeChanges.find((c) => c.pledgeId === p.id && c.status === 'Requested') };
+}
+
+/** Projects a member can pledge to now: open, between its dates, and for their branch. */
+export function projectsFor(s: GivingState, campaigns: Campaign[], branch: LedgerId | undefined, today: string): Campaign[] {
+  return campaigns.filter((c) => {
+    const d = s.projects[c.id];
+    return projectStatus(s, c.id) === 'Open' && c.start <= today && today <= c.end && (!d || d.branches === 'all' || (!!branch && d.branches.includes(branch)));
+  });
+}
+
+export interface PledgeInput {
+  campaignId: string;
+  memberId: string;
+  memberName: string;
+  amount: number;
+  schedule: ScheduleKind;
+  start: string;
+  dates?: string[];
+  reminders: boolean;
+}
+
+/**
+ * A member pledges in the app, or finance records a pledge made in church (a member or a visitor).
+ * The pledge joins Finance's pledges; how it is paid and reminders stay with the ledger.
+ */
+export function makePledge(s: GivingState, input: PledgeInput, a: Actor, ctx: Ctx, at: string): Result<{ pledge: Pledge }> {
+  const member = a.role === 'member';
+  if (member ? a.personId !== input.memberId : !isFinance(a)) return no('You cannot make a pledge for this person.', 'not-allowed');
+  const camp = ctx.campaigns.find((c) => c.id === input.campaignId);
+  if (!camp) return no('Project not found.');
+  const status = projectStatus(s, camp.id);
+  if (status !== 'Open') return no(status === 'Draft' ? 'This project is not open yet.' : 'This project takes no new pledges.');
+  if (ctx.today > camp.end) return no('This project has closed.');
+  const branch = ctx.memberBranch(input.memberId);
+  const d = s.projects[camp.id];
+  if (d && d.branches !== 'all' && branch && !d.branches.includes(branch)) return no('This project is for other branches.');
+  if (a.role === 'branch-treasurer' && branch && !inScope(a, branch)) return no('You record pledges for your own branch only.', 'not-allowed');
+  if (!input.memberName.trim()) return no('Enter the name of the person pledging.');
+  if (!Number.isInteger(input.amount) || input.amount <= 0) return no('Enter the amount.');
+  if (d?.minimum && input.amount < d.minimum) return no(`The smallest pledge for this project is ${fmtGhs(d.minimum)}.`);
+  if (ctx.pledges.some((p) => p.campaignId === camp.id && resolveId(s, p.personId) === resolveId(s, input.memberId) && pledgeAmount(s, p) > 0))
+    return no(member ? 'You already have a pledge for this project. You can raise it instead.' : 'This person already has a pledge for this project.');
+  if (!input.start || input.start > camp.end) return no(`Choose a start date before the project closes on ${camp.end}.`);
+  if (member && input.start < ctx.today) return no('The start date cannot be in the past.');
+  let end = input.schedule === 'once' ? input.start : camp.end;
+  let dates: string[] | undefined;
+  if (input.schedule === 'dates') {
+    dates = [...new Set(input.dates ?? [])].sort();
+    if (!dates.length) return no('Add at least one date.');
+    if (dates[0] < input.start || dates[dates.length - 1] > camp.end) return no('Each date must be between the start date and the closing date.');
+    end = dates[dates.length - 1];
+  }
+  const [id, s1] = next(s, 'pl-giv');
+  const pledge: Pledge = { id, campaignId: camp.id, personId: input.memberId, personName: input.memberName.trim(), amount: input.amount, frequency: FREQUENCY[input.schedule], start: input.start, end, paidBefore: 0, createdBy: a.name, createdAt: at };
+  const terms: PledgeTerms = { schedule: input.schedule, ...(dates ? { dates } : {}), reminders: input.reminders };
+  return { ok: true, state: audit({ ...s1, pledgeTerms: { ...s1.pledgeTerms, [id]: terms } }, a.name, member ? 'Made pledge' : 'Recorded pledge', id, at, undefined, fmtGhs(input.amount)), pledge };
+}
+
+/** Reminders on or off for one pledge: the member's own, or finance for them. */
+export function setReminders(s: GivingState, p: Pledge, on: boolean, a: Actor, at: string): Result<object> {
+  if (a.personId !== p.personId && !isFinance(a)) return no('Pledge not found.', 'not-allowed');
+  const terms = s.pledgeTerms[p.id] ?? { schedule: scheduleOf(p), reminders: false };
+  return { ok: true, state: audit({ ...s, pledgeTerms: { ...s.pledgeTerms, [p.id]: { ...terms, reminders: on } } }, a.name, on ? 'Reminders on' : 'Reminders off', p.id, at) };
+}
+
+/** Kind reminders, only when the member wants them, and never more than once a month for a pledge. */
+export function canRemind(s: GivingState, p: Pledge, today: string): boolean {
+  const terms = s.pledgeTerms[p.id];
+  if (terms && !terms.reminders) return false;
+  if (p.lastReminder && Date.parse(today) - Date.parse(p.lastReminder.slice(0, 10)) < 30 * 86400000) return false;
+  return pledgeStanding(s, p, today).left > 0;
+}
+
+/** Who sets up projects: HQ finance and admin for any; a branch treasurer for a project of their own branch only. */
+export function canManageProject(a: Actor, d: Pick<ProjectDetails, 'branches' | 'treasury'>): boolean {
+  if (a.role === 'hq-finance' || a.role === 'admin') return true;
+  return a.role === 'branch-treasurer' && d.treasury === a.branchId && d.branches !== 'all' && d.branches.length === 1 && d.branches[0] === a.branchId;
+}
+
+export function saveProject(s: GivingState, campaignId: string, d: ProjectDetails, a: Actor, at: string): Result<object> {
+  const before = s.projects[campaignId];
+  if (!canManageProject(a, d) || (before && !canManageProject(a, before))) return no('You cannot manage this project.', 'not-allowed');
+  if (d.branches !== 'all' && !d.branches.length) return no('Choose the whole church or at least one branch.');
+  // Whole church projects go to the HQ treasury; a branch holds what it receives as money to remit.
+  if (d.branches === 'all' && d.treasury !== 'hq') return no('Whole church projects are received by the HQ treasury.');
+  if (d.minimum !== undefined && (!Number.isInteger(d.minimum) || d.minimum < 0)) return no('Enter a minimum of 0 or more.');
+  if (d.suggested?.some((x) => !Number.isInteger(x) || x <= 0)) return no('Suggested amounts must be above 0.');
+  const details: ProjectDetails = { ...d, status: before?.status ?? d.status };
+  return { ok: true, state: audit({ ...s, projects: { ...s.projects, [campaignId]: details } }, a.name, before ? 'Changed project' : 'Created project', campaignId, at, before?.status, details.status) };
+}
+
+/** Where a project can go next. Completed and cancelled are final. */
+export const PROJECT_NEXT: Record<ProjectStatus, ProjectStatus[]> = { Draft: ['Open', 'Cancelled'], Open: ['Closed', 'Completed', 'Cancelled'], Closed: ['Open', 'Completed', 'Cancelled'], Completed: [], Cancelled: [] };
+
+/**
+ * Open, close, complete or cancel. Cancelling stops new pledges and payments; money already received is
+ * flagged for finance to decide on and never moved automatically.
+ */
+export function setProjectStatus(s: GivingState, campaignId: string, to: ProjectStatus, a: Actor, ctx: Pick<Ctx, 'pledges'>, at: string, reason?: string): Result<{ held: number }> {
+  const d = s.projects[campaignId];
+  if (!d) return no('Project not found.');
+  if (!canManageProject(a, d)) return no('You cannot manage this project.', 'not-allowed');
+  if (!PROJECT_NEXT[d.status].includes(to)) return no(`A project that is ${d.status.toLowerCase()} cannot be marked ${to.toLowerCase()}.`);
+  if (to === 'Cancelled' && !reason?.trim()) return no('Give the reason for cancelling.');
+  const held = to === 'Cancelled' ? heldForCancelled(s, campaignId, ctx) : 0;
+  const state = audit({ ...s, projects: { ...s.projects, [campaignId]: { ...d, status: to, ...(to === 'Cancelled' ? { cancelReason: reason!.trim() } : {}) } } }, a.name, `Project ${to.toLowerCase()}`, campaignId, at, d.status, held ? `${to} · ${fmtGhs(held)} received, for finance to decide` : to);
+  return { ok: true, state, held };
+}
+
+/** Target, pledged, received, left to give, pledgers and each month's money, from the ledger. */
+export function projectTotals(s: GivingState, campaign: Campaign, ctx: Pick<Ctx, 'pledges'>) {
+  const list = ctx.pledges.filter((p) => p.campaignId === campaign.id);
+  const live = list.filter((p) => pledgeAmount(s, p) > 0);
+  const ids = new Set(list.map((p) => p.id));
+  const lines = s.ledger.filter((l) => (l.pledgeId && ids.has(l.pledgeId)) || l.projectId === campaign.id);
+  const before = list.reduce((a, p) => a + p.paidBefore, 0);
+  const byMonth: Record<string, number> = {};
+  for (const l of lines) byMonth[l.datePaid.slice(0, 7)] = (byMonth[l.datePaid.slice(0, 7)] ?? 0) + l.amount;
+  return {
+    target: campaign.target,
+    pledged: live.reduce((a, p) => a + pledgeAmount(s, p), 0),
+    received: before + sum(lines),
+    before,
+    extra: sum(lines.filter((l) => !l.pledgeId)),
+    left: live.reduce((a, p) => a + Math.max(0, pledgeAmount(s, p) - pledgePaid(s, p)), 0),
+    pledgers: live.length,
+    byMonth,
+  };
+}

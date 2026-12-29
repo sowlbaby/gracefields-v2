@@ -400,3 +400,135 @@ describe('finance: payments to confirm and member ledgers', () => {
     assert.match(src.slice(src.indexOf('const decideReversal = useCallback')), /You cannot approve your own request/);
   });
 });
+
+describe('pledge projects and member pledges', () => {
+  const ADMIN: Actor = { name: 'Mrs. Akosua Boateng', role: 'admin' };
+  const pledgeInput = (over = {}) => ({ campaignId: 'camp-building', memberId: 'pm-yaw', memberName: 'Yaw Mensah', amount: 120000, schedule: 'monthly' as const, start: '2027-01-01', reminders: true, ...over });
+
+  it('a member pledges to an open project; it joins Finance’s pledges with a schedule and no money yet', async () => {
+    const { makePledge, pledgeStanding, projectTotals } = await import('../rules');
+    const { w, ctx, apply } = world();
+    const camp = INITIAL_CAMPAIGNS.find((c) => c.id === 'camp-building')!;
+    const before = projectTotals(w.state, camp, { pledges: w.pledges });
+    const r = ok(makePledge(w.state, pledgeInput(), { name: 'Yaw Mensah', personId: 'pm-yaw', role: 'member' }, ctx(), AT));
+    apply(r);
+    w.pledges = [...w.pledges, r.pledge];
+    const s = pledgeStanding(w.state, r.pledge, TODAY);
+    assert.equal(s.left, 120000);
+    assert.equal(s.schedule.length, 6, 'January to June 2027');
+    assert.equal(s.schedule.reduce((a, d) => a + d.amount, 0), 120000);
+    assert.deepEqual(s.next, { date: '2027-01-01', amount: 20000 });
+    const after = projectTotals(w.state, camp, { pledges: w.pledges });
+    assert.equal(after.pledged, before.pledged + 120000);
+    assert.equal(after.received, before.received, 'a pledge is a promise: nothing received yet');
+    assert.equal(makePledge(w.state, pledgeInput({ amount: 5000 }), { name: 'Yaw Mensah', personId: 'pm-yaw', role: 'member' }, ctx(), AT).ok, false, 'one pledge per project: raise it instead');
+  });
+
+  it('only open projects for the member’s branch take pledges, at or above the minimum, from today on', async () => {
+    const { makePledge } = await import('../rules');
+    const { w, ctx } = world();
+    const yaw: Actor = { name: 'Yaw Mensah', personId: 'pm-yaw', role: 'member' };
+    assert.match((makePledge(w.state, pledgeInput({ campaignId: 'camp-missions' }), yaw, ctx(), AT) as { why: string }).why, /no new pledges/);
+    assert.match((makePledge(w.state, pledgeInput({ campaignId: 'camp-ahodwo-children', amount: 1000 }), yaw, ctx(), AT) as { why: string }).why, /smallest pledge/);
+    const b1 = { ...ctx(), memberBranch: () => 'branch-1' as const };
+    assert.match((makePledge(w.state, pledgeInput({ campaignId: 'camp-ahodwo-children' }), yaw, b1, AT) as { why: string }).why, /other branches/);
+    assert.match((makePledge(w.state, pledgeInput({ start: '2026-12-01' }), yaw, ctx(), AT) as { why: string }).why, /past/);
+    assert.equal(makePledge(w.state, pledgeInput(), ABENA, ctx(), AT).ok, false, 'not for someone else');
+  });
+
+  it('finance records a pledge made in church for a visitor; own dates set the schedule', async () => {
+    const { makePledge, pledgeStanding } = await import('../rules');
+    const { w, ctx } = world();
+    const r = ok(makePledge(w.state, pledgeInput({ memberId: 'pv-1', memberName: 'Esi Quaye', schedule: 'dates', dates: ['2027-03-01', '2027-01-15'], start: '2026-12-20', amount: 30001 }), treasurer, ctx(), AT));
+    assert.equal(r.pledge.end, '2027-03-01');
+    assert.deepEqual(pledgeStanding(r.state, r.pledge, TODAY).schedule, [{ date: '2027-01-15', amount: 15000 }, { date: '2027-03-01', amount: 15001 }]);
+  });
+
+  it('raising a pledge is immediate; reducing asks finance and changes nothing until agreed', async () => {
+    const { changePledge, decidePledgeChange, pledgeStanding } = await import('../rules');
+    const { w, apply } = world();
+    const kwame = w.pledges.find((p) => p.id === 'pl-member-kwame')!;
+    const me: Actor = { name: 'Kwame Asare', personId: kwame.personId, role: 'member' };
+    const start = pledgeStanding(w.state, kwame, TODAY).amount;
+    const ask = ok(changePledge(w.state, kwame, start - 50000, me, AT, 'School fees this term'));
+    apply(ask);
+    assert.equal(pledgeStanding(w.state, kwame, TODAY).amount, start);
+    assert.ok(pledgeStanding(w.state, kwame, TODAY).pending);
+    assert.equal(decidePledgeChange(w.state, ask.change.id, true, me, AT).ok, false, 'members do not decide');
+    apply(ok(decidePledgeChange(w.state, ask.change.id, true, treasurer, AT)));
+    assert.equal(pledgeStanding(w.state, kwame, TODAY).amount, start - 50000);
+  });
+
+  it('project status: cancelling needs a reason, flags money received, and stops new pledges and payments', async () => {
+    const { setProjectStatus, makePledge, projectTotals } = await import('../rules');
+    const { w, ctx, apply } = world();
+    assert.equal(setProjectStatus(w.state, 'camp-ahodwo-children', 'Cancelled', ADMIN, ctx(), AT).ok, false);
+    const r = ok(setProjectStatus(w.state, 'camp-ahodwo-children', 'Cancelled', ADMIN, ctx(), AT, 'Land not secured'));
+    const camp = INITIAL_CAMPAIGNS.find((c) => c.id === 'camp-ahodwo-children')!;
+    const received = projectTotals(w.state, camp, { pledges: w.pledges }).received - projectTotals(w.state, camp, { pledges: w.pledges }).before;
+    assert.equal(r.held, received);
+    apply(r);
+    assert.equal(projectTotals(w.state, camp, { pledges: w.pledges }).received - projectTotals(w.state, camp, { pledges: w.pledges }).before, received, 'never moved automatically');
+    assert.equal(makePledge(w.state, pledgeInput({ campaignId: camp.id }), { name: 'Yaw Mensah', personId: 'pm-yaw', role: 'member' }, ctx(), AT).ok, false);
+    assert.equal(setProjectStatus(w.state, camp.id, 'Open', ADMIN, ctx(), AT).ok, false, 'cancelled is final');
+    assert.equal(setProjectStatus(w.state, 'camp-building', 'Closed', treasurer, ctx(), AT).ok, false, 'a branch treasurer cannot close a whole church project');
+  });
+
+  it('whole church projects are received by HQ; a branch treasurer manages only their own branch’s project', async () => {
+    const { saveProject } = await import('../rules');
+    const { w } = world();
+    assert.match((saveProject(w.state, 'camp-x', { status: 'Draft', branches: 'all', treasury: 'ahodwo', showProgress: true }, ADMIN, AT) as { why: string }).why, /HQ treasury/);
+    assert.ok(saveProject(w.state, 'camp-x', { status: 'Draft', branches: ['ahodwo'], treasury: 'ahodwo', showProgress: true }, treasurer, AT).ok);
+    assert.equal(saveProject(w.state, 'camp-x', { status: 'Draft', branches: ['branch-1'], treasury: 'branch-1', showProgress: true }, treasurer, AT).ok, false);
+  });
+
+  it('12. project totals agree with the ledger and with Finance’s posted pledge income', async () => {
+    const { projectTotals } = await import('../rules');
+    const { w } = world();
+    for (const camp of INITIAL_CAMPAIGNS) {
+      const t = projectTotals(w.state, camp, { pledges: w.pledges });
+      const ids = new Set(w.pledges.filter((p) => p.campaignId === camp.id).map((p) => p.id));
+      const books = w.income.filter((e) => e.type === 'Income' && e.status === 'Posted' && ((e.pledgeId && ids.has(e.pledgeId)) || e.projectId === camp.id)).reduce((a, e) => a + e.amount, 0);
+      assert.equal(t.received - t.before, books, camp.name);
+      assert.equal(Object.values(t.byMonth).reduce((a, x) => a + x, 0), books, `${camp.name} by month`);
+    }
+  });
+
+  it('extra giving above a pledge is linked to the project in the books and the ledger', async () => {
+    const { projectTotals } = await import('../rules');
+    const { w, ctx, apply } = world();
+    const pledge = w.pledges.find((p) => p.id === 'pl-member-abena')!;
+    const camp = INITIAL_CAMPAIGNS.find((c) => c.id === pledge.campaignId)!;
+    const before = projectTotals(w.state, camp, { pledges: w.pledges });
+    const r = ok(logPayment(w.state, tithe({ total: 200000, items: [{ purpose: 'pledge', amount: 200000, pledgeId: pledge.id }] }), ABENA, ctx(), AT));
+    apply(r);
+    const done = ok(confirm(w.state, r.submission.id, treasurer, ctx(), AT, { overPledge: 'extra' }));
+    apply(done);
+    const after = projectTotals(w.state, camp, { pledges: w.pledges });
+    assert.equal(after.received, before.received + 200000);
+    assert.ok(after.extra > 0);
+    assert.ok(done.income.some((e) => e.projectId === camp.id && !e.pledgeId));
+  });
+
+  it('reminders only when the member wants them, at most once a month', async () => {
+    const { canRemind, setReminders } = await import('../rules');
+    const { w } = world();
+    const kwame = w.pledges.find((p) => p.id === 'pl-member-kwame')!;
+    assert.ok(canRemind(w.state, kwame, TODAY));
+    assert.equal(canRemind(w.state, { ...kwame, lastReminder: '2026-12-10T09:00:00.000Z' }, TODAY), false);
+    const off = ok(setReminders(w.state, kwame, false, { name: 'Kwame Asare', personId: kwame.personId, role: 'member' }, AT));
+    assert.equal(canRemind(off.state, kwame, TODAY), false);
+    assert.equal(canRemind(w.state, w.pledges.find((p) => p.id === 'pl-member-abena')!, TODAY), false, 'Abena turned reminders off');
+  });
+});
+
+describe('pledge changes', () => {
+  it('a pledge cannot be lowered below what is already given (cancelling is still a request)', async () => {
+    const { changePledge, pledgePaid } = await import('../rules');
+    const { w } = world();
+    const abena = w.pledges.find((p) => p.id === 'pl-member-abena')!;
+    const given = pledgePaid(w.state, abena);
+    assert.match((changePledge(w.state, abena, given - 100, ABENA, AT) as { why: string }).why, /already given/);
+    assert.ok(changePledge(w.state, abena, 0, ABENA, AT).ok);
+  });
+});

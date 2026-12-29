@@ -53,7 +53,7 @@ const SECTIONS: { label: string; path: string; icon: typeof LayoutGrid; kind: Se
   { label: 'Reports', path: '/finance/reports', icon: FileBarChart, kind: 'reports' },
   { label: 'Transfers', path: '/finance/transfers', icon: ArrowLeftRight, kind: 'money' },
   { label: 'Member giving', path: '/finance/member-giving', icon: Wallet, kind: 'giving' },
-  { label: 'Pledges', path: '/finance/pledges', icon: HandCoins, kind: 'pledges' },
+  { label: 'Pledge projects', path: '/finance/pledges', icon: HandCoins, kind: 'pledges' },
   { label: 'Requisitions', path: '/finance/requisitions', icon: ClipboardCheck, kind: 'requisitions' },
   { label: 'Reconcile', path: '/finance/reconcile', icon: ListChecks, kind: 'reconcile' },
   { label: 'Periods', path: '/finance/periods', icon: CalendarRange, kind: 'periods' },
@@ -73,8 +73,9 @@ export function sectionAllowed(roleId: UserRoleId, k: Section) {
   if (access.requisitionsOnly) return k === 'requisitions';
   if (access.countOnly) return k === 'collections';
   if (access.summaryOnly) return k === 'overview' || k === 'requisitions';
-  if (access.statusOnly) return k === 'overview' || k === 'reports';
-  if (financeRole(roleId).isHeadAdmin) return ['overview', 'reports', 'monthly', 'periods', 'library', 'requisitions', 'projects'].includes(k);
+  // Admin also sets up pledge projects and sees their totals (no names).
+  if (access.statusOnly) return k === 'overview' || k === 'reports' || k === 'pledges';
+  if (financeRole(roleId).isHeadAdmin) return ['overview', 'reports', 'monthly', 'periods', 'library', 'requisitions', 'projects', 'pledges'].includes(k);
   // Member giving shows names and amounts: treasurers who may see individual giving only.
   if (k === 'giving') return access.individual;
   // Projects and investments: leadership overview and HQ Treasury only.

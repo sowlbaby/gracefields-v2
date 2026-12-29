@@ -34,7 +34,7 @@ const select = `${field} font-semibold`;
  * payment details > check and send. It is a claim: it shows as Waiting until finance confirms it.
  * Never asks for a MoMo PIN, card number or password. Without internet it waits on the phone and sends later.
  */
-export function LogPayment({ person, onBack }: { person: Person; onBack: () => void }) {
+export function LogPayment({ person, pledgeId: startPledge, onBack }: { person: Person; pledgeId?: string | null; onBack: () => void }) {
   const navigate = useNavigate();
   const { pledges, campaigns } = useFinance();
   const { state, ctx, run, read } = useLedger();
@@ -45,11 +45,12 @@ export function LogPayment({ person, onBack }: { person: Person; onBack: () => v
 
   const [step, setStep] = useState<Step>('for');
   const [total, setTotal] = useState('');
-  const [chosen, setChosen] = useState<Purpose[]>([]);
+  // Opened from a pledge ("Pay towards it"): the pledge is already chosen.
+  const [chosen, setChosen] = useState<Purpose[]>(startPledge ? ['pledge'] : []);
   const [parts, setParts] = useState<Record<Purpose, string>>({ tithe: '', welfare: '', pledge: '' });
   const [titheMonth, setTitheMonth] = useState(THIS_MONTH);
   const [welfareMonths, setWelfareMonths] = useState<string[]>([]);
-  const [pledgeId, setPledgeId] = useState('');
+  const [pledgeId, setPledgeId] = useState(startPledge ?? '');
   const [method, setMethod] = useState<PayMethod>('momo');
   const [datePaid, setDatePaid] = useState(DEMO_TODAY);
   const [branchId, setBranchId] = useState<LedgerId>(home);

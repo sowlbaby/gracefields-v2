@@ -205,6 +205,8 @@ export interface FinanceEntry {
   reversedBy?: string;
   /** Pledge income: the pledge this payment counts towards. */
   pledgeId?: string;
+  /** Giving to a pledge project above what was pledged (no pledge to link). */
+  projectId?: string;
   /** Expense paid from an approved requisition. */
   requisitionId?: string;
   /** Welfare payment: Pastoral care case reference only; case details stay with Pastoral care. */

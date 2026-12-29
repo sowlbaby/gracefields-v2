@@ -44,9 +44,9 @@ export function sampleGiving(entries: Income[], pledges: Pledge[], campaigns: Ca
   let state: GivingState = {
     ...emptyState(),
     projects: {
-      'camp-building': { status: 'Open', branches: 'all', treasury: 'hq', art: 'building', showProgress: true, suggested: [50000, 100000, 200000] },
-      'camp-missions': { status: 'Closed', branches: 'all', treasury: 'hq', art: 'missions', showProgress: true },
-      'camp-anniversary': { status: 'Open', branches: 'all', treasury: 'hq', art: 'celebration', showProgress: false },
+      'camp-building': { status: 'Open', branches: 'all', treasury: 'hq', art: 'church', showProgress: true, suggested: [50000, 100000, 200000] },
+      'camp-missions': { status: 'Closed', branches: 'all', treasury: 'hq', art: 'visit', showProgress: true },
+      'camp-anniversary': { status: 'Open', branches: 'all', treasury: 'hq', art: 'choir', showProgress: false },
       'camp-ahodwo-children': { status: 'Open', branches: ['ahodwo'], treasury: 'ahodwo', art: 'children', showProgress: true, minimum: 5000 },
     },
     pledgeTerms: {

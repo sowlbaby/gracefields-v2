@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { usePeople } from '../context/PeopleContext';
-import { DEMO_TODAY, LEDGERS, LedgerId } from '../data/financeData';
+import { DEMO_TODAY, LEDGERS, LedgerId, Pledge } from '../data/financeData';
 import { MEMBER_ACCOUNTS } from '../member/accounts';
 import { Ctx, Result } from './rules';
 import { readLedger, useLedgerState, writeLedger } from './store';
@@ -29,17 +29,18 @@ export function useLedger() {
     }),
     [fin.pledges, fin.campaigns, fin.entries, fin.isLocked, people, state.ledger],
   );
-  const { postLedgerIncome } = fin;
+  const { postLedgerIncome, putPledge } = fin;
   const run = useCallback(
     <T extends object>(r: Result<T>): Result<T> => {
       if (!r.ok) return r;
-      const made = r as { income?: Income[]; reversedIncome?: { id: string; reversedBy: string } };
+      const made = r as { income?: Income[]; reversedIncome?: { id: string; reversedBy: string }; pledge?: Pledge };
       // The rule worked on the latest state, so nothing written in between is lost.
       writeLedger(r.state);
       if (made.income?.length || made.reversedIncome) postLedgerIncome(made.income ?? [], made.reversedIncome);
+      if (made.pledge) putPledge(made.pledge);
       return r;
     },
-    [postLedgerIncome],
+    [postLedgerIncome, putPledge],
   );
   return { state, ctx, run, read: readLedger };
 }

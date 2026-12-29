@@ -81,6 +81,7 @@ export interface AuditEvent {
     | 'View individual giving'
     | 'Export'
     | 'Campaign created'
+    | 'Campaign changed'
     | 'Pledge added'
     | 'Pledge reminder'
     | 'Pledge payment linked'
@@ -145,6 +146,9 @@ interface FinanceValue {
   pledges: Pledge[];
   addCampaign: (c: Omit<Campaign, 'id'>, by: string) => Campaign;
   addPledge: (p: Omit<Pledge, 'id' | 'createdAt' | 'paidBefore'>) => Pledge;
+  /** A pledge the giving ledger made (member app or finance), with its id already set. */
+  putPledge: (p: Pledge) => void;
+  updateCampaign: (id: string, patch: Partial<Omit<Campaign, 'id'>>, by: string) => void;
   remindPledgers: (ids: string[], by: string) => number;
   linkPledgePayment: (entryId: string, pledgeId: string, by: string) => void;
   requisitions: Requisition[];
@@ -455,6 +459,20 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     },
     [logAudit],
   );
+  const putPledge = useCallback<FinanceValue['putPledge']>(
+    (p) => {
+      setPledges((all) => (all.some((x) => x.id === p.id) ? all : [...all, p]));
+      logAudit('Pledge added', `${p.personName} · ${p.amount / 100}`, p.createdBy);
+    },
+    [logAudit],
+  );
+  const updateCampaign = useCallback<FinanceValue['updateCampaign']>(
+    (id, patch, by) => {
+      setCampaigns((all) => all.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+      logAudit('Campaign changed', patch.name ?? id, by);
+    },
+    [logAudit],
+  );
   const remindPledgers = useCallback<FinanceValue['remindPledgers']>(
     (ids, by) => {
       const at = nowIso();
@@ -602,14 +620,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       rulesKey,
       entries, reports, transfers, reversals, sheets, months, churchMonths, audit, level, setLevel, isLocked, addEntry, addEntries, reverseEntry, decideReversal, decideExpense,
       createSheet, updateSheet, postSheet, actOnReport, updateReportNotes, recordTransfer, confirmTransfer, closeMonth, advanceChurchMonth, logAudit,
-      campaigns, pledges, addCampaign, addPledge, remindPledgers, linkPledgePayment, requisitions, createRequisition, actOnRequisition,
+      campaigns, pledges, addCampaign, addPledge, putPledge, updateCampaign, remindPledgers, linkPledgePayment, requisitions, createRequisition, actOnRequisition,
       reconciliations, isReconciled, saveReconciliation, receipts, updateReceipts, budgets, setBudgets, projects, saveProject, postLedgerIncome,
     }),
     [
       rulesKey,
       entries, reports, transfers, reversals, sheets, months, churchMonths, audit, level, isLocked, addEntry, addEntries, reverseEntry, decideReversal, decideExpense,
       createSheet, updateSheet, postSheet, actOnReport, updateReportNotes, recordTransfer, confirmTransfer, closeMonth, advanceChurchMonth, logAudit,
-      campaigns, pledges, addCampaign, addPledge, remindPledgers, linkPledgePayment, requisitions, createRequisition, actOnRequisition,
+      campaigns, pledges, addCampaign, addPledge, putPledge, updateCampaign, remindPledgers, linkPledgePayment, requisitions, createRequisition, actOnRequisition,
       reconciliations, isReconciled, saveReconciliation, receipts, updateReceipts, budgets, setBudgets, projects, saveProject, postLedgerIncome,
     ],
   );

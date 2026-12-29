@@ -122,6 +122,8 @@ export interface ProjectDetails {
   showProgress: boolean;
   suggested?: number[];
   minimum?: number;
+  /** Why it was cancelled, when it was. */
+  cancelReason?: string;
 }
 
 export type ScheduleKind = 'once' | 'weekly' | 'monthly' | 'dates';

@@ -262,6 +262,7 @@ export default function App() {
                         <Route path="/finance/periods" element={<FeatureGate feature="finance"><PeriodsPage /></FeatureGate>} />
                         <Route path="/finance/reversals" element={<FeatureGate feature="finance"><ReversalsPage /></FeatureGate>} />
                         <Route path="/finance/pledges" element={<FeatureGate feature="finance"><PledgesPage /></FeatureGate>} />
+                        <Route path="/finance/pledges/:campaignId" element={<FeatureGate feature="finance"><PledgesPage /></FeatureGate>} />
                         <Route path="/finance/reconcile" element={<FeatureGate feature="finance"><ReconcilePage /></FeatureGate>} />
                         <Route path="/finance/receipts" element={<FeatureGate feature="finance"><ReceiptsPage /></FeatureGate>} />
                         <Route path="/finance/online-giving" element={<FeatureGate feature="finance"><GivingAccountsPage /></FeatureGate>} />

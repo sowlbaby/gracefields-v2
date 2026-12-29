@@ -113,6 +113,8 @@ export const en = {
   'title.giving': 'Giving',
   'title.log': 'Log a payment',
   'title.ledger': 'My ledger',
+  'title.pledges': 'Pledges',
+  'title.pledge': 'Make a pledge',
   'title.details': 'My details',
   'title.preferences': 'Notifications',
   'title.install': 'Install app',
