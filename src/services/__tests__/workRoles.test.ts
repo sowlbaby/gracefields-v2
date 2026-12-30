@@ -12,10 +12,10 @@ describe('phone work view: which screens each role opens', () => {
     assert.deepEqual(workRolesOf(user('u-mensah-d')), ['leadership', 'pastor']);
   });
 
-  it('the service manager and branch admin open Services first, timer still there', () => {
-    assert.deepEqual(workRolesOf(user('u-kusi')), ['services', 'timekeeper']);
+  it('the service manager and branch admin open Services first, with the timer inside it', () => {
+    assert.deepEqual(workRolesOf(user('u-kusi')), ['services']);
     assert.equal(workRolesOf(user('u-osei'))[0], 'services');
-    assert.ok(workRolesOf(user('u-osei')).includes('timekeeper'));
+    assert.ok(!workRolesOf(user('u-osei')).includes('timekeeper'));
   });
 
   it('roles with no phone screens keep the full system', () => {
@@ -26,7 +26,7 @@ describe('phone work view: which screens each role opens', () => {
 describe('phone work view: where notices open', () => {
   it('approval notices open the phone approvals', () => {
     assert.equal(workPathFor('/services/approvals', ['leadership', 'pastor']), '/work?role=leadership&tab=approvals');
-    assert.equal(workPathFor('/services/approvals', ['services', 'timekeeper']), '/work?role=services&tab=approvals');
+    assert.equal(workPathFor('/services/approvals', ['services']), '/work?role=services&tab=approvals');
   });
 
   it('services and roster links open the Services screens', () => {

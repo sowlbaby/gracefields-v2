@@ -403,7 +403,7 @@ export const ROLES: RoleConfig[] = [
     quickAction: {
       label: 'Open the service timer',
       helper: 'Time today\'s service on your phone',
-      path: '/work?role=timekeeper',
+      path: '/work?role=services&tab=timer',
     },
     mobilePreview: true,
   },

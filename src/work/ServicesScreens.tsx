@@ -36,7 +36,7 @@ export function RosterBar({ s }: { s: ServiceOccurrence[] }) {
   );
 }
 
-function ApprovalStatus({ approval }: { approval: Approval }) {
+export function ApprovalStatus({ approval }: { approval: Approval }) {
   if (approval.status === 'Approved') return <StatusPill tone="ok">Approved</StatusPill>;
   if (approval.status === 'In review') return <StatusPill tone="wait">With {shortStep(APPROVAL_STEPS[approval.step])}</StatusPill>;
   if (approval.status === 'Returned') return <StatusPill tone="stop">Returned</StatusPill>;
@@ -162,12 +162,13 @@ export function RosterGaps() {
 }
 
 /** Open a service's own screen; Back returns to the list it came from. */
-function useOpenService() {
+export function useOpenService() {
   const [params, setParams] = useSearchParams();
-  return (id: string) => {
+  return (id: string, view?: 'order' | 'roster' | 'time') => {
     const next = new URLSearchParams(params);
     next.set('id', id);
-    next.delete('view');
+    if (view) next.set('view', view);
+    else next.delete('view');
     setParams(next);
   };
 }
@@ -297,8 +298,11 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'time', label: 'Time' },
 ];
 
-/** One service on a phone: its order of service, roster, and time adherence (the same timer as the full system). */
-function ServiceDetail({ id }: { id: string }) {
+/**
+ * One service on a phone: its order of service, roster, and time adherence (the same timer as the full system).
+ * `bare`: the screen's own header already shows the name and Back.
+ */
+export function ServiceDetail({ id, bare = false }: { id: string; bare?: boolean }) {
   const [params, setParams] = useSearchParams();
   const { instances } = useServices();
   const [assign, setAssign] = useState<string | null>(null);
@@ -321,15 +325,15 @@ function ServiceDetail({ id }: { id: string }) {
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />Back
     </button>
   );
-  if (!s) return <div className="space-y-4">{backButton}<EmptyState art="church" title="Service not found" detail="It may have been removed." /></div>;
+  if (!s) return <div className="space-y-4">{!bare && backButton}<EmptyState art="church" title="Service not found" detail="It may have been removed." /></div>;
   const gaps = s.roster.filter((r) => !r.person || r.status === 'Declined').length;
 
   return (
     <div className="space-y-4" data-svc-detail={s.id}>
-      {backButton}
+      {!bare && backButton}
       <div>
-        <h2 className="text-p-title font-bold leading-snug text-p-navy">{s.name}</h2>
-        <p className="mt-0.5 text-p-label font-medium text-p-quiet">{fmtLong(s.date)} · {fmtTime(s.start)} to {fmtTime(s.end)} · {s.branch}</p>
+        {!bare && <h2 className="text-p-title font-bold leading-snug text-p-navy">{s.name}</h2>}
+        <p className="mt-0.5 text-p-body font-medium text-p-quiet">{fmtLong(s.date)} · {fmtTime(s.start)} to {fmtTime(s.end)} · {s.branch}</p>
       </div>
       <div className={`${card} grid grid-cols-[minmax(0,1fr)_96px] items-center gap-4 p-4`}>
         <span className="min-w-0"><ApprovalStatus approval={s.approval} /></span>
@@ -346,7 +350,7 @@ function ServiceDetail({ id }: { id: string }) {
 
       {view === 'order' && <PhoneOrder s={s} onNote={setNote} />}
       {view === 'roster' && (s.roster.length ? <RosterList s={s} onAssign={(d) => { setNote(''); setAssign(d); }} /> : <EmptyState art="certificate" title="No duties" detail="This service has no roster." />)}
-      {view === 'time' && <Timekeeper service={s} phone />}
+      {view === 'time' && <Timekeeper service={s} phone stickyTop={bare ? 'calc(56px + var(--p-safe-top))' : undefined} />}
 
       {assign && <AssignSheet s={s} dutyId={assign} onClose={() => setAssign(null)} onDone={(m) => { setNote(m); setAssign(null); }} />}
     </div>

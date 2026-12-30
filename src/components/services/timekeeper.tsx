@@ -63,7 +63,8 @@ function VerdictChip({ kind, diff }: { kind: VerdictKind; diff: number }) {
   );
 }
 
-export function Timekeeper({ service: s, phone }: { service: ServiceOccurrence; phone?: boolean }) {
+/** `stickyTop`: where the running clock sticks on a phone, below a sticky header if there is one. */
+export function Timekeeper({ service: s, phone, stickyTop }: { service: ServiceOccurrence; phone?: boolean; stickyTop?: string }) {
   const { roleId, role } = useAuthRole();
   const [run, update] = useServiceRun(s);
   const live = runningId(run);
@@ -75,7 +76,7 @@ export function Timekeeper({ service: s, phone }: { service: ServiceOccurrence; 
 
   return (
     <div className="space-y-6">
-      <LivePanel s={s} run={run} now={now} live={live} canTime={canTime} canRun={canRun} onTheDay={onTheDay} update={update} sticky={phone && !!run.startedAt && !run.endedAt} />
+      <LivePanel s={s} run={run} now={now} live={live} canTime={canTime} canRun={canRun} onTheDay={onTheDay} update={update} sticky={phone && !!run.startedAt && !run.endedAt} stickyTop={stickyTop} />
 
       <div className="grid grid-cols-12 gap-6">
         <section className={`${boxFor(phone)} col-span-12 xl:col-span-7`}>
@@ -111,8 +112,8 @@ export function Timekeeper({ service: s, phone }: { service: ServiceOccurrence; 
 
 /* ---------------- live panel ---------------- */
 
-function LivePanel({ s, run, now, live, canTime, canRun, onTheDay, update, sticky }: {
-  s: ServiceOccurrence; run: ServiceRun; now: number; live: string | null; canTime: boolean; canRun: boolean; onTheDay: boolean; sticky?: boolean;
+function LivePanel({ s, run, now, live, canTime, canRun, onTheDay, update, sticky, stickyTop }: {
+  s: ServiceOccurrence; run: ServiceRun; now: number; live: string | null; canTime: boolean; canRun: boolean; onTheDay: boolean; sticky?: boolean; stickyTop?: string;
   update: (f: (r: ServiceRun) => ServiceRun) => void;
 }) {
   const seg = live ? s.order.find((o) => o.id === live) : null;
@@ -126,7 +127,7 @@ function LivePanel({ s, run, now, live, canTime, canRun, onTheDay, update, stick
 
   return (
     // On phones the running clock stays at the top while the list scrolls.
-    <section className={`overflow-hidden rounded-[20px] bg-[#1B2A4E] text-white shadow-[0_14px_32px_rgba(27,42,78,0.18)] ${sticky ? 'sticky top-0 z-20' : ''}`}>
+    <section className={`overflow-hidden rounded-[20px] bg-[#1B2A4E] text-white shadow-[0_14px_32px_rgba(27,42,78,0.18)] ${sticky ? 'sticky top-0 z-20' : ''}`} style={sticky && stickyTop ? { top: stickyTop } : undefined}>
       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-center gap-4">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-[#A6CE39]"><Timer className="h-6 w-6" /></span>

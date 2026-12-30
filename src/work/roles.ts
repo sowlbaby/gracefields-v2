@@ -18,7 +18,7 @@ export interface WorkTab {
 /** The order here is also which role a phone opens first: decisions before desks. */
 export const WORK: Record<WorkRole, { label: string; icon: LucideIcon; tabs: WorkTab[] }> = {
   leadership: { label: 'Leadership', icon: Gauge, tabs: [{ id: 'home', label: 'My desk', icon: Gauge }, { id: 'approvals', label: 'Approvals', icon: CheckSquare, centre: true }, { id: 'services', label: 'Services', icon: CalendarDays }] },
-  services: { label: 'Services', icon: CalendarDays, tabs: [{ id: 'home', label: 'This week', icon: CalendarDays }, { id: 'gaps', label: 'Roster gaps', icon: UserX }, { id: 'approvals', label: 'Approvals', icon: CheckSquare }] },
+  services: { label: 'Services', icon: CalendarDays, tabs: [{ id: 'home', label: 'Home', icon: Home }, { id: 'week', label: 'This week', icon: CalendarDays }, { id: 'timer', label: 'Timer', icon: Timer, centre: true }, { id: 'gaps', label: 'Roster gaps', icon: UserX }, { id: 'me', label: 'Me', icon: UserRound }] },
   akwaaba: { label: 'Akwaaba', icon: UserPlus, tabs: [{ id: 'home', label: 'Home', icon: Home }, { id: 'visitors', label: 'Visitors', icon: Users }, { id: 'register', label: 'Register', icon: UserPlus, centre: true }, { id: 'desk', label: 'Usher desk', icon: ScanLine }, { id: 'me', label: 'Me', icon: UserRound }] },
   outreach: { label: 'Outreach', icon: Phone, tabs: [{ id: 'home', label: 'My calls', icon: Phone }, { id: 'visitors', label: 'Visitors', icon: Users }, { id: 'board', label: 'Team', icon: ListChecks }] },
   leader: { label: 'My group', icon: Users, tabs: [{ id: 'home', label: 'My group', icon: Home }, { id: 'rollcall', label: 'Roll call', icon: ClipboardCheck, centre: true }, { id: 'members', label: 'Members', icon: Users }] },
@@ -39,9 +39,10 @@ const FROM_ROLE: Record<string, WorkRole[]> = {
   'outreach-member': ['outreach'],
   'homecell-leader': ['leader'],
   hod: ['leader'],
-  'branch-admin': ['services', 'akwaaba', 'children', 'events', 'timekeeper'],
+  // The service timer is inside Services, so neither role needs Service time on its own.
+  'branch-admin': ['services', 'akwaaba', 'children', 'events'],
   counter: ['counter'],
-  'service-manager': ['services', 'timekeeper'],
+  'service-manager': ['services'],
   'branch-treasurer': ['counter'],
   minister: ['pastor'],
   deacon: ['pastor'],

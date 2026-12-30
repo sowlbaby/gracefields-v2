@@ -20,6 +20,7 @@ import { PastorHome } from './PastorHome';
 import { TimekeeperHome, TimekeeperReports } from './TimekeeperScreens';
 import { Approvals, LeadershipHome } from './LeadershipScreens';
 import { RosterGaps, ServicesWeek } from './ServicesScreens';
+import { ServicesApp } from './ServicesApp';
 
 /** Which screen each role's bar item opens. */
 const SCREENS: Record<WorkRole, Record<string, () => ReactNode>> = {
@@ -33,6 +34,7 @@ const SCREENS: Record<WorkRole, Record<string, () => ReactNode>> = {
   timekeeper: { home: () => <TimekeeperHome />, reports: () => <TimekeeperReports /> },
   pastor: { home: () => <PastorHome /> },
   leadership: { home: () => <LeadershipHome />, approvals: () => <Approvals />, services: () => <ServicesWeek /> },
+  // Not shown: Services has its own phone shell (ServicesApp), as Akwaaba does.
   services: { home: () => <ServicesWeek />, gaps: () => <RosterGaps />, approvals: () => <Approvals /> },
 };
 
@@ -68,6 +70,8 @@ export function WorkPage() {
   };
   // Akwaaba has its own phone shell (AK1 to AK5): its header, sheet and bar.
   if (role === 'akwaaba') return <AkwaabaApp tab={params.get('tab') ?? 'home'} go={(t) => go('akwaaba', t)} mine={mine} onRole={(r) => go(r)} />;
+  // Services too: the member app's home, header and sheet, with the timer in the centre of the bar.
+  if (role === 'services') return <ServicesApp tab={params.get('tab') ?? 'home'} go={(t) => go('services', t)} mine={mine} onRole={(r) => go(r)} onFullSystem={fullSystem} />;
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-p-page text-p-body text-p-text" data-work-shell={role ?? 'none'}>
