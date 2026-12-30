@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarDays, CalendarPlus, CheckCircle2, ChevronDown, ClipboardCheck, PartyPopper, Plus, UserX } from 'lucide-react';
-import { ProgressRing } from '../components/ui';
 import {
   ApprovalPill,
   AssignDutyModal,
@@ -11,6 +10,7 @@ import {
   NewServiceDrawer,
   RegistrationBar,
   ReviewModal,
+  RosterMeter,
   ServicePreview,
   ServicesHeroCard,
   ServicesToast,
@@ -186,20 +186,22 @@ function ServicesHome() {
                             <SessionChips s={s} />
                           </p>
                         </div>
-                        <div className="mt-2.5 flex items-center gap-3 sm:mt-0 sm:gap-4">
+                        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_104px] items-center gap-x-4 gap-y-2.5 sm:mt-0 sm:grid-cols-[150px_84px_104px]">
                           {group && tally.length > 1 ? (
-                            <span className="text-[11.5px] font-semibold leading-snug text-[#5C636B] sm:text-right">{tally.map(([st, n]) => `${n} ${st.toLowerCase()}`).join(' · ')}</span>
+                            <span className="text-[11.5px] font-semibold col-span-2 leading-snug text-[#5C636B] sm:col-span-1 sm:justify-self-end sm:text-right">{tally.map(([st, n]) => `${n} ${st.toLowerCase()}`).join(' · ')}</span>
                           ) : (
-                            <ApprovalPill approval={s.approval} />
+                            <span className="col-span-2 min-w-0 sm:col-span-1 sm:justify-self-end">
+                              <ApprovalPill approval={s.approval} />
+                            </span>
                           )}
-                          {s.roster.length > 0 ? <ProgressRing value={pct} size={40} strokeWidth={4.5} label="Roster filled" valueClassName="text-[10px] font-bold" /> : <span className="hidden w-10 sm:block" />}
+                          <RosterMeter pct={s.roster.length > 0 ? pct : null} />
                           {group ? (
-                            <button type="button" onClick={() => setExpanded(open ? null : key)} aria-expanded={open} className="ml-auto inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB] sm:ml-0" aria-label={`${open ? 'Hide' : 'Show'} branches for ${s.name} ${fmtDay(s.date)}`}>
+                            <button type="button" onClick={() => setExpanded(open ? null : key)} aria-expanded={open} className="inline-flex h-9 w-full items-center justify-center gap-1 rounded-full border border-[#DDE0E6] bg-white px-3 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]" aria-label={`${open ? 'Hide' : 'Show'} branches for ${s.name} ${fmtDay(s.date)}`}>
                               Branches
                               <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
                             </button>
                           ) : (
-                            <button type="button" onClick={() => navigate(`/services/s/${s.id}`)} className="ml-auto h-9 shrink-0 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB] sm:ml-0" aria-label={`Open ${s.name} ${fmtDay(s.date)} ${s.branch}`}>
+                            <button type="button" onClick={() => navigate(`/services/s/${s.id}`)} className="h-9 w-full rounded-full border border-[#DDE0E6] bg-white px-3 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]" aria-label={`Open ${s.name} ${fmtDay(s.date)} ${s.branch}`}>
                               Open
                             </button>
                           )}
@@ -209,10 +211,12 @@ function ServicesHome() {
                     {group && open && (
                       <ul className="mb-3 sm:ml-[72px] divide-y divide-[#EEF1F6] rounded-[12px] border border-[#DDE0E6]">
                         {items.map((x) => (
-                          <li key={x.id} className="flex min-h-[56px] items-center gap-3 px-4">
-                            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[#1B2A4E]">{x.branch}</span>
-                            <ApprovalPill approval={x.approval} />
-                            {x.roster.length > 0 && <span className="w-12 text-right text-[12px] font-semibold tabular-nums text-[#5C636B]">{rosterStats(x).pct}%</span>}
+                          <li key={x.id} className="grid min-h-[56px] grid-cols-[minmax(0,1fr)_76px_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_76px_auto] sm:py-0">
+                            <span className="col-span-3 truncate text-[13px] font-semibold text-[#1B2A4E] sm:col-span-1">{x.branch}</span>
+                            <span className="min-w-0">
+                              <ApprovalPill approval={x.approval} />
+                            </span>
+                            <RosterMeter pct={x.roster.length > 0 ? rosterStats(x).pct : null} />
                             <button type="button" onClick={() => navigate(`/services/s/${x.id}`)} className="h-8 rounded-full px-3 text-[12.5px] font-bold text-[#2B4373] hover:bg-[#F7F8FB]" aria-label={`Open ${x.name} ${fmtDay(x.date)} ${x.branch}`}>Open</button>
                           </li>
                         ))}

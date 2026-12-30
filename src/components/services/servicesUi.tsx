@@ -145,6 +145,23 @@ export function DateTile({ iso, color = '#1B2A4E' }: { iso: string; color?: stri
   );
 }
 
+/** How full a service's roster is: a short labelled bar that lines up from row to row. */
+export function RosterMeter({ pct, className = '' }: { pct: number | null; className?: string }) {
+  if (pct === null) return <span className={`text-[11.5px] font-semibold text-[#8A919A] ${className}`}>No duties</span>;
+  const fill = pct >= 100 ? 'bg-[#A6CE39]' : pct >= 60 ? 'bg-[#2B4373]' : 'bg-[#F0A23B]';
+  return (
+    <span className={`block ${className}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Roster filled">
+      <span className="flex items-baseline justify-between text-[11px] leading-none">
+        <span className="font-semibold text-[#8A919A]">Roster</span>
+        <span className="font-bold tabular-nums text-[#1B2A4E]">{pct}%</span>
+      </span>
+      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#EEF1F6]">
+        <span className={`block h-full rounded-full ${fill}`} style={{ width: `${Math.min(100, pct)}%` }} />
+      </span>
+    </span>
+  );
+}
+
 export function SessionChips({ s }: { s: ServiceOccurrence }) {
   if (s.sessions.length < 2) return null;
   return <span className="rounded-full bg-[#E8ECF5] px-2 py-0.5 text-[11px] font-bold text-[#2B4373]">{s.sessions.map((x) => (x.type === 'Main service' ? 'Main' : x.name)).join(' + ')}</span>;
