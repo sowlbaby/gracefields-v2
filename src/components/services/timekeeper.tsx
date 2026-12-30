@@ -14,6 +14,9 @@ import {
  */
 
 const card = 'rounded-[16px] border border-[#DDE0E6] bg-white p-5 sm:p-6';
+/** On a phone the sections sit on the page without an outer card, so the lists keep the full width. */
+const boxFor = (phone?: boolean) => (phone ? '' : card);
+const headFor = (phone?: boolean) => (phone ? 'text-p-title font-bold text-p-navy' : 'text-[16px] font-bold text-[#1B2A4E]');
 
 const VERDICT_TONE: Record<VerdictKind, string> = {
   'On time': 'bg-[#3BA776]/[0.12] text-[#246E4C]',
@@ -75,8 +78,8 @@ export function Timekeeper({ service: s, phone }: { service: ServiceOccurrence; 
       <LivePanel s={s} run={run} now={now} live={live} canTime={canTime} canRun={canRun} onTheDay={onTheDay} update={update} sticky={phone && !!run.startedAt && !run.endedAt} />
 
       <div className="grid grid-cols-12 gap-6">
-        <section className={`${card} col-span-12 xl:col-span-7`}>
-          <h3 className="mb-1 text-[16px] font-bold text-[#1B2A4E]">Order of service</h3>
+        <section className={`${boxFor(phone)} col-span-12 xl:col-span-7`}>
+          <h3 className={`mb-1 ${headFor(phone)}`}>Order of service</h3>
           <p className="mb-4 text-[12.5px] text-[#5C636B]">Tap Start on each item as it begins. Starting the next item stops the one before. Tapped by mistake? Reset clears that item's time.</p>
           {s.sessions.map((ses) => {
             const items = s.order.filter((o) => o.session === ses.id);
@@ -97,11 +100,11 @@ export function Timekeeper({ service: s, phone }: { service: ServiceOccurrence; 
         </section>
 
         <div className="col-span-12 xl:col-span-5">
-          <CommentsPanel run={run} canComment={canRun} by={role.personaName} update={update} />
+          <CommentsPanel run={run} canComment={canRun} by={role.personaName} update={update} phone={phone} />
         </div>
       </div>
 
-      {run.startedAt && <ReportPanel s={s} r={report} />}
+      {run.startedAt && <ReportPanel s={s} r={report} phone={phone} />}
     </div>
   );
 }
@@ -284,7 +287,7 @@ function ItemRow({ n, seg, run, now, running, canTime, canComment, update }: {
 
 /* ---------------- general comments ---------------- */
 
-function CommentsPanel({ run, canComment, by, update }: { run: ServiceRun; canComment: boolean; by: string; update: (f: (r: ServiceRun) => ServiceRun) => void }) {
+function CommentsPanel({ run, canComment, by, update, phone }: { run: ServiceRun; canComment: boolean; by: string; update: (f: (r: ServiceRun) => ServiceRun) => void; phone?: boolean }) {
   const [tone, setTone] = useState<CommentTone>('Positive');
   const [text, setText] = useState('');
   const add = () => {
@@ -293,8 +296,8 @@ function CommentsPanel({ run, canComment, by, update }: { run: ServiceRun; canCo
     setText('');
   };
   return (
-    <section className={`${card} h-full`}>
-      <h3 className="mb-1 text-[16px] font-bold text-[#1B2A4E]">How the service went</h3>
+    <section className={`${boxFor(phone)} h-full`}>
+      <h3 className={`mb-1 ${headFor(phone)}`}>How the service went</h3>
       <p className="mb-4 text-[12.5px] text-[#5C636B]">General comments go into the report.</p>
       {canComment && (
         <div className="mb-5 space-y-2.5">
@@ -367,7 +370,8 @@ ${group('Positive')}${group('Concern')}${group('Recommendation')}<script>window.
   w.document.close();
 }
 
-function ReportPanel({ s, r }: { s: ServiceOccurrence; r: ServiceReport }) {
+/** `phone`: the items are a list, not a table, so each name has the full width. */
+function ReportPanel({ s, r, phone }: { s: ServiceOccurrence; r: ServiceReport; phone?: boolean }) {
   const stat = (value: string, label: string, tone = 'text-[#1B2A4E]') => (
     <div className="rounded-[14px] border border-[#E3E8F1] bg-[#F5F7FB] p-3">
       <p className={`text-[18px] font-extrabold leading-tight tabular-nums ${tone}`}>{value}</p>
@@ -379,10 +383,10 @@ function ReportPanel({ s, r }: { s: ServiceOccurrence; r: ServiceReport }) {
   const endLate = r.endedAt ? lateBy(r.endedAt, r.plannedEnd) : 0;
 
   return (
-    <section className={card}>
-      <div className="-mx-5 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF1F6] px-5 pb-4 sm:-mx-6 sm:px-6">
+    <section className={boxFor(phone)}>
+      <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 ${phone ? '' : '-mx-5 border-b border-[#EEF1F6] px-5 pb-4 sm:-mx-6 sm:px-6'}`}>
         <div>
-          <h3 className="text-[16px] font-bold text-[#1B2A4E]">Service report</h3>
+          <h3 className={headFor(phone)}>Service report</h3>
           <p className="text-[12.5px] text-[#5C636B]">{r.endedAt ? 'Final' : 'Updates as the service runs'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -403,32 +407,50 @@ function ReportPanel({ s, r }: { s: ServiceOccurrence; r: ServiceReport }) {
         </p>
       )}
 
-      <div className="mt-5 overflow-x-auto">
-        <table className="gf-keep-table w-full text-[13px]">
-          <thead>
-            <tr className="border-b border-[#DDE0E6] text-left text-[11.5px] font-semibold text-[#5C636B]">
-              <th className="py-2 pr-3">Item</th>
-              <th className="py-2 pr-3 text-right">Plan</th>
-              <th className="py-2 pr-3 text-right">Actual</th>
-              <th className="py-2 text-right">Result</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.rows.map((x) => (
-              <tr key={x.seg.id} className="border-b border-[#EEF1F6] align-top">
-                <td className="py-2.5 pr-3">
-                  <span className="font-bold text-[#1B2A4E]">{x.seg.name}</span>
-                  {x.seg.person && <span className="block text-[12px] text-[#5C636B]">{x.seg.person}</span>}
-                  {x.comment && <span className="block text-[12px] italic text-[#5C636B]">“{x.comment}”</span>}
-                </td>
-                <td className="py-2.5 pr-3 text-right tabular-nums text-[#5C636B]">{x.seg.minutes}:00</td>
-                <td className="py-2.5 pr-3 text-right font-semibold tabular-nums text-[#1B2A4E]">{x.kind === 'Skipped' ? '–' : fmtClock(x.used)}</td>
-                <td className="py-2.5 text-right"><VerdictChip kind={x.kind} diff={x.diff} /></td>
+      {phone ? (
+        <ol className="mt-5 divide-y divide-[#EEF1F6] overflow-hidden rounded-[14px] border border-[#DDE0E6]" data-report-items>
+          {r.rows.map((x) => (
+            <li key={x.seg.id} className="px-3 py-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold text-[#1B2A4E]">{x.seg.name}</p>
+                  {x.seg.person && <p className="text-[12px] text-[#5C636B]">{x.seg.person}</p>}
+                </div>
+                <VerdictChip kind={x.kind} diff={x.diff} />
+              </div>
+              <p className="mt-1 text-[12px] tabular-nums text-[#5C636B]">Plan {x.seg.minutes}:00 · Actual <strong className="text-[#1B2A4E]">{x.kind === 'Skipped' ? '–' : fmtClock(x.used)}</strong></p>
+              {x.comment && <p className="mt-0.5 text-[12px] italic text-[#5C636B]">“{x.comment}”</p>}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="mt-5 overflow-x-auto">
+          <table className="gf-keep-table w-full text-[13px]">
+            <thead>
+              <tr className="border-b border-[#DDE0E6] text-left text-[11.5px] font-semibold text-[#5C636B]">
+                <th className="py-2 pr-3">Item</th>
+                <th className="py-2 pr-3 text-right">Plan</th>
+                <th className="py-2 pr-3 text-right">Actual</th>
+                <th className="py-2 text-right">Result</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {r.rows.map((x) => (
+                <tr key={x.seg.id} className="border-b border-[#EEF1F6] align-top">
+                  <td className="py-2.5 pr-3">
+                    <span className="font-bold text-[#1B2A4E]">{x.seg.name}</span>
+                    {x.seg.person && <span className="block text-[12px] text-[#5C636B]">{x.seg.person}</span>}
+                    {x.comment && <span className="block text-[12px] italic text-[#5C636B]">“{x.comment}”</span>}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums text-[#5C636B]">{x.seg.minutes}:00</td>
+                  <td className="py-2.5 pr-3 text-right font-semibold tabular-nums text-[#1B2A4E]">{x.kind === 'Skipped' ? '–' : fmtClock(x.used)}</td>
+                  <td className="py-2.5 text-right"><VerdictChip kind={x.kind} diff={x.diff} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {TONES.some((t) => r.comments[t].length) && (
         <div className="mt-5 grid gap-3 md:grid-cols-3">
