@@ -1,11 +1,11 @@
-import { BookOpen, Baby, CalendarCheck, CheckSquare, ClipboardCheck, Coins, FileText, Gauge, HandHeart, Home, ListChecks, LucideIcon, Phone, ScanLine, Ticket, Timer, UserPlus, UserRound, Users } from 'lucide-react';
+import { BookOpen, Baby, CalendarCheck, CalendarDays, CheckSquare, ClipboardCheck, Coins, FileText, Gauge, HandHeart, Home, ListChecks, LucideIcon, Phone, ScanLine, Ticket, Timer, UserPlus, UserRound, UserX, Users } from 'lucide-react';
 import { isLive } from '../settings/access';
 import { DemoUser } from '../settings/types';
 import { LEGACY_USER } from '../settings/people';
 import { UserRoleId } from '../types';
 
 /** Work view on phones: each role has its own home and a bottom bar of up to 5 items, in the member app's design. */
-export type WorkRole = 'akwaaba' | 'outreach' | 'leader' | 'teacher' | 'children' | 'events' | 'counter' | 'timekeeper' | 'pastor' | 'leadership';
+export type WorkRole = 'leadership' | 'services' | 'akwaaba' | 'outreach' | 'leader' | 'teacher' | 'children' | 'events' | 'counter' | 'timekeeper' | 'pastor';
 
 export interface WorkTab {
   id: string;
@@ -15,7 +15,10 @@ export interface WorkTab {
   centre?: boolean;
 }
 
+/** The order here is also which role a phone opens first: decisions before desks. */
 export const WORK: Record<WorkRole, { label: string; icon: LucideIcon; tabs: WorkTab[] }> = {
+  leadership: { label: 'Leadership', icon: Gauge, tabs: [{ id: 'home', label: 'My desk', icon: Gauge }, { id: 'approvals', label: 'Approvals', icon: CheckSquare, centre: true }, { id: 'services', label: 'Services', icon: CalendarDays }] },
+  services: { label: 'Services', icon: CalendarDays, tabs: [{ id: 'home', label: 'This week', icon: CalendarDays }, { id: 'gaps', label: 'Roster gaps', icon: UserX }, { id: 'approvals', label: 'Approvals', icon: CheckSquare }] },
   akwaaba: { label: 'Akwaaba', icon: UserPlus, tabs: [{ id: 'home', label: 'Home', icon: Home }, { id: 'visitors', label: 'Visitors', icon: Users }, { id: 'register', label: 'Register', icon: UserPlus, centre: true }, { id: 'desk', label: 'Usher desk', icon: ScanLine }, { id: 'me', label: 'Me', icon: UserRound }] },
   outreach: { label: 'Outreach', icon: Phone, tabs: [{ id: 'home', label: 'My calls', icon: Phone }, { id: 'visitors', label: 'Visitors', icon: Users }, { id: 'board', label: 'Team', icon: ListChecks }] },
   leader: { label: 'My group', icon: Users, tabs: [{ id: 'home', label: 'My group', icon: Home }, { id: 'rollcall', label: 'Roll call', icon: ClipboardCheck, centre: true }, { id: 'members', label: 'Members', icon: Users }] },
@@ -25,7 +28,6 @@ export const WORK: Record<WorkRole, { label: string; icon: LucideIcon; tabs: Wor
   counter: { label: 'Counting', icon: Coins, tabs: [{ id: 'home', label: 'Today', icon: Coins }, { id: 'sheet', label: 'Count', icon: CalendarCheck, centre: true }] },
   timekeeper: { label: 'Service time', icon: Timer, tabs: [{ id: 'home', label: 'Today', icon: Timer, centre: true }, { id: 'reports', label: 'Reports', icon: FileText }] },
   pastor: { label: 'Pastoral care', icon: HandHeart, tabs: [{ id: 'home', label: 'Today', icon: HandHeart }] },
-  leadership: { label: 'Leadership', icon: Gauge, tabs: [{ id: 'home', label: 'Summary', icon: Gauge }, { id: 'approvals', label: 'Approvals', icon: CheckSquare }] },
 };
 
 /** Which work roles each Settings role opens. Access rules stay with the role: these are only the phone screens. */
@@ -37,9 +39,9 @@ const FROM_ROLE: Record<string, WorkRole[]> = {
   'outreach-member': ['outreach'],
   'homecell-leader': ['leader'],
   hod: ['leader'],
-  'branch-admin': ['akwaaba', 'children', 'events', 'timekeeper'],
+  'branch-admin': ['services', 'akwaaba', 'children', 'events', 'timekeeper'],
   counter: ['counter'],
-  'service-manager': ['timekeeper'],
+  'service-manager': ['services', 'timekeeper'],
   'branch-treasurer': ['counter'],
   minister: ['pastor'],
   deacon: ['pastor'],
@@ -97,4 +99,38 @@ export function markWorkVerified() {
 /** The preview role that signs in as this staff user, for `/login?work=`. */
 export function workPreviewRole(userId: string): UserRoleId {
   return ((Object.keys(LEGACY_USER) as UserRoleId[]).find((r) => LEGACY_USER[r] === userId && r !== 'member') ?? 'leader');
+}
+
+/**
+ * On a phone, staff with work screens open the work view instead of the desktop pages. "Full system"
+ * keeps the desktop pages for the rest of the visit, for that role only.
+ */
+const FULL = 'gfc_full_system';
+export function chooseFullSystem(roleId: string) {
+  try {
+    sessionStorage.setItem(FULL, roleId);
+  } catch {
+    /* private window */
+  }
+}
+export function choseFullSystem(roleId: string): boolean {
+  try {
+    return sessionStorage.getItem(FULL) === roleId;
+  } catch {
+    return false;
+  }
+}
+
+/** Where a notice opens in the work view, when the role has a phone screen for it. */
+export function workPathFor(path: string, mine: WorkRole[]): string {
+  if (path.startsWith('/services/approvals')) {
+    if (mine.includes('leadership')) return '/work?role=leadership&tab=approvals';
+    if (mine.includes('services')) return '/work?role=services&tab=approvals';
+  }
+  if (mine.includes('services')) {
+    if (path.startsWith('/services/roster')) return '/work?role=services&tab=gaps';
+    if (path === '/services') return '/work?role=services&tab=home';
+  }
+  if (path === '/services' && mine.includes('leadership')) return '/work?role=leadership&tab=services';
+  return path;
 }

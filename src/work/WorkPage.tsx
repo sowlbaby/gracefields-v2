@@ -6,7 +6,7 @@ import { useAuthRole } from '../context/AuthRoleContext';
 import { BottomBar, BottomSheet, ChoiceCard, EmptyState, Button } from '../components/pwa';
 import { NotificationBell } from '../components/layout/NotificationBell';
 import { PreviewRolePicker } from '../components/member/PreviewRolePicker';
-import { WORK, WorkRole, lastRole, rememberRole, workRolesOf, workVerified } from './roles';
+import { WORK, WorkRole, chooseFullSystem, lastRole, rememberRole, workRolesOf, workVerified } from './roles';
 import { AkwaabaHome, RegisterVisitor, ShowQr, VisitorsList } from './AkwaabaScreens';
 import { UsherDesk } from './UsherDesk';
 import { AkwaabaApp } from '../akwaaba/AkwaabaApp';
@@ -19,6 +19,7 @@ import { CountHome, CollectionSheet } from './CounterScreens';
 import { PastorHome } from './PastorHome';
 import { TimekeeperHome, TimekeeperReports } from './TimekeeperScreens';
 import { Approvals, LeadershipHome } from './LeadershipScreens';
+import { RosterGaps, ServicesWeek } from './ServicesScreens';
 
 /** Which screen each role's bar item opens. */
 const SCREENS: Record<WorkRole, Record<string, () => ReactNode>> = {
@@ -31,7 +32,8 @@ const SCREENS: Record<WorkRole, Record<string, () => ReactNode>> = {
   counter: { home: () => <CountHome />, sheet: () => <CollectionSheet /> },
   timekeeper: { home: () => <TimekeeperHome />, reports: () => <TimekeeperReports /> },
   pastor: { home: () => <PastorHome /> },
-  leadership: { home: () => <LeadershipHome />, approvals: () => <Approvals /> },
+  leadership: { home: () => <LeadershipHome />, approvals: () => <Approvals />, services: () => <ServicesWeek /> },
+  services: { home: () => <ServicesWeek />, gaps: () => <RosterGaps />, approvals: () => <Approvals /> },
 };
 
 /** Links inside work screens: `?role=…&tab=…` keeps Back working. */
@@ -60,6 +62,10 @@ export function WorkPage() {
   // Staff sign in with the two factor step, once per session.
   if (!workVerified()) return <Navigate to={`/login?work=${roleId}`} replace />;
   const go = (r: WorkRole, t = 'home') => setParams({ role: r, tab: t });
+  const fullSystem = () => {
+    chooseFullSystem(roleId);
+    navigate('/');
+  };
   // Akwaaba has its own phone shell (AK1 to AK5): its header, sheet and bar.
   if (role === 'akwaaba') return <AkwaabaApp tab={params.get('tab') ?? 'home'} go={(t) => go('akwaaba', t)} mine={mine} onRole={(r) => go(r)} />;
 
@@ -85,7 +91,7 @@ export function WorkPage() {
           {role ? (
             SCREENS[role][tab]?.()
           ) : (
-            <EmptyState art="church" title="No phone screens for your role" detail="Your work is in the full system. Open it on a computer." action={<Button tone="white" icon={Monitor} onClick={() => navigate('/')}>Open the full system</Button>} />
+            <EmptyState art="church" title="No phone screens for your role" detail="Your work is in the full system. Open it on a computer." action={<Button tone="white" icon={Monitor} onClick={fullSystem}>Open the full system</Button>} />
           )}
         </div>
       </main>
@@ -99,7 +105,7 @@ export function WorkPage() {
               const Icon = WORK[r].icon;
               return <ChoiceCard key={r} name="work-role" value={r} icon={Icon} title={WORK[r].label} checked={r === role} onChange={() => { go(r); setSwitching(false); }} data-work-role={r} />;
             })}
-            <Button tone="ghost" icon={Monitor} onClick={() => navigate('/')}>Full system</Button>
+            <Button tone="ghost" icon={Monitor} onClick={fullSystem}>Full system</Button>
           </div>
         </BottomSheet>
       )}

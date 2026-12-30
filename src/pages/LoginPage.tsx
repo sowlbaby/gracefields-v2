@@ -14,7 +14,8 @@ import { LogoBadge } from '../components/settings/SystemPanels';
 import { needsTwoFactor } from '../settings/issues';
 import { clearFailures, failedAttempts, PREVIEW_MIN_PASSWORD, recordFailure, startSession } from '../settings/session';
 import { useChurch, useSettingValue } from '../settings/useProcessRules';
-import { markWorkVerified } from '../work/roles';
+import { markWorkVerified, workRolesOf } from '../work/roles';
+import { isPhone } from '../work/DesktopOnly';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -28,6 +29,8 @@ export function LoginPage() {
   const workView = workParam && workParam in ROLE_MAP && workParam !== 'member' ? (workParam as UserRoleId) : null;
   const ended = params.get('ended');
   const twoFactor = needsTwoFactor(user, state);
+  // On a phone, staff with work screens sign in to the work view, with its two factor step.
+  const phoneWork = !workView && role.id !== 'member' && isPhone() && workRolesOf(user).length > 0;
   const [fails, setFails] = useState(failedAttempts);
   const locked = fails >= lockAfter;
 
@@ -53,18 +56,20 @@ export function LoginPage() {
     clearFailures();
     setFails(0);
     setError('');
-    if (twoFactor || workView) setStep('twofactor');
+    if (twoFactor || workView || phoneWork) setStep('twofactor');
     else signIn();
   };
 
   const signIn = () => {
     startSession();
-    if (workView) {
+    if (workView || phoneWork) {
       // The phone work view, in the member app's design. "Full system" there opens the desktop pages.
-      setRoleId(workView);
+      if (workView) setRoleId(workView);
       markWorkVerified();
       return navigate('/work');
     }
+    // The two factor step counts for the work view too, so a phone is not asked twice.
+    if (twoFactor) markWorkVerified();
     navigate(role.defaultPath);
   };
 

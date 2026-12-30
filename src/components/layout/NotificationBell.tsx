@@ -7,6 +7,7 @@ import { agoLabel, NOTICE_TABS, NoticeTab, noticesFor } from '../../comms/notifi
 import { readNoticeIds } from '../../comms/readState';
 import { useCare } from '../../care/store';
 import { useGivingNotices } from '../../ledger/useGivingNotices';
+import { workPathFor, workRolesOf } from '../../work/roles';
 
 /** The bell: Needs action, Updates, Mentions. Each item opens its record. */
 /** `phone`: the member app and work view use the darker red, so the white count reads at 4.5 to 1. */
@@ -14,11 +15,12 @@ export function NotificationBell({ onOpen, phone = false }: { onOpen?: () => voi
   const { user } = useSettings();
   const go = useNavigate();
   const { roleId } = useAuthRole();
-  // Members stay inside their portal: communication links open its sections.
+  // Members stay inside their portal: communication links open its sections. In the work view, links open
+  // the phone screen for them when there is one.
   const navigate = (path: string) =>
     go(
       roleId !== 'member'
-        ? path
+        ? phone ? workPathFor(path, workRolesOf(user)) : path
         : path.includes('/preferences')
           ? '/mobile/member?tab=preferences'
           : path.startsWith('/communication/chat')

@@ -35,7 +35,7 @@ export interface Notice {
 /** Roles that see each sample notice. 'any' is everyone with a church role. */
 const SAMPLE: (Notice & { roles: string[] | 'any' })[] = [
   { id: 'nt-approve-sms', tab: 'action', title: 'Watch Night SMS to 620 people needs approval', detail: 'All branches · from Abena Osei', ago: 12, path: '/communication/messages/approval', roles: ['general-overseer', 'head-admin'] },
-  { id: 'nt-schedule', tab: 'action', title: 'Service schedule for Sun 27 Dec needs approval', detail: 'Ahodwo (Main) · Multiplied Grace Service', ago: 25, path: '/services', roles: ['general-overseer', 'resident-pastor'] },
+  { id: 'nt-schedule', tab: 'action', title: 'Service schedule for Sun 27 Dec needs approval', detail: 'Ahodwo (Main) · Multiplied Grace Service', ago: 25, path: '/services/approvals', roles: ['general-overseer', 'resident-pastor'] },
   { id: 'nt-followup', tab: 'action', title: '4 follow up tasks are late', detail: 'Past the 72 hour limit', ago: 60, path: '/visitors', roles: ['resident-pastor', 'outreach-lead', 'akwaaba', 'branch-admin'] },
   { id: 'nt-finance-due', tab: 'action', title: 'Weekly finance report is due today', detail: 'Week ending 27 Dec', ago: 90, path: '/finance', roles: ['branch-treasurer'] },
   { id: 'nt-finance-in', tab: 'update', title: 'Branch 1 weekly finance report submitted', detail: 'Ready to review', ago: 180, path: '/finance', roles: ['church-treasurer', 'hq-finance', 'head-admin'] },

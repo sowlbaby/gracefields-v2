@@ -8,7 +8,8 @@ import { PreviewRolePicker } from '../components/member/PreviewRolePicker';
 import {
   AppHeader, BarItem, BottomBar, BottomSheet, Button, ChoiceCard, EmptyState, FeatureTile, HeroCard, InnerHeader, OfflineBar, PersonRow, Section, Sheet, StatusPill, focusDark, focusLight,
 } from '../components/pwa';
-import { WORK, WorkRole } from '../work/roles';
+import { WORK, WorkRole, chooseFullSystem } from '../work/roles';
+import { useAuthRole } from '../context/AuthRoleContext';
 import { ShowQr } from './ShowQr';
 import { DESK_KEY, TabletDesk } from './TabletDesk';
 import { AkRecord, attention, clock, greeting, time12, todayLine } from './core';
@@ -281,6 +282,7 @@ function DutyCard({ post, from, to }: { post: string; from: string; to: string }
 function MeScreen({ mine, onRole, onDesk, go }: { mine: WorkRole[]; onRole: (r: WorkRole) => void; onDesk?: () => void; go: (tab: string) => void }) {
   const navigate = useNavigate();
   const { user } = useSettings();
+  const { roleId } = useAuthRole();
   const ak = useAkwaaba();
   const [out, setOut] = useState(false);
   const waiting = ak.records.filter((r) => r.status === 'waiting' && !r.sample).length;
@@ -328,7 +330,7 @@ function MeScreen({ mine, onRole, onDesk, go }: { mine: WorkRole[]; onRole: (r: 
           <Button tone="white" icon={Tablet} onClick={onDesk} data-ak-desk-start>{t('desk.start')}</Button>
         </Section>
       )}
-      <Button tone="white" icon={Monitor} onClick={() => navigate('/')}>{t('me.full')}</Button>
+      <Button tone="white" icon={Monitor} onClick={() => { chooseFullSystem(roleId); navigate('/'); }}>{t('me.full')}</Button>
       <Button tone="white" icon={LogOut} onClick={() => setOut(true)} data-ak-signout>{t('me.signOut')}</Button>
 
       {/* Part 5.7: never sign out with records waiting without a clear warning. They stay sealed on the phone. */}
