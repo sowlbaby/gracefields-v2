@@ -174,36 +174,40 @@ function ServicesHome() {
                 const tally = APPROVAL_ORDER.map((st) => [st, items.filter((x) => x.approval.status === st).length] as const).filter(([, n]) => n);
                 return (
                   <li key={key} className={s.date < SVC_TODAY ? 'opacity-60' : ''}>
-                    <div className="flex min-h-[72px] flex-wrap items-center gap-4 py-3 sm:flex-nowrap">
+                    <div className="flex min-h-[72px] items-start gap-3 py-3 sm:items-center sm:gap-4">
                       <DateTile iso={s.date} color={t.color} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px] font-bold text-[#1B2A4E]">{s.name}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[#5C636B]">
-                          <span className="tabular-nums">{fmtTime(s.start)} to {fmtTime(s.end)}</span>
-                          <span>·</span>
-                          <span>{group ? `${items.length} branches` : s.branch}</span>
-                          <SessionChips s={s} />
-                        </p>
+                      <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+                        <div className="min-w-0 sm:flex-1">
+                          <p className="text-[14px] font-bold leading-snug text-[#1B2A4E] sm:truncate">{s.name}</p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[#5C636B]">
+                            <span className="tabular-nums">{fmtTime(s.start)} to {fmtTime(s.end)}</span>
+                            <span>·</span>
+                            <span>{group ? `${items.length} branches` : s.branch}</span>
+                            <SessionChips s={s} />
+                          </p>
+                        </div>
+                        <div className="mt-2.5 flex items-center gap-3 sm:mt-0 sm:gap-4">
+                          {group && tally.length > 1 ? (
+                            <span className="text-[11.5px] font-semibold leading-snug text-[#5C636B] sm:text-right">{tally.map(([st, n]) => `${n} ${st.toLowerCase()}`).join(' · ')}</span>
+                          ) : (
+                            <ApprovalPill approval={s.approval} />
+                          )}
+                          {s.roster.length > 0 ? <ProgressRing value={pct} size={40} strokeWidth={4.5} label="Roster filled" valueClassName="text-[10px] font-bold" /> : <span className="hidden w-10 sm:block" />}
+                          {group ? (
+                            <button type="button" onClick={() => setExpanded(open ? null : key)} aria-expanded={open} className="ml-auto inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB] sm:ml-0" aria-label={`${open ? 'Hide' : 'Show'} branches for ${s.name} ${fmtDay(s.date)}`}>
+                              Branches
+                              <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+                            </button>
+                          ) : (
+                            <button type="button" onClick={() => navigate(`/services/s/${s.id}`)} className="ml-auto h-9 shrink-0 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB] sm:ml-0" aria-label={`Open ${s.name} ${fmtDay(s.date)} ${s.branch}`}>
+                              Open
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      {group && tally.length > 1 ? (
-                        <span className="text-right text-[11.5px] font-semibold leading-snug text-[#5C636B]">{tally.map(([st, n]) => `${n} ${st.toLowerCase()}`).join(' · ')}</span>
-                      ) : (
-                        <ApprovalPill approval={s.approval} />
-                      )}
-                      {s.roster.length > 0 ? <ProgressRing value={pct} size={40} strokeWidth={4.5} label="Roster filled" valueClassName="text-[10px] font-bold" /> : <span className="w-10" />}
-                      {group ? (
-                        <button type="button" onClick={() => setExpanded(open ? null : key)} aria-expanded={open} className="inline-flex h-9 items-center gap-1 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]" aria-label={`${open ? 'Hide' : 'Show'} branches for ${s.name} ${fmtDay(s.date)}`}>
-                          Branches
-                          <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
-                        </button>
-                      ) : (
-                        <button type="button" onClick={() => navigate(`/services/s/${s.id}`)} className="h-9 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]" aria-label={`Open ${s.name} ${fmtDay(s.date)} ${s.branch}`}>
-                          Open
-                        </button>
-                      )}
                     </div>
                     {group && open && (
-                      <ul className="mb-3 ml-[72px] divide-y divide-[#EEF1F6] rounded-[12px] border border-[#DDE0E6]">
+                      <ul className="mb-3 sm:ml-[72px] divide-y divide-[#EEF1F6] rounded-[12px] border border-[#DDE0E6]">
                         {items.map((x) => (
                           <li key={x.id} className="flex min-h-[56px] items-center gap-3 px-4">
                             <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[#1B2A4E]">{x.branch}</span>
@@ -235,7 +239,7 @@ function ServicesHome() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-[11px] font-bold uppercase tracking-wide text-[#8A919A]">{a.kind}</p>
-                        <p className="truncate text-[13px] font-bold text-[#1B2A4E]">{a.title}</p>
+                        <p className="text-[13px] font-bold leading-snug text-[#1B2A4E]">{a.title}</p>
                         <p className="truncate text-[12px] text-[#5C636B]">{a.sub}</p>
                       </div>
                       {a.mine ? (
@@ -292,8 +296,8 @@ function ServicesHome() {
                     {r.status === 'Declined' ? <UserX className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-bold text-[#1B2A4E]">{r.role}{r.status === 'Declined' ? ` · ${r.person} declined` : ' · unassigned'}</p>
-                    <p className="truncate text-[12px] text-[#5C636B]">{s.name} · {fmtDay(s.date)} · {s.branch}{r.reason ? ` · “${r.reason}”` : ''}</p>
+                    <p className="text-[13px] font-bold leading-snug text-[#1B2A4E] sm:truncate">{r.role}{r.status === 'Declined' ? ` · ${r.person} declined` : ' · unassigned'}</p>
+                    <p className="text-[12px] leading-snug text-[#5C636B] sm:truncate">{s.name} · {fmtDay(s.date)} · {s.branch}{r.reason ? ` · “${r.reason}”` : ''}</p>
                   </div>
                   <button type="button" onClick={() => setAssign(s)} className="h-9 shrink-0 rounded-full border border-[#DDE0E6] bg-white px-4 text-[12.5px] font-bold text-[#1B2A4E] hover:bg-[#F7F8FB]">Assign</button>
                 </li>
