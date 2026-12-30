@@ -1,25 +1,29 @@
 import { useState } from 'react';
 import { Award, ChevronRight, FileCheck2, FileText, LucideIcon, Send } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { DEMO_TODAY, fmtDate, fmtGhs } from '../../data/financeData';
-import { printLetter, printStatement } from '../../components/finance/exportUtils';
-import { useMyGiving } from '../../components/finance/MyGivingCard';
+import { DEMO_TODAY, LEDGERS } from '../../data/financeData';
+import { printGivingStatement, printLetter } from '../../components/finance/exportUtils';
+import { recordStatement } from '../../ledger/rules';
+import { nowAt } from '../../ledger/store';
+import { useLedger } from '../../ledger/useLedger';
+import { useSettingValue } from '../../settings/useProcessRules';
+import { statementSheet } from '../../ledger/view';
 import { DocKind, LINK_MINUTES, MemberDoc, docLink, documentsFor } from '../../member/documents';
 import { useRecords } from '../../member/records';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { EmptyState } from '../../components/pwa';
 import { Note, card } from '../../components/member/memberUi';
-import { statementRef } from './GivingTab';
 
 const YEAR = DEMO_TODAY.slice(0, 4);
 const ICON: Record<DocKind, LucideIcon> = { statement: FileText, certificate: Award, transfer: Send, consent: FileCheck2 };
 
 /** M9, T9: my documents, after the PIN. Each opening makes a short lived link. */
-export function DocumentsTab({ person, withGiving }: { person: { id: string; fullName: string; membershipNo?: string }; withGiving: boolean }) {
+export function DocumentsTab({ person, withGiving }: { person: { id: string; fullName: string; membershipNo?: string; branchId?: string }; withGiving: boolean }) {
   const a = useMemberAccount();
   const rec = useRecords();
-  const { receipts } = useFinance();
-  const g = useMyGiving(person);
+  const { receipts, pledges, campaigns } = useFinance();
+  const signatory = useSettingValue<string>('finance.statementSignatory') || undefined;
+  const { state, ctx, run, read } = useLedger();
   const [note, setNote] = useState('');
   const consents = rec.consents[a.userId] ?? [];
   const docs = documentsFor(a, YEAR, withGiving, consents);
@@ -29,9 +33,11 @@ export function DocumentsTab({ person, withGiving }: { person: { id: string; ful
     // SERVER: fetch link.url; it refuses after it expires. The prototype builds the document here and keeps nothing.
     if (!link.valid()) return setNote('That link has expired. Open the document again.');
     const ref = `${d.id.toUpperCase()}-${(person.membershipNo ?? person.id).replace(/[^A-Z0-9]/gi, '').slice(-6)}`;
-    if (d.kind === 'statement')
-      printStatement({ church: receipts.header, member: person.fullName, membershipNo: person.membershipNo, year: YEAR, reference: statementRef(person), imported: g.imported ? fmtGhs(g.imported) : undefined, rows: [...g.gifts].reverse().map((e) => ({ date: fmtDate(e.date), category: e.category, method: e.method, amount: fmtGhs(e.amount) })), total: fmtGhs(g.total) });
-    else
+    if (d.kind === 'statement') {
+      const [from, to] = [`${YEAR}-01-01`, `${YEAR}-12-31`];
+      run(recordStatement(read(), person.id, from, to, { name: person.fullName, personId: person.id, role: 'member' }, ctx(), nowAt()));
+      printGivingStatement({ church: receipts.header, signatory, member: person.fullName, membershipNo: person.membershipNo, branch: LEDGERS.find((l) => l.id === person.branchId)?.name, ...statementSheet(state, person.id, from, to, { pledges, campaigns }) });
+    } else
       printLetter({
         church: receipts.header,
         title: d.title,

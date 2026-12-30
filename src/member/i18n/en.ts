@@ -116,6 +116,7 @@ export const en = {
   'title.pledges': 'Pledges',
   'title.pledge': 'Make a pledge',
   'title.dues': 'Welfare dues',
+  'title.gmessages': 'Giving messages',
   'title.details': 'My details',
   'title.preferences': 'Notifications',
   'title.install': 'Install app',

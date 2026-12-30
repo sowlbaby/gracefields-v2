@@ -1,25 +1,22 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, CloudOff, Download, Eye, EyeOff, HandCoins, HeartHandshake, Plus, Target } from 'lucide-react';
+import { AlertTriangle, ChevronRight, CloudOff, Download, Eye, EyeOff, HandCoins, HeartHandshake, MessageSquare, Plus, Target } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { DEMO_TODAY, fmtDate, fmtGhs } from '../../data/financeData';
-import { printStatement } from '../../components/finance/exportUtils';
-import { useMyGiving } from '../../components/finance/MyGivingCard';
+import { DEMO_TODAY, fmtGhs } from '../../data/financeData';
 import { draftsFor, removeDraft, useDrafts } from '../../ledger/drafts';
 import { exemptIn, paidUpTo, pledgeAmount, pledgePaid, rateFor, resolveId, totals } from '../../ledger/rules';
 import { useLedgerState } from '../../ledger/store';
+import { givingMessages } from '../../ledger/messages';
 import { memberRows, monthName } from '../../ledger/view';
 import { useMemberAccount } from '../../member/useMemberApp';
 import { useSettingValue } from '../../settings/useProcessRules';
 import { Button, EmptyState, FieldPattern, focusDark, focusLight } from '../../components/pwa';
 import { card } from '../../components/member/memberUi';
-import { EntrySheet, HIDDEN, Person, RowItem, useShowAmounts } from './givingUi';
+import { EntrySheet, HIDDEN, Person, RowItem, StatementSheet, useShowAmounts } from './givingUi';
 
 const YEAR = DEMO_TODAY.slice(0, 4);
 const THIS_MONTH = DEMO_TODAY.slice(0, 7);
 
-/** The statement reference: year and membership number, so the Treasurer can find it. */
-export const statementRef = (p: Person) => `ST-${YEAR}-${(p.membershipNo ?? p.id).replace(/[^A-Z0-9]/gi, '').slice(-8)}`;
 
 /**
  * A1, T9: the member's own giving, after the PIN. Three tiles from confirmed entries only, one line when
@@ -28,14 +25,14 @@ export const statementRef = (p: Person) => `ST-${YEAR}-${(p.membershipNo ?? p.id
 export function GivingTab({ person }: { person: Person }) {
   const navigate = useNavigate();
   const a = useMemberAccount();
-  const { receipts, pledges } = useFinance();
-  const g = useMyGiving(person);
+  const { pledges, campaigns } = useFinance();
   const state = useLedgerState();
   const canLog = useSettingValue<boolean>('portal.onlineGiving');
   useDrafts();
   const [show, setShow] = useShowAmounts();
   const [year, setYear] = useState(YEAR);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [statement, setStatement] = useState(false);
   const money = (v: number) => (show ? fmtGhs(v) : HIDDEN);
 
   const rows = useMemo(() => memberRows(state, person.id), [state, person.id]);
@@ -51,22 +48,12 @@ export function GivingTab({ person }: { person: Person }) {
   const asked = live.filter((r) => r.status === 'Need more details');
   const drafts = draftsFor(person.id);
   const open = rows.find((r) => r.id === openId);
+  const messages = useMemo(() => givingMessages(state, person.id, { pledges, campaigns }, DEMO_TODAY).filter((m) => m.action), [state, person.id, pledges, campaigns]);
 
   const attention = () => {
     const list = asked.length ? asked : live;
     navigate(list.length === 1 ? `/mobile/member?tab=ledger&open=${list[0].id}` : `/mobile/member?tab=ledger&status=${asked.length ? 'Need more details' : 'Waiting'}`);
   };
-  const statement = () =>
-    printStatement({
-      church: receipts.header,
-      member: person.fullName,
-      membershipNo: person.membershipNo,
-      year: YEAR,
-      reference: statementRef(person),
-      imported: g.imported ? fmtGhs(g.imported) : undefined,
-      rows: [...g.gifts].reverse().map((e) => ({ date: fmtDate(e.date), category: e.category, method: e.method, amount: fmtGhs(e.amount) })),
-      total: fmtGhs(g.total),
-    });
 
   return (
     <div className="mx-auto max-w-xl space-y-5" data-member-giving>
@@ -87,7 +74,7 @@ export function GivingTab({ person }: { person: Person }) {
         <p className="mt-1 text-p-label font-medium text-p-on-navy-quiet">Confirmed by finance. Waiting payments are not counted.</p>
         <div className="mt-5 space-y-2">
           {canLog && <Button icon={Plus} onClick={() => navigate('/mobile/member?tab=log')} data-giving-log>Log a payment</Button>}
-          <Button tone="white" icon={Download} onClick={statement} data-giving-statement>Statement</Button>
+          <Button tone="white" icon={Download} onClick={() => setStatement(true)} data-giving-statement>Statement</Button>
         </div>
       </section>
 
@@ -96,6 +83,13 @@ export function GivingTab({ person }: { person: Person }) {
         <Tile icon={HeartHandshake} soft="bg-p-soft-amber" label="Welfare dues" value={exempt ? 'Not required' : upTo ? `Up to ${monthName(upTo)}` : 'Not paid yet'} detail={plan && !exempt ? `${fmtGhs(rateFor(plan, THIS_MONTH))} a month` : ''} onClick={() => navigate('/mobile/member?tab=dues')} data="welfare" />
         <Tile icon={Target} soft="bg-p-soft-lemon" label="Pledges" value={mine.length ? `${money(paid)} of ${money(pledged)}` : 'No pledges'} detail={mine.length ? `Left to give ${money(Math.max(0, pledged - paid))}` : ''} onClick={() => navigate('/mobile/member?tab=pledges')} data="pledge" />
       </div>
+
+      <button type="button" onClick={() => navigate('/mobile/member?tab=gmessages')} className={`p-press flex min-h-14 w-full items-center gap-3 rounded-p-card bg-p-card px-4 text-left ring-1 ring-inset ring-p-line ${focusLight}`} data-giving-messages-link>
+        <MessageSquare className="h-5 w-5 shrink-0 text-p-navy" aria-hidden="true" />
+        <span className="min-w-0 flex-1 text-p-body font-semibold text-p-navy">Messages</span>
+        {messages.length > 0 && <span className="rounded-full bg-p-lemon px-2 text-p-label font-bold text-p-navy" aria-label={`${messages.length} need you`}>{messages.length}</span>}
+        <ChevronRight className="h-5 w-5 shrink-0 text-p-quiet" aria-hidden="true" />
+      </button>
 
       {(live.length > 0 || drafts.length > 0) && (
         <div className="space-y-2">
@@ -144,6 +138,7 @@ export function GivingTab({ person }: { person: Person }) {
       <p className="text-p-label font-medium text-p-quiet">Anonymous gifts are not linked to you, so they do not show here.</p>
 
       {open && <EntrySheet row={open} person={person} userId={a.userId} money={money} onClose={() => setOpenId(null)} />}
+      {statement && <StatementSheet person={person} years={years} onClose={() => setStatement(false)} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
-import { Pledge } from '../data/financeData';
-import { ledgerOf, submissionsOf } from './rules';
-import { GivingState, LedgerEntry, PURPOSE_WORDS, PayMethod, PaymentSubmission, Purpose, SubmissionStatus } from './types';
+import { Campaign, Pledge, fmtDate, fmtGhs } from '../data/financeData';
+import { ledgerOf, statementOf, submissionsOf } from './rules';
+import { GivingState, LedgerEntry, METHOD_WORDS, PURPOSE_CATEGORY, PURPOSE_WORDS, PayMethod, PaymentSubmission, Purpose, SubmissionStatus } from './types';
 
 /** One row of a member's ledger: a confirmed line, or a payment not (or not yet) confirmed. */
 export interface LedgerRow {
@@ -92,3 +92,17 @@ export const STATUS_TONE: Record<SubmissionStatus, 'ok' | 'wait' | 'stop' | 'inf
   Cancelled: 'info',
   Reversed: 'info',
 };
+
+/** The printable statement for a date range: confirmed lines by type, what each was for, and totals. */
+export function statementSheet(s: GivingState, memberId: string, from: string, to: string, ctx: { pledges: Pledge[]; campaigns: Campaign[] }) {
+  const st = statementOf(s, memberId, from, to);
+  const forWhat = (l: LedgerEntry) => {
+    const what = l.purpose === 'pledge' ? ctx.campaigns.find((c) => c.id === (l.projectId ?? ctx.pledges.find((p) => p.id === l.pledgeId)?.campaignId))?.name ?? 'Pledge' : l.months?.length ? l.months.map(monthShort).join(', ') : l.month ? monthName(l.month) : PURPOSE_WORDS[l.purpose];
+    return l.reversalOf ? `Correction: ${what}` : what;
+  };
+  return {
+    groups: st.groups.map((g) => ({ label: PURPOSE_CATEGORY[g.purpose], rows: g.lines.map((l) => ({ date: fmtDate(l.datePaid), detail: forWhat(l), method: METHOD_WORDS[l.method], amount: fmtGhs(l.amount) })), total: fmtGhs(g.total) })),
+    total: fmtGhs(st.total),
+    period: from.slice(0, 4) === to.slice(0, 4) && from.endsWith('-01-01') && to.endsWith('-12-31') ? `January to December ${from.slice(0, 4)}` : `${fmtDate(from)} to ${fmtDate(to)}`,
+  };
+}

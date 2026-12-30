@@ -600,3 +600,108 @@ describe('welfare dues', () => {
     for (const f of files) assert.doesNotMatch(readFileSync(`src/care/${f}`, 'utf8'), /ledger\/|duesMonths|paidUpTo|duesRow/, f);
   });
 });
+
+describe('reconciliation, statements, messages and reports', () => {
+  const ACC = async (id: string) => (await import('../../data/financeData')).ACCOUNTS.find((a) => a.id === id)!;
+
+  it('B6: reference matches first; Yaw’s transfer is logged but not on the statement; an unknown deposit is on the statement but not logged', async () => {
+    const { reconcileGiving } = await import('../statement');
+    const { w } = world();
+    const momo = reconcileGiving(await ACC('ahodwo-momo'), '2026-12', w.income, w.state);
+    assert.ok(momo.some((r) => r.kind === 'matched' && r.sub?.clientKey === 'seed-kofi'), 'Kofi matched by reference');
+    assert.ok(momo.some((r) => r.kind === 'unlogged' && /unidentified/i.test(r.line.description)));
+    const bank = reconcileGiving(await ACC('ahodwo-bank'), '2026-12', w.income, w.state);
+    assert.ok(bank.some((r) => r.kind === 'missing' && r.sub.clientKey === 'seed-yaw'));
+    assert.ok(!momo.some((r) => r.kind === 'possible' && r.sub.status === 'Confirmed'), 'never a possible match to something already confirmed');
+  });
+
+  it('a possible match is only a suggestion: reconciling confirms nothing', async () => {
+    const { reconcileGiving } = await import('../statement');
+    const { w, ctx, apply } = world();
+    apply(ok(logPayment(w.state, tithe({ clientKey: 'k-near', reference: 'TYPO-123', total: 15000, items: [{ purpose: 'tithe', amount: 15000, month: '2026-12' }], datePaid: '2026-12-19' }), ABENA, ctx(), AT)));
+    const before = JSON.stringify(w.state.submissions.map((x) => x.status));
+    reconcileGiving(await ACC('ahodwo-momo'), '2026-12', w.income, w.state);
+    assert.equal(JSON.stringify(w.state.submissions.map((x) => x.status)), before);
+  });
+
+  it('a line nobody logged can be linked to a member once, or left unidentified once, by finance for that branch', async () => {
+    const { reconcileGiving } = await import('../statement');
+    const { linkLine, leaveUnidentified } = await import('../rules');
+    const { w, ctx, apply } = world();
+    const acc = await ACC('ahodwo-momo');
+    const line = reconcileGiving(acc, '2026-12', w.income, w.state).find((r) => r.kind === 'unlogged')! as { key: string; line: { date: string; amount: number; reference: string } };
+    const input = { memberId: 'pm-abena', memberName: 'Abena Owusu', branchId: 'ahodwo' as const, method: 'momo' as const, datePaid: line.line.date, reference: line.line.reference, total: line.line.amount, items: [{ purpose: 'tithe' as const, amount: line.line.amount, month: '2026-12' }] };
+    assert.equal(leaveUnidentified(w.state, line.key, 'ahodwo', B1_TREASURER, AT).ok, false);
+    const books = booked(w.income, 'pm-abena', 'Tithes');
+    const r = ok(linkLine(w.state, line.key, input, treasurer, ctx(), AT));
+    apply(r);
+    assert.equal(booked(w.income, 'pm-abena', 'Tithes'), books + line.line.amount);
+    assert.equal(linkLine(w.state, line.key, input, treasurer, ctx(), AT).ok, false, 'never twice');
+    assert.equal(leaveUnidentified(w.state, line.key, 'ahodwo', treasurer, AT).ok, false);
+    const after = reconcileGiving(acc, '2026-12', w.income, w.state);
+    assert.ok(!after.some((r) => r.kind === 'unlogged' && r.key === line.key && !r.note), 'now matched or marked');
+  });
+
+  it('A6: a statement has confirmed lines only, by type; corrections are included; every download is recorded', async () => {
+    const { statementOf, recordStatement } = await import('../rules');
+    const { w, ctx } = world();
+    const kofi = statementOf(w.state, 'p-5', '2026-01-01', '2026-12-31');
+    assert.ok(!kofi.groups.some((g) => g.lines.some((l) => l.submissionId === w.state.submissions.find((x) => x.clientKey === 'seed-kofi')!.id)), 'waiting left out');
+    const ama = statementOf(w.state, 'pm-ama', '2026-01-01', '2026-12-31');
+    assert.equal(ama.groups.find((g) => g.purpose === 'tithe')!.total, 15000, 'GHS 200 reversed and GHS 150 entered: GHS 150');
+    assert.equal(recordStatement(w.state, 'p-5', '2026-01-01', '2026-12-31', ABENA, ctx(), AT).ok, false, 'not someone else’s');
+    const r = ok(recordStatement(w.state, 'p-5', '2026-01-01', '2026-12-31', KOFI, ctx(), AT));
+    assert.equal(r.state.audit[0].action, 'Downloaded statement');
+  });
+
+  it('messages: in the app with details; phone and SMS notices never show amounts, and only when Settings allows SMS', async () => {
+    const { givingMessages, noticeFor, NOTICE_TEXT } = await import('../messages');
+    const { w } = world();
+    const yaw = givingMessages(w.state, 'pm-yaw', { pledges: w.pledges, campaigns: INITIAL_CAMPAIGNS }, TODAY);
+    assert.ok(yaw.some((m) => m.kind === 'details' && m.action));
+    const abena = givingMessages(w.state, 'pm-abena', { pledges: w.pledges, campaigns: INITIAL_CAMPAIGNS }, TODAY);
+    assert.ok(abena.some((m) => m.kind === 'confirmed') && abena.some((m) => m.kind === 'pledge-made'));
+    for (const text of Object.values(NOTICE_TEXT)) assert.doesNotMatch(text, /GHS|\d/);
+    assert.equal(noticeFor(abena[0], false), null);
+  });
+
+  it('12. reports agree with the main finance figures: tithes by month equal posted tithe income; pledge totals match projects', async () => {
+    const { tithesByMonth, portalVsTreasurer, byMethod, pledgesByProject, givingIncome } = await import('../reports');
+    const { projectTotals } = await import('../rules');
+    const { w } = world();
+    const main = w.income.filter((e) => e.type === 'Income' && e.status === 'Posted' && e.category === 'Tithes' && e.date.startsWith('2026')).reduce((a, e) => a + e.amount, 0);
+    assert.equal(tithesByMonth(w.income, 'all', '2026').reduce((a, r) => a + r.total, 0), main);
+    const split = portalVsTreasurer(w.income, 'all', '2026');
+    assert.equal(split.Tithes.portal + split.Tithes.treasurer, main);
+    const all = givingIncome(w.income, 'all', '2026').reduce((a, e) => a + e.amount, 0);
+    assert.equal(Object.values(byMethod(w.income, 'all', '2026')).reduce((a, x) => a + x, 0), all);
+    for (const p of pledgesByProject(w.state, INITIAL_CAMPAIGNS, w.pledges, 'all', () => 'ahodwo')) {
+      const t = projectTotals(w.state, p.campaign, { pledges: w.pledges });
+      assert.equal(p.received, t.received, p.campaign.name);
+      assert.equal(p.left, t.left, p.campaign.name);
+    }
+    const ahodwo = tithesByMonth(w.income, ['ahodwo'], '2026');
+    assert.ok(ahodwo.every((r) => [...r.byBranch.keys()].every((b) => b === 'ahodwo')), 'a branch sees only its own');
+  });
+
+  it('settings: only the ways of paying finance allows, and a screenshot where required', () => {
+    const { w, ctx } = world();
+    assert.match((logPayment(w.state, tithe({ clientKey: 'k-s1' }), ABENA, ctx(), AT, { methods: ['cash', 'bank'] }) as { why: string }).why, /cannot be logged/);
+    assert.match((logPayment(w.state, tithe({ clientKey: 'k-s2' }), ABENA, ctx(), AT, { proofFor: ['momo'] }) as { why: string }).why, /screenshot/);
+  });
+});
+
+describe('member giving settings in the rules', () => {
+  it('settings words become ways of paying; unknown words are ignored', async () => {
+    const { methodsFrom } = await import('../types');
+    assert.deepEqual(methodsFrom(['MoMo', 'bank', 'Card', 'Payment link', 'Cash', 'Cheque']), ['momo', 'bank', 'card', 'link', 'cash']);
+    assert.deepEqual(methodsFrom([]), []);
+  });
+
+  it('reminders stay at least a month apart even if a shorter gap is asked for', async () => {
+    const { canRemind } = await import('../rules');
+    const { w } = world();
+    const p = { ...w.pledges[0], lastReminder: '2026-12-10T09:00:00.000Z' };
+    assert.equal(canRemind(w.state, p, TODAY, 7), false);
+  });
+});

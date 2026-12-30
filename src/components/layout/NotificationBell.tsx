@@ -6,6 +6,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { agoLabel, NOTICE_TABS, NoticeTab, noticesFor } from '../../comms/notifications';
 import { readNoticeIds } from '../../comms/readState';
 import { useCare } from '../../care/store';
+import { useGivingNotices } from '../../ledger/useGivingNotices';
 
 /** The bell: Needs action, Updates, Mentions. Each item opens its record. */
 /** `phone`: the member app and work view use the darker red, so the white count reads at 4.5 to 1. */
@@ -33,7 +34,8 @@ export function NotificationBell({ onOpen, phone = false }: { onOpen?: () => voi
   useEffect(() => setRead(readNoticeIds(user.id)), [user.id]);
   // Care alerts arrive while the page is open, so the bell listens to the care store too.
   const { store: careStore } = useCare();
-  const notices = useMemo(() => noticesFor(user).map((n) => (roleId === 'member' && n.tab === 'mention' ? { ...n, tab: 'update' as const } : n)), [user, careStore, roleId]);
+  const giving = useGivingNotices(roleId === 'member');
+  const notices = useMemo(() => [...giving, ...noticesFor(user).map((n) => (roleId === 'member' && n.tab === 'mention' ? { ...n, tab: 'update' as const } : n))], [giving, user, careStore, roleId]);
   const tabs = roleId === 'member' ? NOTICE_TABS.filter((x) => x.id !== 'mention') : NOTICE_TABS;
   const unread = notices.filter((n) => !read.includes(n.id));
   const shown = notices.filter((n) => n.tab === tab);

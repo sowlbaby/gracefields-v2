@@ -258,3 +258,20 @@ describe('setup issues and search', () => {
   });
 });
 
+
+describe('member giving settings', () => {
+  it('payment details are a draft, and a second person must publish them', () => {
+    const store = fresh();
+    const ways = ['MoMo: 055 111 2222 · Gracefields Chapel'];
+    assert.equal(store.stage('portal.waysToGive', 'church', ways, actor), 'drafted');
+    const ids = store.get().drafts.map((d) => d.id);
+    assert.throws(() => store.publish({ draftIds: ids, reason: 'New wallet', actor }), (e: unknown) => e instanceof ValidationError && /another person/.test((e as Error).message));
+    store.publish({ draftIds: ids, reason: 'Checked the new wallet', actor: { name: 'Second Approver', device: 'node' } });
+    assert.deepEqual(getSetting(store.get(), 'portal.waysToGive').value, ways);
+  });
+
+  it('pledge reminders cannot be set more often than once a month', () => {
+    const store = fresh();
+    assert.throws(() => store.stage('finance.pledgeReminderDays', 'church', 7, actor), ValidationError);
+  });
+});

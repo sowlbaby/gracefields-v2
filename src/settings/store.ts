@@ -864,6 +864,8 @@ export function createSettingsStore(initial: StoreState, onChange?: Listener) {
       if (!reason) throw new ValidationError(['A reason is required to publish.']);
       const drafts = state.drafts.filter((d) => opts.draftIds.includes(d.id));
       if (drafts.length === 0) throw new ValidationError(['Nothing to publish.']);
+      const own = drafts.filter((d) => SETTING_MAP[d.key]?.secondApprover && d.by === opts.actor.name);
+      if (own.length) throw new ValidationError(own.map((d) => `${SETTING_MAP[d.key].label}: another person must approve your change.`));
       if (!opts.simulated && drafts.some((d) => d.key.startsWith('activity.'))) throw new ValidationError(['Review the activity status simulation before publishing.']);
       // Two admins at once: if the stored value moved since the draft was made, stop and show the newer one.
       const conflicts = drafts.filter((d) => !same(rawAt(state, d.key, d.scope), d.from)).map((d) => ({ draft: d, current: rawAt(state, d.key, d.scope) }));

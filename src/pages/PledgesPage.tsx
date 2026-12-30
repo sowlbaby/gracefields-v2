@@ -19,7 +19,7 @@ import { nowAt } from '../ledger/store';
 import { Actor, GivingState, ProjectDetails, ProjectStatus, ScheduleKind } from '../ledger/types';
 import { useLedger } from '../ledger/useLedger';
 import { monthShort } from '../ledger/view';
-import { useIndividualGiving } from '../settings/useProcessRules';
+import { useIndividualGiving, useSettingValue } from '../settings/useProcessRules';
 
 const STANDING_STYLE: Record<PledgeStanding, string> = { 'On track': 'bg-[#3BA776]/12 text-[#23704C]', Behind: 'bg-[#F0A23B]/15 text-[#8A5A12]', Completed: 'bg-[#2B4373]/10 text-[#2B4373]', Cancelled: 'bg-[#EEF1F6] text-[#5C636B]' };
 const STATUS_STYLE: Record<ProjectStatus, string> = { Draft: 'bg-[#EEF1F6] text-[#5C636B]', Open: 'bg-[#3BA776]/12 text-[#23704C]', Closed: 'bg-[#2B4373]/10 text-[#2B4373]', Completed: 'bg-[#A6CE39]/25 text-[#4E6B12]', Cancelled: 'bg-[#B03A33]/10 text-[#B03A33]' };
@@ -134,6 +134,7 @@ export function PledgesPage() {
 }
 
 function ProjectPage({ campaign, actor, named, onEdit, editing, setEditing }: { campaign: Campaign; actor: Actor; named: boolean; onEdit: () => void; editing: Campaign | 'new' | null; setEditing: (v: Campaign | 'new' | null) => void }) {
+  const everyDays = useSettingValue<number>('finance.pledgeReminderDays') ?? 30;
   const navigate = useNavigate();
   const { pledges, remindPledgers, logAudit } = useFinance();
   const { state, ctx, run, read } = useLedger();
@@ -152,7 +153,7 @@ function ProjectPage({ campaign, actor, named, onEdit, editing, setEditing }: { 
   const finance = (actor.role === 'hq-finance' || actor.role === 'branch-treasurer') && named;
   const rows = pledges.filter((p) => p.campaignId === campaign.id).map((p) => ({ p, s: pledgeStanding(state, p, DEMO_TODAY) }));
   const shown = rows.filter((r) => standing === 'All' || r.s.status === standing).sort((a, b) => b.s.left - a.s.left);
-  const remindable = rows.filter((r) => r.s.status === 'Behind' && canRemind(state, r.p, DEMO_TODAY)).map((r) => r.p);
+  const remindable = rows.filter((r) => r.s.status === 'Behind' && canRemind(state, r.p, DEMO_TODAY, everyDays)).map((r) => r.p);
   const changes = state.pledgeChanges.filter((c) => c.status === 'Requested' && rows.some((r) => r.p.id === c.pledgeId));
   const ids = new Set(rows.map((r) => r.p.id));
   const waiting = state.submissions.filter((x) => isLive(x) && x.items.some((i) => (i.pledgeId && ids.has(i.pledgeId)) || i.projectId === campaign.id));

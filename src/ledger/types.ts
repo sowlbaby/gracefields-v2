@@ -17,6 +17,9 @@ export type PayMethod = 'momo' | 'bank' | 'card' | 'link' | 'cash';
 export const METHOD_WORDS: Record<PayMethod, string> = { momo: 'Mobile money', bank: 'Bank transfer', card: 'Card or POS', link: 'Payment link', cash: 'Cash' };
 export const METHOD_FINANCE: Record<PayMethod, Method> = { momo: 'MoMo', bank: 'Bank transfer', card: 'POS', link: 'Payment link', cash: 'Cash' };
 export const ONLINE: PayMethod[] = ['momo', 'bank', 'card', 'link'];
+/** Settings name ways of paying in words; these are the words each one answers to. */
+const SETTING_WORDS: Record<PayMethod, RegExp> = { momo: /^(momo|mobile money)$/i, bank: /^bank( transfer)?$/i, card: /^(card|pos|card or pos)$/i, link: /^(link|payment link)$/i, cash: /^cash$/i };
+export const methodsFrom = (words: string[]): PayMethod[] => (Object.keys(SETTING_WORDS) as PayMethod[]).filter((m) => words.some((w) => SETTING_WORDS[m].test(w.trim())));
 
 export type SubmissionStatus = 'Waiting' | 'Need more details' | 'Confirmed' | 'Not confirmed' | 'Cancelled' | 'Reversed';
 
@@ -230,6 +233,16 @@ export interface GivingState {
   exemptions: DuesExemption[];
   queries: GivingQuery[];
   audit: GivingAudit[];
+  /** Finance's decisions on statement lines nobody logged: linked to a member, or left unidentified. */
+  statementNotes: Record<string, StatementNote>;
+}
+
+export interface StatementNote {
+  status: 'linked' | 'unidentified';
+  by: string;
+  at: string;
+  memberId?: string;
+  note?: string;
 }
 
 /** Who is acting, as the rules see them. */

@@ -1,14 +1,16 @@
 import { ChangeEvent, FormEvent, useState, useSyncExternalStore } from 'react';
-import { Banknote, ChevronRight, CreditCard, HandCoins, HeartHandshake, Landmark, Link2, LucideIcon, Paperclip, Smartphone, Target, Undo2 } from 'lucide-react';
+import { Banknote, CalendarDays, CalendarRange, ChevronRight, Download, CreditCard, HandCoins, HeartHandshake, Landmark, Link2, LucideIcon, Paperclip, Smartphone, Target, Undo2 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { LEDGERS, fmtDate, fmtGhs } from '../../data/financeData';
-import { cancel, proofProblem, reply } from '../../ledger/rules';
+import { DEMO_TODAY, LEDGERS, fmtDate, fmtGhs } from '../../data/financeData';
+import { printGivingStatement } from '../../components/finance/exportUtils';
+import { cancel, proofProblem, recordStatement, reply } from '../../ledger/rules';
 import { keepProof, nowAt } from '../../ledger/store';
 import { METHOD_WORDS, ONLINE, PayMethod, Proof, Purpose, PURPOSE_WORDS } from '../../ledger/types';
 import { useLedger } from '../../ledger/useLedger';
-import { LedgerRow, STATUS_TONE, forWords, rowTitle } from '../../ledger/view';
+import { useSettingValue } from '../../settings/useProcessRules';
+import { LedgerRow, STATUS_TONE, forWords, rowTitle, statementSheet } from '../../ledger/view';
 import { askOffice } from '../../member/records';
-import { BottomSheet, Button, StatusPill, TextField, focusLight } from '../../components/pwa';
+import { BottomSheet, Button, ChoiceCard, StatusPill, TextField, focusLight } from '../../components/pwa';
 import { ErrorText, Note, Secondary, card, field, label } from '../../components/member/memberUi';
 
 export const HIDDEN = 'GH₵ ••••';
@@ -90,10 +92,10 @@ export function useProofPicker() {
   return { proof, problem, pick, clear: () => setProof(undefined) };
 }
 
-export function ProofField({ picker, id }: { picker: ReturnType<typeof useProofPicker>; id: string }) {
+export function ProofField({ picker, id, needed = false }: { picker: ReturnType<typeof useProofPicker>; id: string; needed?: boolean }) {
   return (
     <div>
-      <span className={label}>Screenshot (optional)</span>
+      <span className={label}>{needed ? 'Screenshot or receipt' : 'Screenshot (optional)'}</span>
       <label htmlFor={id} className={`p-press flex min-h-13 cursor-pointer items-center gap-3 rounded-p-ctl border border-dashed border-p-field bg-p-card px-4 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-p-navy`}>
         <Paperclip className="h-5 w-5 shrink-0 text-p-navy" aria-hidden="true" />
         <span className="min-w-0 flex-1 break-words text-p-body font-semibold text-p-navy">{picker.proof ? picker.proof.name : 'Add a JPG, PNG or PDF'}</span>
@@ -237,6 +239,49 @@ export function EntrySheet({ row, person, userId, money, onClose }: { row: Ledge
             )}
           </div>
         )}
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** A6: a statement for a whole year or chosen dates. Confirmed giving only; every download is recorded. */
+export function StatementSheet({ person, years, onClose }: { person: Person; years: string[]; onClose: () => void }) {
+  const { receipts, pledges, campaigns } = useFinance();
+  const signatory = useSettingValue<string>('finance.statementSignatory') || undefined;
+  const { state, ctx, run, read } = useLedger();
+  const [kind, setKind] = useState<'year' | 'dates'>('year');
+  const [year, setYear] = useState(years[0]);
+  const [from, setFrom] = useState(`${DEMO_TODAY.slice(0, 4)}-01-01`);
+  const [to, setTo] = useState(DEMO_TODAY);
+  const [error, setError] = useState('');
+  const go = () => {
+    const [a, b] = kind === 'year' ? [`${year}-01-01`, `${year}-12-31`] : [from, to];
+    if (!a || !b || a > b) return setError('Choose a start date before the end date.');
+    const r = run(recordStatement(read(), person.id, a, b, { name: person.fullName, personId: person.id, role: 'member' }, ctx(), nowAt()));
+    if (!r.ok) return setError(r.why);
+    const branch = LEDGERS.find((l) => l.id === person.branchId)?.name;
+    if (!printGivingStatement({ church: receipts.header, signatory, member: person.fullName, membershipNo: person.membershipNo, branch, ...statementSheet(state, person.id, a, b, { pledges, campaigns }) })) return setError('Your browser blocked the statement. Allow pop ups and try again.');
+    onClose();
+  };
+  return (
+    <BottomSheet open title="Statement" onClose={onClose}>
+      <div className="space-y-3" data-statement-sheet>
+        <ChoiceCard icon={CalendarDays} title="A whole year" checked={kind === 'year'} onChange={() => setKind('year')} name="st-kind" value="year" />
+        {kind === 'year' && (
+          <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Year" className={`h-12 w-full rounded-p-ctl border border-p-line bg-p-card px-3 text-p-body font-bold text-p-navy ${focusLight}`} data-statement-year>
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        )}
+        <ChoiceCard icon={CalendarRange} title="Choose dates" checked={kind === 'dates'} onChange={() => setKind('dates')} name="st-kind" value="dates" />
+        {kind === 'dates' && (
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="From" type="date" value={from} max={to || DEMO_TODAY} onChange={(e) => setFrom(e.target.value)} data-statement-from />
+            <TextField label="To" type="date" value={to} max={DEMO_TODAY} onChange={(e) => setTo(e.target.value)} data-statement-to />
+          </div>
+        )}
+        <p className="text-p-label font-medium text-p-quiet">Confirmed giving only, by type. Payments still waiting are left out. Save it as a PDF from the print screen.</p>
+        <ErrorText>{error}</ErrorText>
+        <Button icon={Download} onClick={go} data-statement-go>Download statement</Button>
       </div>
     </BottomSheet>
   );

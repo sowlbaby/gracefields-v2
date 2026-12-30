@@ -58,7 +58,7 @@ const sum = (list: { amount: number }[]) => list.reduce((a, x) => a + x.amount, 
 const day = (iso: string) => iso.slice(0, 10);
 
 export function emptyState(): GivingState {
-  return { seq: 0, submissions: [], ledger: [], reversals: [], merged: {}, pledgeTerms: {}, pledgeChanges: [], projects: {}, duesPlans: [], exemptions: [], queries: [], audit: [] };
+  return { seq: 0, submissions: [], ledger: [], reversals: [], merged: {}, pledgeTerms: {}, pledgeChanges: [], projects: {}, duesPlans: [], exemptions: [], queries: [], audit: [], statementNotes: {} };
 }
 
 /** References are unique per way of paying, ignoring spaces, punctuation and capitals ("MP261223.0815" = "mp 2612230815"). */
@@ -201,7 +201,13 @@ function refTaken(s: GivingState, method: PayMethod, ref: string, ctx: Pick<Ctx,
  * A member (or a treasurer for them) logs a payment. It is a claim: Waiting, and counted nowhere.
  * Sending the same clientKey again returns the same payment.
  */
-export function logPayment(s: GivingState, input: LogInput, a: Actor, ctx: Ctx, at: string): Result<{ submission: PaymentSubmission; again?: boolean }> {
+/** Finance settings for logging: which ways of paying members may log, and which need a screenshot. */
+export interface LogRules {
+  methods?: PayMethod[];
+  proofFor?: PayMethod[];
+}
+
+export function logPayment(s: GivingState, input: LogInput, a: Actor, ctx: Ctx, at: string, rules: LogRules = {}): Result<{ submission: PaymentSubmission; again?: boolean }> {
   const same = s.submissions.find((x) => x.clientKey === input.clientKey);
   if (same) return { ok: true, state: s, submission: same, again: true };
   if (a.role === 'member' ? a.personId !== input.memberId : !inScope(a, input.branchId)) return no('You cannot log a payment for this person.', 'not-allowed');
@@ -214,6 +220,8 @@ export function logPayment(s: GivingState, input: LogInput, a: Actor, ctx: Ctx, 
   // Never say who logged it.
   if (online && reference && refTaken(s, input.method, reference, ctx)) return no('This reference has already been logged.', 'duplicate-ref');
   if (input.proof && proofProblem(input.proof)) return no(proofProblem(input.proof));
+  if (rules.methods && !rules.methods.includes(input.method)) return no('This way of paying cannot be logged in the app. Please ask the finance team.');
+  if (rules.proofFor?.includes(input.method) && !input.proof) return no('Add a screenshot or receipt of the payment.');
   for (const it of input.items) {
     const pledge = it.pledgeId ? ctx.pledges.find((p) => p.id === it.pledgeId) : undefined;
     const project = pledge?.campaignId ?? it.projectId;
@@ -922,10 +930,11 @@ export function setReminders(s: GivingState, p: Pledge, on: boolean, a: Actor, a
 }
 
 /** Kind reminders, only when the member wants them, and never more than once a month for a pledge. */
-export function canRemind(s: GivingState, p: Pledge, today: string): boolean {
+/** Never more than once a month for each pledge, whatever Settings says. */
+export function canRemind(s: GivingState, p: Pledge, today: string, everyDays = 30): boolean {
   const terms = s.pledgeTerms[p.id];
   if (terms && !terms.reminders) return false;
-  if (p.lastReminder && Date.parse(today) - Date.parse(p.lastReminder.slice(0, 10)) < 30 * 86400000) return false;
+  if (p.lastReminder && Date.parse(today) - Date.parse(p.lastReminder.slice(0, 10)) < Math.max(30, everyDays) * 86400000) return false;
   return pledgeStanding(s, p, today).left > 0;
 }
 
@@ -1081,4 +1090,41 @@ export function duesCollected(s: GivingState, plan: DuesPlan, memberIds: string[
       collected += Math.min(m.rate, m.paid);
     }
   return { expected, collected };
+}
+
+/* ---------------- statements and reconciliation ---------------- */
+
+/** A statement line nobody logged, left as unidentified money (it stays in the books as it is). */
+export function leaveUnidentified(s: GivingState, key: string, branchId: LedgerId, a: Actor, at: string, note?: string): Result<object> {
+  if (!isFinance(a) || !inScope(a, branchId)) return no('Only finance for this branch can do this.', 'not-allowed');
+  if (s.statementNotes[key]) return no('This line has already been dealt with.');
+  return { ok: true, state: audit({ ...s, statementNotes: { ...s.statementNotes, [key]: { status: 'unidentified', by: a.name, at, note: note?.trim() || undefined } } }, a.name, 'Left unidentified', key, at) };
+}
+
+/**
+ * A statement line nobody logged, linked to the member it came from: it is recorded for them (income and
+ * ledger, linked) exactly like Add a payment, and the line is marked so it is never added twice.
+ */
+export function linkLine(s: GivingState, key: string, input: Omit<LogInput, 'clientKey' | 'sure' | 'proof'>, a: Actor, ctx: Ctx, at: string): Result<{ income: Income[] }> {
+  if (s.statementNotes[key]) return no('This line has already been dealt with.');
+  const r = addForMember(s, input, a, ctx, at);
+  if (!r.ok) return r;
+  return { ...r, state: audit({ ...r.state, statementNotes: { ...r.state.statementNotes, [key]: { status: 'linked', by: a.name, at, memberId: input.memberId } } }, a.name, 'Linked statement line', key, at, undefined, input.memberId) };
+}
+
+/** A member statement: confirmed lines only (corrections included), by type, for a date range. Waiting payments are left out. */
+export function statementOf(s: GivingState, memberId: string, from: string, to: string) {
+  const lines = ledgerOf(s, memberId)
+    .filter((l) => l.datePaid >= from && l.datePaid <= to)
+    .sort((x, y) => x.datePaid.localeCompare(y.datePaid));
+  const by = (p: Purpose) => lines.filter((l) => l.purpose === p);
+  const groups = (['tithe', 'welfare', 'pledge'] as Purpose[]).map((purpose) => ({ purpose, lines: by(purpose), total: sum(by(purpose)) })).filter((g) => g.lines.length);
+  return { groups, total: sum(lines) };
+}
+
+/** Every statement download is recorded: the member's own, or finance for them. */
+export function recordStatement(s: GivingState, memberId: string, from: string, to: string, a: Actor, ctx: Pick<Ctx, 'memberBranch'>, at: string): Result<object> {
+  const own = a.role === 'member' && a.personId === memberId;
+  if (!own && !canSeeMember(a, memberId, ctx as Ctx)) return no('You cannot download this statement.', 'not-allowed');
+  return { ok: true, state: audit(s, a.name, 'Downloaded statement', memberId, at, undefined, `${from} to ${to}`) };
 }

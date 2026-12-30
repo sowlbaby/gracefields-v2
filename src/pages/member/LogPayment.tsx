@@ -6,7 +6,7 @@ import { DEMO_TODAY, LEDGERS, LedgerId, fmtDate, fmtGhs, parseGhs } from '../../
 import { saveDraft } from '../../ledger/drafts';
 import { LogInput, addMonth, duesMonths, logPayment, openPledges, pledgeAmount, pledgePaid } from '../../ledger/rules';
 import { nowAt } from '../../ledger/store';
-import { METHOD_WORDS, ONLINE, PURPOSE_WORDS, PayMethod, Purpose, SubmissionItem } from '../../ledger/types';
+import { METHOD_WORDS, ONLINE, methodsFrom, PURPOSE_WORDS, PayMethod, Purpose, SubmissionItem } from '../../ledger/types';
 import { useLedger } from '../../ledger/useLedger';
 import { forWords, monthName, monthShort } from '../../ledger/view';
 import { scopeName } from '../../settings/branches';
@@ -59,7 +59,10 @@ export function LogPayment({ person, pledgeId: startPledge, welfare: startWelfar
   const [titheMonth, setTitheMonth] = useState(THIS_MONTH);
   const [welfareMonths, setWelfareMonths] = useState<string[]>(presetMonths);
   const [pledgeId, setPledgeId] = useState(startPledge ?? '');
-  const [method, setMethod] = useState<PayMethod>('momo');
+  const allowed = methodsFrom(useSettingValue<string[]>('finance.givingMethods') ?? []);
+  const proofFor = methodsFrom(useSettingValue<string[]>('finance.givingProof') ?? []).filter((m) => ONLINE.includes(m));
+  const methods = METHODS.filter((m) => allowed.includes(m));
+  const [method, setMethod] = useState<PayMethod>(methods[0] ?? 'momo');
   const [datePaid, setDatePaid] = useState(DEMO_TODAY);
   const [branchId, setBranchId] = useState<LedgerId>(home);
   const [reference, setReference] = useState('');
@@ -116,6 +119,7 @@ export function LogPayment({ person, pledgeId: startPledge, welfare: startWelfar
       if (!datePaid || datePaid > DEMO_TODAY) return 'The date paid cannot be in the future.';
       if (online && !reference.trim()) return 'Enter the transaction reference.';
       if (picker.problem) return picker.problem;
+      if (proofFor.includes(method) && !picker.proof) return 'Add a screenshot or receipt of the payment.';
     }
     return '';
   };
@@ -135,7 +139,7 @@ export function LogPayment({ person, pledgeId: startPledge, welfare: startWelfar
       saveDraft({ input: rest, memberName: person.fullName, savedAt: nowAt() });
       return setDone('saved');
     }
-    const r = run(logPayment(read(), input(sure), { name: person.fullName, personId: person.id, role: 'member' }, ctx(), nowAt()));
+    const r = run(logPayment(read(), input(sure), { name: person.fullName, personId: person.id, role: 'member' }, ctx(), nowAt(), { methods: allowed, proofFor }));
     if (!r.ok) {
       if (r.code === 'maybe-duplicate') return setWarn(r.why);
       return setError(r.why);
@@ -270,7 +274,7 @@ export function LogPayment({ person, pledgeId: startPledge, welfare: startWelfar
         {step === 'how' && (
           <>
             <div className="space-y-3" role="radiogroup" aria-label="How you paid">
-              {METHODS.map((m) => (
+              {methods.map((m) => (
                 <ChoiceCard key={m} name="log-method" value={m} icon={METHOD_ICON[m]} title={METHOD_WORDS[m]} checked={method === m} onChange={() => setMethod(m)} data-log-method={m} />
               ))}
             </div>
@@ -314,7 +318,7 @@ export function LogPayment({ person, pledgeId: startPledge, welfare: startWelfar
               <>
                 <TextField label="Transaction reference" value={reference} onChange={(e) => setReference(e.target.value)} hint="From your SMS or receipt, for example MP261221.1432.A10077." autoComplete="off" data-log-reference />
                 <TextField label="Sender name or number (optional)" value={sender} onChange={(e) => setSender(e.target.value)} hint="Only if someone else sent it for you." data-log-sender />
-                <ProofField picker={picker} id="log-proof" />
+                <ProofField picker={picker} id="log-proof" needed={proofFor.includes(method)} />
               </>
             ) : (
               <>

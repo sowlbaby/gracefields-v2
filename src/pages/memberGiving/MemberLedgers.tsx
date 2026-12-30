@@ -3,17 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Download, HandCoins, HeartHandshake, Lock, Plus, Search, Target } from 'lucide-react';
 import { EntryDrawer } from '../../components/finance/EntryDrawer';
 import { FinanceToast } from '../../components/finance/FinanceRecordActions';
-import { printStatement } from '../../components/finance/exportUtils';
+import { printGivingStatement } from '../../components/finance/exportUtils';
 import { FinanceDrawer, errorText, ghostButton, inputClass, labelClass, primaryButton, secondaryButton } from '../../components/finance/financeForm';
 import { FinCard, KpiTile, useToast } from '../../components/finance/financeUi';
 import { useFinance } from '../../context/FinanceContext';
 import { usePeople } from '../../context/PeopleContext';
 import { DEMO_TODAY, LEDGERS, LedgerId, fmtDate, fmtGhs, ledgerName } from '../../data/financeData';
-import { addForMember, canSeeMember, openLedger, paidUpTo, pledgeAmount, pledgePaid, resolveId, totals } from '../../ledger/rules';
+import { addForMember, canSeeMember, linkLine, recordStatement, openLedger, paidUpTo, pledgeAmount, pledgePaid, resolveId, totals } from '../../ledger/rules';
 import { nowAt } from '../../ledger/store';
 import { Actor, METHOD_WORDS, ONLINE, PURPOSE_CATEGORY, PURPOSE_WORDS, PayMethod, Purpose } from '../../ledger/types';
 import { useLedger } from '../../ledger/useLedger';
-import { filterRows, forWords, memberRows, monthName } from '../../ledger/view';
+import { useSettingValue } from '../../settings/useProcessRules';
+import { filterRows, forWords, memberRows, monthName, statementSheet } from '../../ledger/view';
 import { MEMBER_ACCOUNTS, regPersonId } from '../../member/accounts';
 import { ItemsEditor, Pill, Row, SubmissionDrawer, blankDraft, fromDraft, type Draft } from './parts';
 
@@ -95,6 +96,7 @@ const TABS: { id: Purpose | 'all'; label: string }[] = [
 function OneLedger({ actor, member }: { actor: Actor; member: Member }) {
   const navigate = useNavigate();
   const { entries, pledges, campaigns, receipts, logAudit } = useFinance();
+  const signatory = useSettingValue<string>('finance.statementSignatory') || undefined;
   const { state, ctx, run, read } = useLedger();
   const [toast, showToast] = useToast();
   const [tab, setTab] = useState<Purpose | 'all'>('all');
@@ -135,15 +137,10 @@ function OneLedger({ actor, member }: { actor: Actor; member: Member }) {
   const openEntry = open?.line ? entries.find((e) => e.id === open.line!.incomeId) ?? null : null;
 
   const statement = () => {
-    const lines = rows.filter((r) => r.counts && r.date.startsWith(year)).reverse();
-    printStatement({
-      church: receipts.header,
-      member: member.name,
-      membershipNo: member.membershipNo || undefined,
-      year,
-      rows: lines.map((r) => ({ date: fmtDate(r.date), category: r.correction ? `Correction: ${PURPOSE_CATEGORY[r.purposes[0]]}` : PURPOSE_CATEGORY[r.purposes[0]], method: METHOD_WORDS[r.method], amount: fmtGhs(r.amount) })),
-      total: fmtGhs(lines.reduce((a, r) => a + r.amount, 0)),
-    });
+    const [from, to] = [`${year}-01-01`, `${year}-12-31`];
+    const r = run(recordStatement(read(), member.id, from, to, actor, ctx(), nowAt()));
+    if (!r.ok) return;
+    printGivingStatement({ church: receipts.header, signatory, member: member.name, membershipNo: member.membershipNo || undefined, branch: member.branch && ledgerName(member.branch), ...statementSheet(state, member.id, from, to, { pledges, campaigns }) });
     logAudit('View individual giving', `${member.name} · statement ${year}`, actor.name);
   };
 
@@ -236,19 +233,31 @@ function OneLedger({ actor, member }: { actor: Actor; member: Member }) {
 const METHODS: PayMethod[] = ['cash', 'momo', 'bank', 'card', 'link'];
 
 /** For a member with no phone, or who paid in person. Posted at once (finance is the one checking). */
-function AddPayment({ actor, member, onClose, onDone }: { actor: Actor; member: Member; onClose: () => void; onDone: (m: string) => void }) {
+/** A statement line being linked to this member (Reconciliation): its date, amount, reference and account are fixed. */
+export interface LineToLink {
+  key: string;
+  date: string;
+  amount: number;
+  reference: string;
+  method: PayMethod;
+  branch: LedgerId;
+}
+
+export function AddPayment({ actor, member, line, onClose, onDone }: { actor: Actor; member: Member; line?: LineToLink; onClose: () => void; onDone: (m: string) => void }) {
   const { state, ctx, run, read } = useLedger();
-  const [drafts, setDrafts] = useState<Draft[]>([blankDraft()]);
-  const [method, setMethod] = useState<PayMethod>('cash');
-  const [date, setDate] = useState(DEMO_TODAY);
-  const [branch, setBranch] = useState<LedgerId>(actor.branchId ?? member.branch ?? 'hq');
-  const [reference, setReference] = useState('');
+  const [drafts, setDrafts] = useState<Draft[]>([line ? { ...blankDraft(), amount: (line.amount / 100).toFixed(2), month: line.date.slice(0, 7), months: [line.date.slice(0, 7)] } : blankDraft()]);
+  const [method, setMethod] = useState<PayMethod>(line?.method ?? 'cash');
+  const [date, setDate] = useState(line?.date ?? DEMO_TODAY);
+  const [branch, setBranch] = useState<LedgerId>(line?.branch ?? actor.branchId ?? member.branch ?? 'hq');
+  const [reference, setReference] = useState(line?.reference ?? '');
   const [envelope, setEnvelope] = useState('');
   const [error, setError] = useState('');
   const items = drafts.map(fromDraft);
   const total = items.reduce((a, i) => a + i.amount, 0);
   const save = () => {
-    const r = run(addForMember(read(), { memberId: member.id, memberName: member.name, branchId: branch, method, datePaid: date, items, total, reference: ONLINE.includes(method) ? reference.trim() || undefined : undefined, envelope: method === 'cash' ? envelope.trim() || undefined : undefined }, actor, ctx(), nowAt()));
+    const input = { memberId: member.id, memberName: member.name, branchId: branch, method, datePaid: date, items, total, reference: ONLINE.includes(method) ? reference.trim() || undefined : undefined, envelope: method === 'cash' ? envelope.trim() || undefined : undefined };
+    if (line && total !== line.amount) return setError(`The parts must add up to the statement amount, ${fmtGhs(line.amount)}.`);
+    const r = run(line ? linkLine(read(), line.key, input, actor, ctx(), nowAt()) : addForMember(read(), input, actor, ctx(), nowAt()));
     if (!r.ok) return setError(r.why);
     onDone(`Recorded ${fmtGhs(total)} for ${member.name}`);
     onClose();
@@ -256,7 +265,7 @@ function AddPayment({ actor, member, onClose, onDone }: { actor: Actor; member: 
   return (
     <FinanceDrawer
       open
-      title="Add a payment"
+      title={line ? 'Link to member' : 'Add a payment'}
       subtitle={`${member.name} · posted to the ledger and ${ledgerName(branch)} income`}
       onClose={onClose}
       footer={
@@ -271,24 +280,24 @@ function AddPayment({ actor, member, onClose, onDone }: { actor: Actor; member: 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="ap-method" className={labelClass}>Method</label>
-            <select id="ap-method" value={method} onChange={(e) => setMethod(e.target.value as PayMethod)} className={inputClass}>
+            <select id="ap-method" value={method} disabled={!!line} onChange={(e) => setMethod(e.target.value as PayMethod)} className={inputClass}>
               {METHODS.map((m) => <option key={m} value={m}>{METHOD_WORDS[m]}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor="ap-date" className={labelClass}>Date paid</label>
-            <input id="ap-date" type="date" max={DEMO_TODAY} value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+            <input id="ap-date" type="date" max={DEMO_TODAY} value={date} disabled={!!line} onChange={(e) => setDate(e.target.value)} className={inputClass} />
           </div>
           <div>
             <label htmlFor="ap-branch" className={labelClass}>Branch</label>
-            <select id="ap-branch" value={branch} disabled={actor.role === 'branch-treasurer'} onChange={(e) => setBranch(e.target.value as LedgerId)} className={inputClass}>
+            <select id="ap-branch" value={branch} disabled={actor.role === 'branch-treasurer' || !!line} onChange={(e) => setBranch(e.target.value as LedgerId)} className={inputClass}>
               {LEDGERS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </div>
           {ONLINE.includes(method) ? (
             <div>
               <label htmlFor="ap-ref" className={labelClass}>Reference</label>
-              <input id="ap-ref" value={reference} onChange={(e) => setReference(e.target.value)} className={inputClass} />
+              <input id="ap-ref" value={reference} disabled={!!line} onChange={(e) => setReference(e.target.value)} className={inputClass} />
             </div>
           ) : (
             <div>

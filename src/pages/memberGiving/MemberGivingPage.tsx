@@ -1,6 +1,6 @@
 import { ReactNode, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, CheckCheck, HeartHandshake, Clock, Copy, Inbox, ListChecks, LucideIcon, MessageCircleQuestion, Users } from 'lucide-react';
+import { AlertTriangle, BarChart3, CheckCheck, GitCompareArrows, HeartHandshake, Clock, Copy, Inbox, ListChecks, LucideIcon, MessageCircleQuestion, Users } from 'lucide-react';
 import { FinanceToast } from '../../components/finance/FinanceRecordActions';
 import { inputClass, primaryButton } from '../../components/finance/financeForm';
 import { FinCard, FinanceHeroCard, KpiTile, useToast } from '../../components/finance/financeUi';
@@ -8,20 +8,25 @@ import { useAuthRole } from '../../context/AuthRoleContext';
 import { useFinance } from '../../context/FinanceContext';
 import { DEMO_TODAY, LEDGERS, LedgerId, fmtDate, fmtGhs, ledgerName } from '../../data/financeData';
 import { ledgerActor } from '../../ledger/actors';
-import { FLAG_DAYS, ageDays, confirm, inScope, isLive, isOwn, possibleDuplicates } from '../../ledger/rules';
+import { ageDays, confirm, inScope, isLive, isOwn, possibleDuplicates } from '../../ledger/rules';
 import { statementFor, statementMatches } from '../../ledger/statement';
 import { nowAt } from '../../ledger/store';
 import { Actor, METHOD_WORDS, PURPOSE_WORDS, PayMethod, Purpose } from '../../ledger/types';
 import { useLedger } from '../../ledger/useLedger';
+import { useSettingValue } from '../../settings/useProcessRules';
 import { MemberLedgers } from './MemberLedgers';
+import { GivingReports } from './GivingReports';
+import { Reconciliation } from './Reconciliation';
 import { WelfareDues } from './WelfareDues';
 import { Pill, SubmissionDrawer, purposesOf } from './parts';
 
-type Section = 'confirm' | 'ledgers' | 'dues';
+type Section = 'confirm' | 'ledgers' | 'dues' | 'reconcile' | 'reports';
 const MENU: { id: Section; label: string; path: string; icon: LucideIcon }[] = [
   { id: 'confirm', label: 'Payments to confirm', path: '/finance/member-giving', icon: Inbox },
   { id: 'ledgers', label: 'Member ledgers', path: '/finance/member-giving/ledgers', icon: Users },
   { id: 'dues', label: 'Welfare dues', path: '/finance/member-giving/dues', icon: HeartHandshake },
+  { id: 'reconcile', label: 'Reconciliation', path: '/finance/member-giving/reconcile', icon: GitCompareArrows },
+  { id: 'reports', label: 'Reports', path: '/finance/member-giving/reports', icon: BarChart3 },
 ];
 
 /** Finance > Member giving: the side submenu and the section. Only treasurers who may see giver names open it. */
@@ -54,7 +59,7 @@ export function MemberGivingPage({ section }: { section: Section }) {
             })}
           </ul>
         </nav>
-        <div className="min-w-0">{section === 'confirm' ? <PaymentsToConfirm actor={actor} /> : section === 'dues' ? <WelfareDues actor={actor} /> : <MemberLedgers actor={actor} memberId={memberId} />}</div>
+        <div className="min-w-0">{section === 'confirm' ? <PaymentsToConfirm actor={actor} /> : section === 'dues' ? <WelfareDues actor={actor} /> : section === 'reconcile' ? <Reconciliation actor={actor} /> : section === 'reports' ? <GivingReports actor={actor} /> : <MemberLedgers actor={actor} memberId={memberId} />}</div>
       </div>
     </div>
   );
@@ -66,6 +71,7 @@ type Show = 'open' | 'Waiting' | 'Need more details' | 'duplicates' | 'old';
 function PaymentsToConfirm({ actor }: { actor: Actor }) {
   const { entries } = useFinance();
   const { state, ctx, run, read } = useLedger();
+  const flagDays = useSettingValue<number>('finance.givingFlagDays') ?? 3;
   const [toast, showToast] = useToast();
   const [show, setShow] = useState<Show>('open');
   const [branch, setBranch] = useState<LedgerId | ''>('');
@@ -77,11 +83,11 @@ function PaymentsToConfirm({ actor }: { actor: Actor }) {
 
   const mine = useMemo(() => state.submissions.filter((x) => isLive(x) && inScope(actor, x.branchId)), [state, actor]);
   const dupIds = useMemo(() => new Set(possibleDuplicates(state, ctx()).map((x) => x.id)), [state, ctx]);
-  const old = mine.filter((x) => ageDays(x, DEMO_TODAY) > FLAG_DAYS);
+  const old = mine.filter((x) => ageDays(x, DEMO_TODAY) > flagDays);
   // Exact statement matches (amount and reference) are the only ones that may be confirmed together.
   const exact = useMemo(() => new Set(mine.filter((x) => statementMatches(x, statementFor(x, entries, state)).exact.length > 0).map((x) => x.id)), [mine, entries, state]);
   const rows = mine
-    .filter((x) => (show === 'open' ? true : show === 'duplicates' ? dupIds.has(x.id) : show === 'old' ? ageDays(x, DEMO_TODAY) > FLAG_DAYS : x.status === show))
+    .filter((x) => (show === 'open' ? true : show === 'duplicates' ? dupIds.has(x.id) : show === 'old' ? ageDays(x, DEMO_TODAY) > flagDays : x.status === show))
     .filter((x) => (!branch || x.branchId === branch) && (!purpose || x.items.some((i) => i.purpose === purpose)) && (!method || x.method === method) && (!from || x.datePaid >= from))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const batch = picked.filter((id) => rows.some((r) => r.id === id) && exact.has(id));
@@ -112,7 +118,7 @@ function PaymentsToConfirm({ actor }: { actor: Actor }) {
         {tile('Waiting', <Clock />, mine.filter((x) => x.status === 'Waiting').length, 'Waiting')}
         {tile('Need more details', <MessageCircleQuestion />, mine.filter((x) => x.status === 'Need more details').length, 'Need details')}
         {tile('duplicates', <Copy />, mine.filter((x) => dupIds.has(x.id)).length, 'Possible duplicates')}
-        {tile('old', <AlertTriangle />, old.length, `Waiting over ${FLAG_DAYS} days`)}
+        {tile('old', <AlertTriangle />, old.length, `Waiting over ${flagDays} days`)}
       </div>
 
       <FinCard
@@ -144,7 +150,7 @@ function PaymentsToConfirm({ actor }: { actor: Actor }) {
             <option value="Waiting">Waiting</option>
             <option value="Need more details">Need details</option>
             <option value="duplicates">Possible duplicates</option>
-            <option value="old">Waiting over {FLAG_DAYS} days</option>
+            <option value="old">Waiting over {flagDays} days</option>
           </select>
           <label className="flex items-center gap-2 text-[12.5px] font-semibold text-[#5C636B]">
             Paid from
@@ -191,7 +197,7 @@ function PaymentsToConfirm({ actor }: { actor: Actor }) {
                       <td className="py-3 pr-3 tabular-nums text-[#363F48]">{x.reference ?? '—'}</td>
                       <td className="whitespace-nowrap py-3 pr-3 text-[#363F48]">{fmtDate(x.datePaid)}</td>
                       {allBranches && <td className="whitespace-nowrap py-3 pr-3 text-[#363F48]">{ledgerName(x.branchId)}</td>}
-                      <td className={`whitespace-nowrap py-3 pr-6 font-semibold ${age > FLAG_DAYS ? 'text-[#B03A33]' : 'text-[#363F48]'}`}>{age === 0 ? 'Today' : `${age} ${age === 1 ? 'day' : 'days'}`}</td>
+                      <td className={`whitespace-nowrap py-3 pr-6 font-semibold ${age > flagDays ? 'text-[#B03A33]' : 'text-[#363F48]'}`}>{age === 0 ? 'Today' : `${age} ${age === 1 ? 'day' : 'days'}`}</td>
                     </tr>
                   );
                 })}

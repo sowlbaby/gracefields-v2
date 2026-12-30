@@ -54,6 +54,7 @@ const LogPayment = lazy(() => import('../member/LogPayment').then((m) => ({ defa
 const LedgerTab = lazy(() => import('../member/LedgerTab').then((m) => ({ default: m.LedgerTab })));
 const PledgesTab = lazy(() => import('../member/PledgesTab').then((m) => ({ default: m.PledgesTab })));
 const DuesTab = lazy(() => import('../member/DuesTab').then((m) => ({ default: m.DuesTab })));
+const GivingMessagesTab = lazy(() => import('../member/GivingMessagesTab').then((m) => ({ default: m.GivingMessagesTab })));
 const MakePledge = lazy(() => import('../member/MakePledge').then((m) => ({ default: m.MakePledge })));
 const EventsTab = lazy(() => import('../member/EventsTab').then((m) => ({ default: m.EventsTab })));
 const EventDetail = lazy(() => import('../member/EventDetail').then((m) => ({ default: m.EventDetail })));
@@ -81,8 +82,8 @@ const WordAsk = lazy(() => import('../member/WordGroup').then((m) => ({ default:
 const CheckInTab = lazy(() => import('../member/CheckInTab').then((m) => ({ default: m.CheckInTab })));
 const MyCard = lazy(() => import('../member/MyCard').then((m) => ({ default: m.MyCard })));
 
-type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'plans' | 'journal' | 'myverses' | 'reminder' | 'together' | 'ask' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'log' | 'ledger' | 'pledges' | 'pledge' | 'dues' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help' | 'data';
-const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'plans', 'journal', 'myverses', 'reminder', 'together', 'ask', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'log', 'ledger', 'pledges', 'pledge', 'dues', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help', 'data'];
+type MemberTab = 'home' | 'services' | 'service' | 'duties' | 'checkin' | 'card' | 'chat' | 'news' | 'prayer' | 'bible' | 'word' | 'devotional' | 'verse' | 'plans' | 'journal' | 'myverses' | 'reminder' | 'together' | 'ask' | 'me' | 'profile' | 'family' | 'groups' | 'attendance' | 'journey' | 'giving' | 'give' | 'log' | 'ledger' | 'pledges' | 'pledge' | 'dues' | 'gmessages' | 'documents' | 'events' | 'event' | 'register' | 'children' | 'details' | 'preferences' | 'privacy' | 'security' | 'install' | 'help' | 'data';
+const TABS: MemberTab[] = ['home', 'services', 'service', 'duties', 'checkin', 'card', 'chat', 'news', 'prayer', 'bible', 'word', 'devotional', 'verse', 'plans', 'journal', 'myverses', 'reminder', 'together', 'ask', 'me', 'profile', 'family', 'groups', 'attendance', 'journey', 'giving', 'give', 'log', 'ledger', 'pledges', 'pledge', 'dues', 'gmessages', 'documents', 'events', 'event', 'register', 'children', 'details', 'preferences', 'privacy', 'security', 'install', 'help', 'data'];
 /** Visitors have services, check in, events, prayer, their class and contact only. */
 const NOT_FOR_VISITORS: MemberTab[] = ['family', 'groups', 'attendance', 'journey', 'giving', 'give', 'log', 'ledger', 'documents', 'children'];
 
@@ -150,7 +151,7 @@ export function MemberHomePage() {
   // A switched off section does not open from its address either.
   if (tab === 'chat' && !chatOn) return <Navigate to="/mobile/member?tab=news" replace />;
   if (!tabOn(tab)) return <Navigate to="/mobile/member" replace />;
-  if (((tab === 'giving' || tab === 'give' || tab === 'log' || tab === 'ledger' || tab === 'pledges' || tab === 'pledge' || tab === 'dues') && !showGiving) || (tab === 'prayer' && !allowPrayer)) return <Navigate to="/mobile/member" replace />;
+  if (((tab === 'giving' || tab === 'give' || tab === 'log' || tab === 'ledger' || tab === 'pledges' || tab === 'pledge' || tab === 'dues' || tab === 'gmessages') && !showGiving) || (tab === 'prayer' && !allowPrayer)) return <Navigate to="/mobile/member" replace />;
   if (account.kind === 'visitor' && NOT_FOR_VISITORS.includes(tab)) return <Navigate to="/mobile/member?tab=me" replace />;
   if (tab === 'details') return <Navigate to="/mobile/member?tab=profile" replace />;
 
@@ -315,6 +316,11 @@ export function MemberHomePage() {
       {tab === 'dues' && showGiving && !moneyOpensAt(account.userId) && (
         <PinGate title="Welfare dues" testId="dues" share="money">
           <DuesTab person={me} />
+        </PinGate>
+      )}
+      {tab === 'gmessages' && showGiving && !moneyOpensAt(account.userId) && (
+        <PinGate title="Giving messages" testId="gmessages" share="money">
+          <GivingMessagesTab person={me} />
         </PinGate>
       )}
       {tab === 'pledge' && showGiving && !moneyOpensAt(account.userId) && (

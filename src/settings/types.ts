@@ -84,6 +84,8 @@ export interface SettingDef {
   toConfirm?: { owner: string; note: string };
   /** The server must enforce the same rule; the interface check is display only. */
   serverEnforced?: boolean;
+  /** A change must be published by someone other than the person who drafted it (payment details). */
+  secondApprover?: boolean;
 }
 
 export type SettingSource = 'church' | 'inherited' | 'customised' | 'locked';

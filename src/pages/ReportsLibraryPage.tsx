@@ -31,7 +31,6 @@ import {
   DEMO_TODAY,
   MONTHS,
   monthLabel,
-  pledgeProgress,
   DEPARTMENTS,
   FinanceEntry,
   LEDGERS,
@@ -46,6 +45,9 @@ import {
   weekLabel,
   weekOf,
 } from '../data/financeData';
+import { pledgeAmount, pledgeStanding } from '../ledger/rules';
+import { useLedgerState } from '../ledger/store';
+import { GivingState } from '../ledger/types';
 import { useFinanceLists, useIndividualGiving, useSensitiveViewLog } from '../settings/useProcessRules';
 
 type ReportId =
@@ -112,6 +114,7 @@ export function ReportsLibraryPage() {
   const individual = useIndividualGiving();
   const who = financeRole(roleId);
   const { entries, reports, sheets, reversals, audit, logAudit, reconciliations, pledges, campaigns, budgets } = useFinance();
+  const ledger = useLedgerState();
   const fixedLedger = access && !access.views.includes('church') ? (access.views[0] as LedgerId) : null;
   const available = REPORTS.filter((r) => (who.isHeadAdmin ? r.id === 'weekly-history' || (r.id === 'tithe-summary' && individual) : r.id !== 'tithe-summary' || individual));
   const [id, setId] = useState<ReportId>(available[0]?.id ?? 'income-category');
@@ -143,8 +146,8 @@ export function ReportsLibraryPage() {
     [entries, from, to, f, def],
   );
   const table = useMemo(
-    () => (def ? build(def.id, pool, { lists, from, to, branch: f.branch, service: f.service, department: f.department, reports, sheets, reversals, entries, reconciliations, pledges, campaigns, budgets }) : null),
-    [def, pool, lists, from, to, f, reports, sheets, reversals, entries, reconciliations, pledges, campaigns, budgets],
+    () => (def ? build(def.id, pool, { lists, from, to, branch: f.branch, service: f.service, department: f.department, reports, sheets, reversals, entries, reconciliations, pledges, campaigns, budgets, ledger }) : null),
+    [def, pool, lists, from, to, f, reports, sheets, reversals, entries, reconciliations, pledges, campaigns, budgets, ledger],
   );
 
   if (!access || access.countOnly || access.summaryOnly || access.statusOnly || access.consolidatedOnly || !def || !table) return <Navigate to="/finance" replace />;
@@ -340,6 +343,7 @@ interface Ctx {
   pledges: ReturnType<typeof useFinance>['pledges'];
   campaigns: ReturnType<typeof useFinance>['campaigns'];
   budgets: ReturnType<typeof useFinance>['budgets'];
+  ledger: GivingState;
   department: string;
 }
 interface Table {
@@ -482,8 +486,9 @@ function build(id: ReportId, pool: FinanceEntry[], ctx: Ctx): Table {
     }
     case 'pledge-fulfilment': {
       const rows = ctx.campaigns.map((c): Cell[] => {
-        const list = ctx.pledges.filter((p) => p.campaignId === c.id).map((p) => ({ p, ...pledgeProgress(p, ctx.entries) }));
-        const pledged = list.reduce((a, x) => a + x.p.amount, 0);
+        // From the member giving ledger, so it matches Pledge projects: changed amounts and cancelled pledges included.
+        const list = ctx.pledges.filter((p) => p.campaignId === c.id && pledgeAmount(ctx.ledger, p) > 0).map((p) => ({ p, ...pledgeStanding(ctx.ledger, p, DEMO_TODAY) }));
+        const pledged = list.reduce((a, x) => a + x.amount, 0);
         const paid = list.reduce((a, x) => a + x.paid, 0);
         return [c.name, c.target, pledged, paid, pct(paid, pledged), list.filter((x) => x.status === 'On track').length, list.filter((x) => x.status === 'Behind').length, list.filter((x) => x.status === 'Completed').length];
       });

@@ -270,6 +270,8 @@ export default function App() {
                         <Route path="/finance/member-giving/ledgers" element={<FeatureGate feature="finance"><MemberGivingPage section="ledgers" /></FeatureGate>} />
                         <Route path="/finance/member-giving/ledgers/:memberId" element={<FeatureGate feature="finance"><MemberGivingPage section="ledgers" /></FeatureGate>} />
                         <Route path="/finance/member-giving/dues" element={<FeatureGate feature="finance"><MemberGivingPage section="dues" /></FeatureGate>} />
+                        <Route path="/finance/member-giving/reconcile" element={<FeatureGate feature="finance"><MemberGivingPage section="reconcile" /></FeatureGate>} />
+                        <Route path="/finance/member-giving/reports" element={<FeatureGate feature="finance"><MemberGivingPage section="reports" /></FeatureGate>} />
                         <Route path="/finance/budgets" element={<FeatureGate feature="finance"><BudgetsPage /></FeatureGate>} />
                         <Route path="/finance/projects" element={<FeatureGate feature="finance"><ProjectsPage /></FeatureGate>} />
                       </Route>
